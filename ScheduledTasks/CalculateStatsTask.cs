@@ -5,7 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using MediaBrowser.Common;
 using MediaBrowser.Controller;
-using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.IO;
@@ -74,14 +73,11 @@ namespace Statistics.ScheduledTasks
             Plugin.Instance.SaveConfiguration();
 
             // purely for progress reporting
-            var percentPerUser = 100 / (users.Count + 3);
+            var percentPerUser = 100 / (users.Count + 5);
             var numComplete = 0;
 
             PluginConfiguration.LastUpdated = DateTime.Now.ToString("g");
             PluginConfiguration.ServerId = _appHost.SystemId;
-
-            numComplete++;
-            progress.Report(percentPerUser * numComplete);
 
             numComplete++;
             progress.Report(percentPerUser * numComplete);
@@ -91,6 +87,8 @@ namespace Statistics.ScheduledTasks
             var calculator = new Calculator(_userManager, _libraryManager, _userDataManager, _fileSystem, _logger, _providerManager, cancellationToken);
             var ShowProgresses = new ShowProgressCalculator(_userManager, _libraryManager, _userDataManager, _fileSystem, _serverApplicationPaths,
                                                             _logger, _jsonSerializer, _providerManager, cancellationToken);
+            numComplete++;
+            progress.Report(percentPerUser * numComplete);
 
             foreach (var user in users)
             {
@@ -98,8 +96,8 @@ namespace Statistics.ScheduledTasks
                 {
                     using (calculator)
                     {
-                        calculator.User = user;
-                        ShowProgresses.User = user;
+                        calculator.SetUser(user);
+                        ShowProgresses.SetUser(user);
                         var overallTime = calculator.CalculateOverallTime();
                         activeUsers.Add(user.Name, new RunTime(overallTime.Raw));
                         var stat = new UserStat
@@ -144,11 +142,14 @@ namespace Statistics.ScheduledTasks
 
             using (calculator)
             {
-                calculator.User = null;
+                calculator.SetUser(null);
                 PluginConfiguration.MovieQualities = calculator.CalculateMovieQualities();
                 PluginConfiguration.MovieCodecs = calculator.CalculateMovieCodecs();
                 PluginConfiguration.MostActiveUsers = calculator.CalculateMostActiveUsers(activeUsers);
                 PluginConfiguration.TotalUsers = calculator.CalculateTotalUsers();
+
+                numComplete++;
+                progress.Report(percentPerUser * numComplete);
 
                 PluginConfiguration.TotalMovies = calculator.CalculateTotalMovies();
                 PluginConfiguration.TotalBoxsets = calculator.CalculateTotalBoxsets();
@@ -162,6 +163,9 @@ namespace Statistics.ScheduledTasks
                 PluginConfiguration.NewestAddedMovie = calculator.CalculateNewestAddedMovie();
                 PluginConfiguration.HighestBitrateMovie = calculator.CalculateHighestBitrateMovie();
                 PluginConfiguration.LowestBitrateMovie = calculator.CalculateLowestBitrateMovie();
+
+                numComplete++;
+                progress.Report(percentPerUser * numComplete);
 
                 PluginConfiguration.TotalShows = calculator.CalculateTotalShows();
                 PluginConfiguration.TotalShowStudios = calculator.CalculateTotalShowStudios();
