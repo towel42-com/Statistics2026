@@ -8,11 +8,11 @@ using System.IO;
 using System.Linq;
 
 
-namespace playback_reporting.Data
+namespace CodecInfo.Data
 {
-    public sealed class ActivityRepository
+    public sealed class ConfigInfoData
     {
-        private static ActivityRepository instance = null;
+        private static ConfigInfoData instance = null;
         private static readonly object _padlock = new object();
 
         private static string[] _datetimeFormats = new string[] {
@@ -54,39 +54,39 @@ namespace playback_reporting.Data
         private ILogger _logger = null;
         private IDatabaseConnection connection = null;
 
-        public static ActivityRepository GetInstance(string db_file, ILogger log)
+        public static ConfigInfoData GetInstance(string db_file, ILogger log)
         {
             lock (_padlock)
             {
                 if (instance == null)
                 {
-                    instance = new ActivityRepository(db_file, log);
-                    log.Info("ActivityRepository : New Instance Created : " + instance.GetHashCode());
+                    instance = new ConfigInfoData(db_file, log);
+                    log.Info("ConfigInfoData : New Instance Created : " + instance.GetHashCode());
                 }
                 return instance;
             }
         }
 
-        private ActivityRepository()
+        private ConfigInfoData()
         {
 
         }
 
-        private ActivityRepository(string db_path, ILogger l)
+        private ConfigInfoData(string db_path, ILogger l)
         {
             _logger = l;
-            _logger.Info("ActivityRepository : Creating");
-            string db_file_name = Path.Combine(db_path, "playback_reporting.db");
+            _logger.Info("ConfigInfoData : Creating");
+            string db_file_name = Path.Combine(db_path, "ConfigInfo.db");
             connection = CreateConnection(db_file_name);
         }
 
-        ~ActivityRepository()
+        ~ConfigInfoData()
         {
-            _logger.Info("ActivityRepository : Clenaing up");
+            _logger.Info("ConfigInfoData : Cleaning up");
             if (connection != null)
             {
                 connection.Close();
-                _logger.Info("ActivityRepository : DB Connection Closed");
+                _logger.Info("ConfigInfoData : DB Connection Closed");
             }
         }
 
@@ -149,7 +149,7 @@ namespace playback_reporting.Data
 
         private IDatabaseConnection CreateConnection(string db_file)
         {
-            _logger.Info("ActivityRepository : CreateConnection : " + db_file);
+            _logger.Info("ConfigInfoData : CreateConnection : " + db_file);
             ConnectionFlags connectionFlags;
 
             //Logger.Info("Opening write connection");
@@ -177,7 +177,7 @@ namespace playback_reporting.Data
                 throw;
             }
 
-            _logger.Info("ActivityRepository : ConnectionCreated : " + db.GetHashCode());
+            _logger.Info("ConfigInfoData : ConnectionCreated : " + db.GetHashCode());
             return db;
         }
 
@@ -641,29 +641,100 @@ namespace playback_reporting.Data
         //    }
         //}
 
-
-        //public List<Dictionary<string, object>> GetUserReport(int days, DateTime end_date)
+        //public List<Dictionary<string, string>> GetUsageForUser(string date, string user_id, string[] types, ReportPlaybackOptions config)
         //{
-        //    List<Dictionary<string, object>> report = new List<Dictionary<string, object>>();
+        //    List<string> filters = new List<string>();
+        //    foreach (string filter in types)
+        //    {
+        //        filters.Add("'" + filter + "'");
+        //    }
+
+        //    string sql_query = "SELECT DateCreated, ItemId, ItemType, ItemName, ClientName, PlaybackMethod, DeviceName, (PlayDuration - PauseDuration) AS PlayDuration, rowid, RemoteAddress ";
+        //    sql_query += "FROM PlaybackActivity ";
+        //    sql_query += "WHERE DateCreated >= @date_from AND DateCreated <= @date_to ";
+        //    sql_query += "AND UserId = @user_id ";
+        //    sql_query += "AND ItemType IN (" + string.Join(",", filters) + ") ";
+
+        //    if(config.IgnoreSmallerThan > 0)
+        //    {
+        //        sql_query += "AND (PlayDuration - PauseDuration) > " + config.IgnoreSmallerThan + " ";
+        //    }
+
+        //    sql_query += "ORDER BY DateCreated";
+
+        //    List<Dictionary<string, string>> items = new List<Dictionary<string, string>>();
+        //    lock (connection)
+        //    {
+        //        using (var statement = connection.PrepareStatement(sql_query))
+        //        {
+        //            TryBind(statement, "@date_from", date + " 00:00:00");
+        //            TryBind(statement, "@date_to", date + " 23:59:59");
+        //            TryBind(statement, "@user_id", user_id);
+        //            while (statement.MoveNext())
+        //            {
+        //                var row = statement.Current;
+        //                //string item_id = row.GetString(1);
+
+        //                Dictionary<string, string> item = new Dictionary<string, string>();
+        //                item["Time"] = ReadDateTime(row.GetString(0)).ToLocalTime().ToString("HH:mm");
+        //                item["Id"] = row.GetString(1);
+        //                item["Type"] = row.GetString(2);
+        //                item["ItemName"] = row.GetString(3);
+        //                item["ClientName"] = row.GetString(4);
+        //                item["PlaybackMethod"] = row.GetString(5);
+        //                item["DeviceName"] = row.GetString(6);
+        //                item["PlayDuration"] = row.GetString(7);
+        //                item["RowId"] = row.GetString(8);
+        //                item["RemoteAddress"] = row.GetString(9);
+
+        //                items.Add(item);
+        //            }
+        //        }
+        //    }
+
+        //    return items;
+        //}
+
+        //public Dictionary<String, Dictionary<string, int>> GetUsageForDays(
+        //    int days, 
+        //    DateTime end_date, 
+        //    string[] types, 
+        //    string data_type, 
+        //    ReportPlaybackOptions config)
+        //{
+        //    List<string> filters = new List<string>();
+        //    foreach (string filter in types)
+        //    {
+        //        filters.Add("'" + filter + "'");
+        //    }
+
+        //    string sql_query = "";
+        //    if (data_type == "count")
+        //    {
+        //        sql_query += "SELECT UserId, strftime('%Y-%m-%d', DateCreated) AS date, COUNT(1) AS count ";
+        //    }
+        //    else
+        //    {
+        //        sql_query += "SELECT UserId, strftime('%Y-%m-%d', DateCreated) AS date, SUM(PlayDuration - PauseDuration) AS count ";
+        //    }
+        //    sql_query += "FROM PlaybackActivity ";
+        //    sql_query += "WHERE DateCreated >= @start_date AND DateCreated <= @end_date ";
+        //    sql_query += "AND ItemType IN (" + string.Join(",", filters) + ") ";
+        //    sql_query += "AND UserId not IN (select UserId from UserList) ";
+
+        //    if(config.IgnoreSmallerThan > 0)
+        //    {
+        //        sql_query += "AND (PlayDuration - PauseDuration) > " + config.IgnoreSmallerThan + " ";
+        //    }
+
+        //    sql_query += "GROUP BY UserId, date ORDER BY UserId, date ASC";
 
         //    DateTime start_date = end_date.Subtract(new TimeSpan(days, 0, 0, 0));
         //    Dictionary<String, Dictionary<string, int>> usage = new Dictionary<String, Dictionary<string, int>>();
 
-        //    string sql = "";
-        //    sql += "SELECT x.latest_date, x.UserId, x.play_count, x.total_duarion, y.ItemName, y.DeviceName, y.ItemId ";
-        //    sql += "FROM( ";
-        //    sql += "SELECT MAX(DateCreated) AS latest_date, UserId, COUNT(1) AS play_count, SUM(PlayDuration - PauseDuration) AS total_duarion ";
-        //    sql += "FROM PlaybackActivity ";
-        //    sql += "WHERE DateCreated >= @start_date AND DateCreated <= @end_date ";
-        //    sql += "AND UserId not IN (select UserId from UserList) ";
-        //    sql += "GROUP BY UserId ";
-        //    sql += ") AS x ";
-        //    sql += "INNER JOIN PlaybackActivity AS y ON x.latest_date = y.DateCreated AND x.UserId = y.UserId ";
-        //    sql += "ORDER BY x.latest_date DESC";
-
         //    lock (connection)
         //    {
-        //        using (var statement = connection.PrepareStatement(sql))
+        //        using (var statement = connection.PrepareStatement(sql_query))
         //        {
         //            TryBind(statement, "@start_date", start_date.ToString("yyyy-MM-dd 00:00:00"));
         //            TryBind(statement, "@end_date", end_date.ToString("yyyy-MM-dd 23:59:59"));
@@ -671,28 +742,155 @@ namespace playback_reporting.Data
         //            while (statement.MoveNext())
         //            {
         //                var row = statement.Current;
+        //                string user_id = row.GetString(0);
+        //                if (string.IsNullOrEmpty(user_id))
+        //                {
+        //                    user_id = "unknown";
+        //                }
+
+        //                Dictionary<string, int> uu = null;
+        //                if (usage.ContainsKey(user_id))
+        //                {
+        //                    uu = usage[user_id];
+        //                }
+        //                else
+        //                {
+        //                    uu = new Dictionary<string, int>();
+        //                    usage.Add(user_id, uu);
+        //                }
+        //                string date_string = row.GetString(1);
+        //                int count_int = row.GetInt(2);
+        //                uu.Add(date_string, count_int);
+        //            }
+        //        }
+        //    }
+
+        //    return usage;
+        //}
+
+        //public SortedDictionary<string, int> GetHourlyUsageReport(string user_id, int days, DateTime end_date, string[] types, ReportPlaybackOptions config)
+        //{
+        //    List<string> filters = new List<string>();
+        //    foreach (string filter in types)
+        //    {
+        //        filters.Add("'" + filter + "'");
+        //    }
+
+        //    SortedDictionary<string, int> report_data = new SortedDictionary<string, int>();
+
+        //    DateTime start_date = end_date.Subtract(new TimeSpan(days, 0, 0, 0));
+
+        //    string sql = "SELECT DateCreated, (PlayDuration - PauseDuration) as Duration ";
+        //    sql += "FROM PlaybackActivity ";
+        //    sql += "WHERE DateCreated >= @start_date AND DateCreated <= @end_date ";
+        //    sql += "AND UserId not IN (select UserId from UserList) ";
+        //    sql += "AND ItemType IN (" + string.Join(",", filters) + ")";
+
+        //    if (!string.IsNullOrEmpty(user_id))
+        //    {
+        //        sql += " AND UserId = @user_id";
+        //    }
+
+        //    if (config.IgnoreSmallerThan > 0)
+        //    {
+        //        sql += " AND (PlayDuration - PauseDuration) > " + config.IgnoreSmallerThan;
+        //    }
+
+        //    lock (connection)
+        //    {
+        //        using (var statement = connection.PrepareStatement(sql))
+        //        {
+        //            TryBind(statement, "@start_date", start_date.ToString("yyyy-MM-dd 00:00:00"));
+        //            TryBind(statement, "@end_date", end_date.ToString("yyyy-MM-dd 23:59:59"));
+        //            TryBind(statement, "@user_id", user_id);
+
+        //            while (statement.MoveNext())
+        //            {
+        //                var row = statement.Current;
+        //                DateTime date = ReadDateTime(row.GetString(0)).ToLocalTime();
+        //                int duration = row.GetInt(1);
+
+        //                int seconds_left_in_hour = 3600 - ((date.Minute * 60) + date.Second);
+        //                while (duration > 0)
+        //                {
+        //                    string hour_id = (int)date.DayOfWeek + "-" + date.ToString("HH");
+        //                    if (duration > seconds_left_in_hour)
+        //                    {
+        //                        AddTimeToHours(report_data, hour_id, seconds_left_in_hour);
+        //                    }
+        //                    else
+        //                    {
+        //                        AddTimeToHours(report_data, hour_id, duration);
+        //                    }
+
+        //                    duration = duration - seconds_left_in_hour;
+        //                    seconds_left_in_hour = 3600;
+        //                    date = date.AddHours(1);
+        //                }
+        //            }
+        //        }
+        //    }
+
+        //    return report_data;
+        //}
+
+        private void AddTimeToHours(SortedDictionary<string, int> report_data, string key, int count)
+        {
+            if (report_data.ContainsKey(key))
+            {
+                report_data[key] += count;
+            }
+            else
+            {
+                report_data.Add(key, count);
+            }
+        }
+
+        //public List<Dictionary<string, object>> GetBreakdownReport(string user_id, int days, DateTime end_date, string type, ReportPlaybackOptions config)
+        //{
+        //    // UserId ItemType PlaybackMethod ClientName DeviceName
+
+        //    List<Dictionary<string, object>> report = new List<Dictionary<string, object>>();
+
+        //    DateTime start_date = end_date.Subtract(new TimeSpan(days, 0, 0, 0));
+        //    Dictionary<String, Dictionary<string, int>> usage = new Dictionary<String, Dictionary<string, int>>();
+
+        //    string sql = "SELECT " + type + ", COUNT(1) AS PlayCount, SUM(PlayDuration - PauseDuration) AS Seconds ";
+        //    sql += "FROM PlaybackActivity ";
+        //    sql += "WHERE DateCreated >= @start_date AND DateCreated <= @end_date ";
+        //    sql += "AND UserId not IN (select UserId from UserList) ";
+
+        //    if (!string.IsNullOrEmpty(user_id))
+        //    {
+        //        sql += "AND UserId = @user_id ";
+        //    }
+
+        //    if (config.IgnoreSmallerThan > 0)
+        //    {
+        //        sql += "AND (PlayDuration - PauseDuration) > " + config.IgnoreSmallerThan + " ";
+        //    }
+
+        //    sql += "GROUP BY " + type;
+
+        //    lock (connection)
+        //    {
+        //        using (var statement = connection.PrepareStatement(sql))
+        //        {
+        //            TryBind(statement, "@start_date", start_date.ToString("yyyy-MM-dd 00:00:00"));
+        //            TryBind(statement, "@end_date", end_date.ToString("yyyy-MM-dd 23:59:59"));
+        //            TryBind(statement, "@user_id", user_id);
+
+        //            while (statement.MoveNext())
+        //            {
+        //                var row = statement.Current;
+        //                string item_label = row.GetString(0);
+        //                int action_count = row.GetInt(1);
+        //                int seconds_sum = row.GetInt(2);
+
         //                Dictionary<string, object> row_data = new Dictionary<string, object>();
-
-        //                DateTime latest_date = ReadDateTime(row.GetString(0)).ToLocalTime();
-        //                row_data.Add("latest_date", latest_date);
-
-        //                string user_id = row.GetString(1);
-        //                row_data.Add("user_id", user_id);
-
-        //                int action_count = row.GetInt(2);
-        //                int seconds_sum = row.GetInt(3);
-        //                row_data.Add("total_count", action_count);
-        //                row_data.Add("total_time", seconds_sum);
-
-        //                string item_name = row.GetString(4);
-        //                row_data.Add("item_name", item_name);
-
-        //                string client_name = row.GetString(5);
-        //                row_data.Add("client_name", client_name);
-
-        //                int item_id = row.GetInt(6);
-        //                row_data.Add("item_id", item_id);
-
+        //                row_data.Add("label", item_label);
+        //                row_data.Add("count", action_count);
+        //                row_data.Add("time", seconds_sum);
         //                report.Add(row_data);
         //            }
         //        }
@@ -701,5 +899,272 @@ namespace playback_reporting.Data
         //    return report;
         //}
 
+        //public List<Dictionary<string, object>> GetTvShowReport(string user_id, int days, DateTime end_date, ReportPlaybackOptions config)
+        //{
+        //    List<Dictionary<string, object>> report = new List<Dictionary<string, object>>();
+
+        //    DateTime start_date = end_date.Subtract(new TimeSpan(days, 0, 0, 0));
+        //    Dictionary<String, Dictionary<string, int>> usage = new Dictionary<String, Dictionary<string, int>>();
+
+        //    string sql = "";
+        //    sql += "SELECT substr(ItemName,0, instr(ItemName, ' - ')) AS name, ";
+        //    sql += "COUNT(1) AS play_count, ";
+        //    sql += "SUM(PlayDuration - PauseDuration) AS total_duarion ";
+        //    sql += "FROM PlaybackActivity ";
+        //    sql += "WHERE ItemType = 'Episode' ";
+        //    sql += "AND DateCreated >= @start_date AND DateCreated <= @end_date ";
+        //    sql += "AND UserId not IN (select UserId from UserList) ";
+
+        //    if (!string.IsNullOrEmpty(user_id))
+        //    {
+        //        sql += "AND UserId = @user_id ";
+        //    }
+
+        //    if (config.IgnoreSmallerThan > 0)
+        //    {
+        //        sql += "AND (PlayDuration - PauseDuration) > " + config.IgnoreSmallerThan + " ";
+        //    }
+
+        //    sql += "GROUP BY name";
+
+        //    lock (connection)
+        //    {
+        //        using (var statement = connection.PrepareStatement(sql))
+        //        {
+        //            TryBind(statement, "@start_date", start_date.ToString("yyyy-MM-dd 00:00:00"));
+        //            TryBind(statement, "@end_date", end_date.ToString("yyyy-MM-dd 23:59:59"));
+        //            TryBind(statement, "@user_id", user_id);
+
+        //            while (statement.MoveNext())
+        //            {
+        //                var row = statement.Current;
+        //                string item_label = row.GetString(0);
+        //                int action_count = row.GetInt(1);
+        //                int seconds_sum = row.GetInt(2);
+
+        //                Dictionary<string, object> row_data = new Dictionary<string, object>();
+        //                row_data.Add("label", item_label);
+        //                row_data.Add("count", action_count);
+        //                row_data.Add("time", seconds_sum);
+        //                report.Add(row_data);
+        //            }
+        //        }
+        //    }
+
+        //    return report;
+        //}
+
+        //public List<Dictionary<string, object>> GetMoviesReport(string user_id, int days, DateTime end_date, ReportPlaybackOptions config)
+        //{
+        //    List<Dictionary<string, object>> report = new List<Dictionary<string, object>>();
+
+        //    DateTime start_date = end_date.Subtract(new TimeSpan(days, 0, 0, 0));
+        //    Dictionary<String, Dictionary<string, int>> usage = new Dictionary<String, Dictionary<string, int>>();
+
+        //    string sql = "";
+        //    sql += "SELECT ItemName AS name, ";
+        //    sql += "COUNT(1) AS play_count, ";
+        //    sql += "SUM(PlayDuration - PauseDuration) AS total_duarion ";
+        //    sql += "FROM PlaybackActivity ";
+        //    sql += "WHERE ItemType = 'Movie' ";
+        //    sql += "AND DateCreated >= @start_date AND DateCreated <= @end_date ";
+        //    sql += "AND UserId not IN (select UserId from UserList) ";
+
+        //    if (!string.IsNullOrEmpty(user_id))
+        //    {
+        //        sql += "AND UserId = @user_id ";
+        //    }
+
+        //    if (config.IgnoreSmallerThan > 0)
+        //    {
+        //        sql += "AND (PlayDuration - PauseDuration) > " + config.IgnoreSmallerThan + " ";
+        //    }
+
+        //    sql += "GROUP BY name";
+
+        //    lock (connection)
+        //    {
+        //        using (var statement = connection.PrepareStatement(sql))
+        //        {
+        //            TryBind(statement, "@start_date", start_date.ToString("yyyy-MM-dd 00:00:00"));
+        //            TryBind(statement, "@end_date", end_date.ToString("yyyy-MM-dd 23:59:59"));
+        //            TryBind(statement, "@user_id", user_id);
+
+        //            while (statement.MoveNext())
+        //            {
+        //                var row = statement.Current;
+        //                string item_label = row.GetString(0);
+        //                int action_count = row.GetInt(1);
+        //                int seconds_sum = row.GetInt(2);
+
+        //                Dictionary<string, object> row_data = new Dictionary<string, object>();
+        //                row_data.Add("label", item_label);
+        //                row_data.Add("count", action_count);
+        //                row_data.Add("time", seconds_sum);
+        //                report.Add(row_data);
+        //            }
+        //        }
+        //    }
+
+        //    return report;
+        //}
+
+        public List<Dictionary<string, object>> GetUserReport(int days, DateTime end_date)
+        {
+            List<Dictionary<string, object>> report = new List<Dictionary<string, object>>();
+
+            DateTime start_date = end_date.Subtract(new TimeSpan(days, 0, 0, 0));
+            Dictionary<String, Dictionary<string, int>> usage = new Dictionary<String, Dictionary<string, int>>();
+
+            string sql = "";
+            sql += "SELECT x.latest_date, x.UserId, x.play_count, x.total_duarion, y.ItemName, y.DeviceName, y.ItemId ";
+            sql += "FROM( ";
+            sql += "SELECT MAX(DateCreated) AS latest_date, UserId, COUNT(1) AS play_count, SUM(PlayDuration - PauseDuration) AS total_duarion ";
+            sql += "FROM PlaybackActivity ";
+            sql += "WHERE DateCreated >= @start_date AND DateCreated <= @end_date ";
+            sql += "AND UserId not IN (select UserId from UserList) ";
+            sql += "GROUP BY UserId ";
+            sql += ") AS x ";
+            sql += "INNER JOIN PlaybackActivity AS y ON x.latest_date = y.DateCreated AND x.UserId = y.UserId ";
+            sql += "ORDER BY x.latest_date DESC";
+
+            lock (connection)
+            {
+                using (var statement = connection.PrepareStatement(sql))
+                {
+                    TryBind(statement, "@start_date", start_date.ToString("yyyy-MM-dd 00:00:00"));
+                    TryBind(statement, "@end_date", end_date.ToString("yyyy-MM-dd 23:59:59"));
+
+                    while (statement.MoveNext())
+                    {
+                        var row = statement.Current;
+                        Dictionary<string, object> row_data = new Dictionary<string, object>();
+
+                        DateTime latest_date = ReadDateTime(row.GetString(0)).ToLocalTime();
+                        row_data.Add("latest_date", latest_date);
+
+                        string user_id = row.GetString(1);
+                        row_data.Add("user_id", user_id);
+
+                        int action_count = row.GetInt(2);
+                        int seconds_sum = row.GetInt(3);
+                        row_data.Add("total_count", action_count);
+                        row_data.Add("total_time", seconds_sum);
+
+                        string item_name = row.GetString(4);
+                        row_data.Add("item_name", item_name);
+
+                        string client_name = row.GetString(5);
+                        row_data.Add("client_name", client_name);
+
+                        int item_id = row.GetInt(6);
+                        row_data.Add("item_id", item_id);
+
+                        report.Add(row_data);
+                    }
+                }
+            }
+
+            return report;
+        }
+
+        //public List<Dictionary<string, object>> GetUserPlayListReport(int days, DateTime end_date, string user_id, string filter_name, bool aggregate_data, string[] types, ReportPlaybackOptions config)
+        //{
+        //    List<Dictionary<string, object>> report = new List<Dictionary<string, object>>();
+
+        //    DateTime start_date = end_date.Subtract(new TimeSpan(days, 0, 0, 0));
+        //    Dictionary<String, Dictionary<string, int>> usage = new Dictionary<String, Dictionary<string, int>>();
+
+        //    string sql = "SELECT ";
+        //    sql += "strftime('%Y-%m-%d', DateCreated) AS PlayDate, ";
+
+        //    if (aggregate_data)
+        //    {
+        //        sql += "MIN(strftime('%H:%M:%S', DateCreated)) AS PlayTime, ";
+        //        sql += "UserId, ItemName, ItemId, ItemType, SUM(PlayDuration - PauseDuration) AS Duration, ";
+        //        sql += "MAX(RemoteAddress) AS RemoteAddress ";
+        //    }
+        //    else
+        //    {
+        //        sql += "strftime('%H:%M:%S', DateCreated) AS PlayTime, ";
+        //        sql += "UserId, ItemName, ItemId, ItemType, PlayDuration - PauseDuration AS Duration, ";
+        //        sql += "RemoteAddress ";
+        //    }
+
+        //    sql += "FROM PlaybackActivity ";
+            
+        //    sql += "WHERE DateCreated >= @start_date AND DateCreated <= @end_date ";
+
+        //    if (!string.IsNullOrEmpty(user_id))
+        //    {
+        //        sql += "AND UserId = @user_id ";
+        //    }
+
+        //    if (!string.IsNullOrEmpty(filter_name))
+        //    {
+        //        filter_name = filter_name.Replace("*", "%");
+        //        sql += "AND ItemName like @filter_name ";
+        //    }
+
+        //    if (config.IgnoreSmallerThan > 0)
+        //    {
+        //        sql += "AND (PlayDuration - PauseDuration) > " + config.IgnoreSmallerThan + " ";
+        //    }
+
+        //    if (aggregate_data)
+        //    {
+        //        sql += "GROUP BY PlayDate, UserId, ItemName, ItemId, ItemType ";
+        //        sql += "ORDER BY PlayDate DESC, PlayTime DESC";
+        //    }
+        //    else
+        //    {
+        //        sql += "ORDER BY PlayDate DESC, PlayTime DESC";
+        //    }
+
+        //    lock (connection)
+        //    {
+        //        using (var statement = connection.PrepareStatement(sql))
+        //        {
+        //            TryBind(statement, "@start_date", start_date.ToString("yyyy-MM-dd 00:00:00"));
+        //            TryBind(statement, "@end_date", end_date.ToString("yyyy-MM-dd 23:59:59"));
+        //            TryBind(statement, "@user_id", user_id);
+        //            TryBind(statement, "@filter_name", filter_name);
+
+        //            while (statement.MoveNext())
+        //            {
+        //                var row = statement.Current;
+        //                Dictionary<string, object> row_data = new Dictionary<string, object>();
+
+        //                string play_date = row.GetString(0);
+        //                row_data.Add("date", play_date);
+
+        //                string play_time = row.GetString(1);
+        //                row_data.Add("time", play_time);
+
+        //                string user = row.GetString(2);
+        //                row_data.Add("user_id", user);
+
+        //                string item_name = row.GetString(3);
+        //                row_data.Add("item_name", item_name);
+
+        //                int item_id = row.GetInt(4);
+        //                row_data.Add("item_id", item_id);
+
+        //                string item_type = row.GetString(5);
+        //                row_data.Add("item_type", item_type);
+
+        //                string client_name = row.GetString(6);
+        //                row_data.Add("duration", client_name);
+
+        //                string remote_address = row.GetString(7);
+        //                row_data.Add("remote_address", remote_address);
+
+        //                report.Add(row_data);
+        //            }
+        //        }
+        //    }
+
+        //    return report;
+        //}
     }
 }
