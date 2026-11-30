@@ -6,6 +6,7 @@ using ServiceStack;
 using SQLitePCL.pretty;
 using Statistics2026.Configuration;
 using Statistics2026.Utilities;
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 
 namespace Statistics2026.Data
@@ -33,13 +34,14 @@ namespace Statistics2026.Data
             TmdbInterface reader = await TmdbInterface.CreateAsync( _embyInterfaces, CancellationToken ).ConfigureAwait( false );
 
             var sqlCmds = new List<SQLCmdDef>();
-            var emptyCollections = new HashSet<string>();
+            var emptyCollections = new ConcurrentBag<string>();
             using( var listTimer = new AutoTimer( $"    Analyze Collection - Getting Commands", Logger() ) )
             {
                 using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim( true );
                 var pool = collections.Select( ( collection, index ) => Task.Run( async () =>
                 {
                     await gatekeeper.WaitAsync().ConfigureAwait( false );
+                    await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
 
                     try
                     {
@@ -135,28 +137,26 @@ namespace Statistics2026.Data
             return sqlCmds;
         }
 
-        private async Task<List<SQLCmdDef>> AddCollectionMembersAsync( BoxSet collection )
+        private async Task<List<SQLCmdDef>> AddCollectionMembersAsync( BoxSet collection, List<Movie> collectionMembers )
         {
             CheckIsValid( ECheckLevel.eUpdate );
 
             Logger().Debug( $"AddCollectionMembers -     Adding members of Collection - {collection.Name}" );
 
-            List<Movie> videos = EmbyHelperFuncs.GetMoviesInCollection( collection, LibraryManager() ).ToList();
-
-            await DeleteAllInvalidAsync( videos.ConvertAll( item => (BaseItem)item ), "CollectionMembership", "ItemId",
+            SQLCmdDef deleteAllCmd = GetDeleteAllInvalidCmd( collectionMembers.ConvertAll( item => (BaseItem)item ), "CollectionMembership", "ItemId",
                 whereClauses: [ "CollectionId=@CollectionId" ],
-                parameters: new List<(string, object?)>() { ("@CollectionId", collection.Id.ToString() ) } 
-            ).ConfigureAwait( false );
+                parameters: new List<(string, object?)>() { ("@CollectionId", collection.Id.ToString()) }
+            );
 
-            var sqlCmds = new List<SQLCmdDef>();
+            var sqlCmds = new List<SQLCmdDef>() { deleteAllCmd };
 
-            foreach( Video video in videos )
+            foreach( Video video in collectionMembers )
             {
                 List<SQLCmdDef> childCmds = AddChildToCollection( video, collection );
                 sqlCmds.AddRange( childCmds );
                 CancellationToken?.ThrowIfCancellationRequested();
             }
-            Logger().Debug( $"AddCollectionMembers -     Finished Adding {videos.Count} members of Collection {collection.Name} " );
+            Logger().Debug( $"AddCollectionMembers -     Finished Adding {collectionMembers.Count} members of Collection {collection.Name} " );
             return sqlCmds;
         }
 
@@ -207,13 +207,14 @@ namespace Statistics2026.Data
                 tmdbId = null;
             }
 
+            List<Movie> libMembers = EmbyHelperFuncs.GetMoviesInCollection( collection, LibraryManager() ).ToList();
+
             int? numMovies = null;
             if( tmdbId != null )
             {
                 try
                 {
                     TmdbCollection? tmdbCollection = await reader.GetRemoteCollectionMembersAsync( tmdbId, Plugin.Instance!.Configuration.movieSettings.numDaysForMovieStreaming ).ConfigureAwait( false );
-                    IEnumerable<Video> libMembers = EmbyHelperFuncs.GetMoviesInCollection( collection, LibraryManager() );
                     numMovies = Math.Max( tmdbCollection?.Movies.Count() ?? 0, libMembers.Count() );
                 }
                 catch( Exception )
@@ -239,7 +240,7 @@ namespace Statistics2026.Data
                 ] ) );
             Logger().Debug( $"    AddCollection - Successfully Added Collection" );
 
-            sqlCmds.AddRange( await AddCollectionMembersAsync( collection ).ConfigureAwait( false ) );
+            sqlCmds.AddRange( await AddCollectionMembersAsync( collection, libMembers ).ConfigureAwait( false ) );
             return (sqlCmds, false);
         }
 

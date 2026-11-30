@@ -9,7 +9,6 @@ using MediaBrowser.Common.Net;
 using MediaBrowser.Model.Logging;
 using ServiceStack;
 using Statistics2026.Data;
-using Statistics2026.ScheduledTasks;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
@@ -694,6 +693,7 @@ namespace Statistics2026.Utilities
 
         public static async Task<T> HandleRequestAsync<T>( string requestName, EmbyInterfaces embyInterfaces, Func<AutoTimer, Statistics2026DB, Task<T>> requestFunc )
         {
+            using( Statistics2026DB.EnterHighPriorityScope() )
             using( var timer = new AutoTimer( $"Request: {requestName}", embyInterfaces.Logger() ) )
             {
                 Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( embyInterfaces, requestName ).ConfigureAwait( false );
@@ -701,6 +701,15 @@ namespace Statistics2026.Utilities
                 {
                     return await requestFunc( timer, db ).ConfigureAwait( false );
                 }
+            }
+        }
+
+        public static async Task<T> HandleRequestAsync<T>( string requestName, EmbyInterfaces embyInterfaces, Func<AutoTimer, Task<T>> requestFunc )
+        {
+            using( Statistics2026DB.EnterHighPriorityScope() )
+            using( var timer = new AutoTimer( $"Request: {requestName}", embyInterfaces.Logger() ) )
+            {
+                return await requestFunc( timer ).ConfigureAwait( false );
             }
         }
 
@@ -872,7 +881,7 @@ namespace Statistics2026.Utilities
             string rhsBorder = " " + border;
             borderWidth = lhsBorder.Length;
 
-            width = Math.Max( width, MaxLineLength( titleText ) + 2*(borderWidth) );
+            width = Math.Max( width, MaxLineLength( titleText ) + 2 * ( borderWidth ) );
 
             string lineBreak = new string( '-', width );
             builder.AppendLine( lineBreak );
