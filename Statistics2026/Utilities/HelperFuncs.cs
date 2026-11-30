@@ -928,4 +928,41 @@ namespace Statistics2026.Utilities
                         .PadRight( totalWidth, paddingChar );
         }
     }
+
+    public static class ParallelEx
+    {
+        public static async Task ForEachAsync<TSource>(
+            IEnumerable<TSource> source,
+            int maxDegreeOfParallelism,
+            CancellationToken cancellationToken,
+            Func<TSource, CancellationToken, Task> body )
+        {
+            if( source == null )
+                throw new ArgumentNullException( nameof( source ) );
+            if( body == null )
+                throw new ArgumentNullException( nameof( body ) );
+            if( maxDegreeOfParallelism < 1 )
+                throw new ArgumentOutOfRangeException( nameof( maxDegreeOfParallelism ) );
+
+            var queue = new ConcurrentQueue<TSource>( source );
+            int workerCount = Math.Min( maxDegreeOfParallelism, queue.Count );
+            if( workerCount == 0 )
+                return;
+
+            var workers = new Task[ workerCount ];
+            for( int ii = 0; ii < workerCount; ++ii )
+            {
+                workers[ ii ] = Task.Run( async () =>
+                {
+                    while( queue.TryDequeue( out TSource item ) )
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        await body( item, cancellationToken ).ConfigureAwait( false );
+                    }
+                }, cancellationToken );
+            }
+
+            await Task.WhenAll( workers ).ConfigureAwait( false );
+        }
+    }
 }
