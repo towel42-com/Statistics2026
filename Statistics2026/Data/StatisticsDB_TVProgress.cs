@@ -28,19 +28,18 @@ namespace Statistics2026.Data
             paramList.Add( ("@UserId", user.Id.ToString()) );
             string whereClause = HelperFuncs.JoinWhereClauses( whereClauses );
 
-            bool isPaged = tableOptions.Limit > 0;
+            if( tableOptions.Limit <= 0 )
+                tableOptions.Limit = 25;
+
             int totalRecordCount = 0;
 
             // 1. Get total series count with active filters
-            if( isPaged )
+            string countSql = $"SELECT COUNT(*) FROM Series{whereClause}";
+            await ExecuteCommandAsync( new SQLCmdDef( countSql, paramList ), statement =>
             {
-                string countSql = $"SELECT COUNT(*) FROM Series{whereClause}";
-                await ExecuteCommandAsync( new SQLCmdDef( countSql, paramList ), statement =>
-                {
-                    totalRecordCount = statement.Current.GetInt( 0 );
-                    return Task.FromResult( false );
-                } ).ConfigureAwait( false );
-            }
+                totalRecordCount = statement.Current.GetInt( 0 );
+                return Task.FromResult( false );
+            } ).ConfigureAwait( false );
 
             // 2. Join Series with grouped episode & special counts, apply WHERE, ORDER BY, and LIMIT/OFFSET
             string orderByClause = BuildTVSeriesProgressOrderByClause( tableOptions.SortBy, tableOptions.SortOrder );
@@ -72,11 +71,8 @@ namespace Statistics2026.Data
                 $"{whereClause} " +
                 $"{orderByClause}";
 
-            if( isPaged )
-            {
-                int safeOffset = Math.Max( 0, tableOptions.StartIndex );
-                sql += $" LIMIT {tableOptions.Limit} OFFSET {safeOffset}";
-            }
+            int safeOffset = Math.Max( 0, tableOptions.StartIndex );
+            sql += $" LIMIT {tableOptions.Limit} OFFSET {safeOffset}";
 
             bool showImages = Plugin.Instance!.Configuration.ShowImages( user, EReportType.eUserReport );
             List<GetTVSeriesProgressResponse> retVal = [];
@@ -124,7 +120,7 @@ namespace Statistics2026.Data
             return new QueryResult<GetTVSeriesProgressResponse>
             {
                 Items = retVal.ToArray(),
-                TotalRecordCount = isPaged ? totalRecordCount : retVal.Count
+                TotalRecordCount = totalRecordCount
             };
         }
 

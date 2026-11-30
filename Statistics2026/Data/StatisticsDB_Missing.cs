@@ -171,37 +171,24 @@ namespace Statistics2026.Data
             {
                 numItems = 0;
                 HashSet<string> filteredParents = [];
-                string sql = getMediaListResponseMissingCmd( episodes ? EWhichMediaList.eEpisodesMissing : EWhichMediaList.eMoviesMissing, true );
+                string sql = getMediaTableResponseMissingCmd( episodes ? EWhichMediaList.eEpisodesMissing : EWhichMediaList.eMoviesMissing, true );
 
                 await RunSQLOnRowAsync( sql, async ( row ) =>
                 {
                     HashSet<string> currParentIds = [];
                     bool filtered = false;
 
-                    string name = row.GetString( (int)EMediaListResponseColumns.eTitle );
-                    string parentInfoJSON = row.GetString( (int)EMediaListResponseColumns.eParentInfoJSON );
-                    string title = row.GetString( (int)EMediaListResponseColumns.eTitle );
+                    string name = row.GetString( (int)EMediaTableResponseColumns.eTitle );
+                    string parentInfoJSON = row.GetString( (int)EMediaTableResponseColumns.eParentInfoJSON );
+                    string title = row.GetString( (int)EMediaTableResponseColumns.eTitle );
 
-                    List<(string id, string name, string sortName, string displayText, string url)>? parentInfos = await MediaItemResponse.GetParentInfoAsync( user, parentInfoJSON, episodes,
-                        async ( string id, string parentName, string parentSortName ) =>
-                        {
-                            if( parentName.IsEmpty() )
-                            {
-                                return true;
-                            }
-
-                            if( !episodes )
-                            {
-                                return IsFilteredCollection( parentName, parentSortName, title, GetCompiledCollectionFilterRegexes() );
-                            }
-                            return false;
-                        } ).ConfigureAwait( false );
+                    List<(string id, string name, string sortName, string displayText, string url)>? parentInfos = await MediaItemResponse.GetParentInfoAsync( user, parentInfoJSON, episodes ).ConfigureAwait( false );
 
                     filtered = ( parentInfos == null ) || ( parentInfos.Count == 0 );
 
                     if( !filtered )
                     {
-                        DateTimeOffset premiereDate = HelperFuncs.ReadDateTime( row.GetString( (int)EMediaListResponseColumns.ePremiereDate ) ) ?? DateTimeOffset.MinValue;
+                        DateTimeOffset premiereDate = HelperFuncs.ReadDateTime( row.GetString( (int)EMediaTableResponseColumns.ePremiereDate ) ) ?? DateTimeOffset.MinValue;
                         if( ( premiereDate != DateTimeOffset.MinValue ) && ( premiereDate.LocalDateTime.Date > DateTimeOffset.Now.Date ) )
                             filtered = true;
                     }
@@ -212,8 +199,8 @@ namespace Statistics2026.Data
                     {
                         if( episodes )
                         {
-                            seasonNum = row.GetInt( (int)EMediaListResponseColumns.eSeasonNum );
-                            string parentId = row.GetString( (int)EMediaListResponseColumns.eParentId );
+                            seasonNum = row.GetInt( (int)EMediaTableResponseColumns.eSeasonNum );
+                            string parentId = row.GetString( (int)EMediaTableResponseColumns.eParentId );
                             filtered = filtered || ( await IsFilteredSeriesAsync( parentId, seasonNum ).ConfigureAwait( false ) );
                             currParentIds = filtered ? [] : [ parentId ];
                         }
@@ -320,27 +307,25 @@ namespace Statistics2026.Data
                 " JOIN Series ON Series.ItemId = SeriesFilterList.SeriesId";
 
             string whereClause = HelperFuncs.JoinWhereClauses( whereClauses );
-            bool isPaged = tableOptions.Limit > 0;
+            if( tableOptions.Limit <= 0 )
+                tableOptions.Limit = 25;
             int totalRecordCount = 0;
 
-            if( isPaged )
+            string countSql = "SELECT COUNT(*)" + fromAndJoin + whereClause;
+            await ExecuteCommandAsync( new SQLCmdDef( countSql, filterParams ), statement =>
             {
-                string countSql = "SELECT COUNT(*)" + fromAndJoin + whereClause;
-                await ExecuteCommandAsync( new SQLCmdDef( countSql, filterParams ), statement =>
-                {
-                    totalRecordCount = statement.Current.GetInt( 0 );
-                    return Task.FromResult( false );
-                } ).ConfigureAwait( false );
+                totalRecordCount = statement.Current.GetInt( 0 );
+                return Task.FromResult( false );
+            } ).ConfigureAwait( false );
 
-                if( totalRecordCount == 0 && whereClauses.Count == 0 && updateIfEmpty )
-                {
-                    var cmds = ( await UpdateSeriesFilterAsync( true ).ConfigureAwait( false ) )
-                        .Where( cmd => cmd != null )
-                        .Select( cmd => cmd! )
-                        .ToList();
-                    await ExecuteCommandsAsync( cmds ).ConfigureAwait( false );
-                    return await GetSeriesFilterAsync( false, tableOptions ).ConfigureAwait( false );
-                }
+            if( totalRecordCount == 0 && whereClauses.Count == 0 && updateIfEmpty )
+            {
+                var cmds = ( await UpdateSeriesFilterAsync( true ).ConfigureAwait( false ) )
+                    .Where( cmd => cmd != null )
+                    .Select( cmd => cmd! )
+                    .ToList();
+                await ExecuteCommandsAsync( cmds ).ConfigureAwait( false );
+                return await GetSeriesFilterAsync( false, tableOptions ).ConfigureAwait( false );
             }
 
             string orderByClause = BuildSeriesFilterOrderByClause( tableOptions.SortBy, tableOptions.SortOrder );
@@ -359,11 +344,8 @@ namespace Statistics2026.Data
                 whereClause +
                 $" {orderByClause}";
 
-            if( isPaged )
-            {
-                int safeOffset = Math.Max( 0, tableOptions.StartIndex );
-                sql += $" LIMIT {tableOptions.Limit} OFFSET {safeOffset}";
-            }
+            int safeOffset = Math.Max( 0, tableOptions.StartIndex );
+            sql += $" LIMIT {tableOptions.Limit} OFFSET {safeOffset}";
 
             List<SeriesFilterResponse> retVal = [];
             bool found = false;
@@ -403,7 +385,7 @@ namespace Statistics2026.Data
             return new QueryResult<SeriesFilterResponse>
             {
                 Items = retVal.ToArray(),
-                TotalRecordCount = isPaged ? totalRecordCount : retVal.Count
+                TotalRecordCount = totalRecordCount
             };
         }
 
