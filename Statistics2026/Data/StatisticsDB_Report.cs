@@ -64,7 +64,7 @@ namespace Statistics2026.Data
         {
             CheckIsValid( ECheckLevel.eReport );
 
-            var statGen = new StatGen( whichStatistic, videoType, this );
+            var statGen = new StatGen( whichStatistic, user, videoType, this );
             return statGen.GetStatCardValuesAsync();
         }
 
@@ -72,7 +72,7 @@ namespace Statistics2026.Data
         {
             CheckIsValid( ECheckLevel.eReport );
 
-            var statGen = new StatGen( whichStatistic, videoType, this );
+            var statGen = new StatGen( whichStatistic, user, videoType, this );
             return statGen.GetStatCardAsync();
         }
     }

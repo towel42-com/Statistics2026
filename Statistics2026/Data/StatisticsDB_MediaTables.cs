@@ -316,7 +316,6 @@ namespace Statistics2026.Data
                     row,
                     false,
                     isoCode,
-                    null,
                     _embyInterfaces,
                     this ).ConfigureAwait( false );
 
@@ -412,7 +411,6 @@ namespace Statistics2026.Data
                     row,
                     null,
                     isoCode,
-                    null,
                     _embyInterfaces,
                     this ).ConfigureAwait( false );
 
@@ -679,7 +677,6 @@ namespace Statistics2026.Data
                     row,
                     episodes,
                     isoCode,
-                    GetCollectionNameAsync,
                     _embyInterfaces,
                     this ).ConfigureAwait( false );
 

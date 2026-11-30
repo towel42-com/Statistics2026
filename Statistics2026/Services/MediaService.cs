@@ -251,7 +251,7 @@ namespace Statistics2026.Services
             } );
         }
 
-        public async Task<object> TotalMovieCountAsync( User? user, object request, Statistics2026DB db )
+        public async Task<object> TotalMovieCountAsync( User? user, Statistics2026DB db )
         {
             StatCard groupData = await db.TotalMovieCountAsync( user, false ).ConfigureAwait( false );
             if( groupData == null )
@@ -267,7 +267,7 @@ namespace Statistics2026.Services
             {
                 string userName = request.user;
                 User? user = EmbyHelperFuncs.GetUserByName( userName, _embyInterfaces );
-                return user == null ? new object() : await TotalMovieCountAsync( user, request, db ).ConfigureAwait( false );
+                return user == null ? new object() : await TotalMovieCountAsync( user, db ).ConfigureAwait( false );
             } );
         }
 
@@ -275,7 +275,7 @@ namespace Statistics2026.Services
         {
             return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async ( timer, db ) =>
             {
-                return await TotalMovieCountAsync( null, request, db ).ConfigureAwait( false );
+                return await TotalMovieCountAsync( null, db ).ConfigureAwait( false );
             } );
         }
 
@@ -404,7 +404,7 @@ namespace Statistics2026.Services
             } );
         }
 
-        public async Task<object> TotalTVCount( User? user, Statistics2026DB db, bool watched, bool forSeries, object request )
+        public async Task<object> TotalTVCount( User? user, Statistics2026DB db, bool watched, bool forSeries )
         {
             StatCard groupData = await db.TotalTVCountAsync( user, watched, forSeries ).ConfigureAwait( false );
             if( groupData == null )
@@ -420,7 +420,7 @@ namespace Statistics2026.Services
             {
                 string userName = request.user;
                 User? user = EmbyHelperFuncs.GetUserByName( userName, _embyInterfaces );
-                return user == null ? new object() : await TotalTVCount( user, db, false, false, request ).ConfigureAwait( false );
+                return user == null ? new object() : await TotalTVCount( user, db, false, false ).ConfigureAwait( false );
             } );
         }
 
@@ -428,7 +428,7 @@ namespace Statistics2026.Services
         {
             return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, async ( timer, db ) =>
             {
-                return await TotalTVCount( null, db, false, true, request ).ConfigureAwait( false );
+                return await TotalTVCount( null, db, false, true ).ConfigureAwait( false );
             } );
         }
 
@@ -436,7 +436,7 @@ namespace Statistics2026.Services
         {
             return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, async ( timer, db ) =>
             {
-                return await TotalTVCount( null, db, false, false, request ).ConfigureAwait( false );
+                return await TotalTVCount( null, db, false, false ).ConfigureAwait( false );
             } );
         }
 
@@ -475,7 +475,7 @@ namespace Statistics2026.Services
         {
             return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async ( timer, db ) =>
             {
-                StatCard groupData = await db.TotalTVStudioCountAsync( null, false ).ConfigureAwait( false );
+                StatCard groupData = await db.TotalTVStudioCountAsync( null ).ConfigureAwait( false );
                 if( groupData == null )
                     return new StatCardResponse();
 
@@ -488,7 +488,7 @@ namespace Statistics2026.Services
         {
             return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async ( timer, db ) =>
             {
-                StatCard groupData = await db.TotalTVStudioCountAsync( null, true ).ConfigureAwait( false );
+                StatCard groupData = await db.TotalTVStudioCountAsync( null ).ConfigureAwait( false );
                 if( groupData == null )
                     return new StatCardResponse();
 

@@ -92,7 +92,7 @@ namespace Statistics2026.Services
             return user;
         }
 
-        public object Get( GetUserConfig request )
+        public object Get( GetUserConfig _ )
         {
             User user = GetCurrentUser();
             PluginConfiguration config = Plugin.Instance!.Configuration;

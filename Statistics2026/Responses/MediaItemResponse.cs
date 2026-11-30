@@ -172,7 +172,7 @@ namespace Statistics2026.Responses
             return retVal;
         }
 
-        private static MediaItemResponse? SetMissingData( MediaItemResponse retVal, IResultSet row, ref int col, DateTimeOffset? premiereDate, bool isEpisode, Func<string, Task<SortByText?>> getCollectionName )
+        private static MediaItemResponse? SetMissingData( MediaItemResponse retVal, IResultSet row, ref int col, DateTimeOffset? premiereDate, bool isEpisode )
         {
             if( col != (int)Statistics2026DB.EMediaTableResponseColumns.ePosterPath )
                 throw new Exception( "SetMissingData called with the wrong column" );
@@ -335,7 +335,7 @@ namespace Statistics2026.Responses
         }
 
         // if isEpisode is null its a series item, true its an episode item, false movie
-        public static async Task<MediaItemResponse?> CreateFromStatementRowAsync( User? user, IResultSet row, bool? isEpisode, string isoCode, Func<string, Task<SortByText?>>? getCollectionName, EmbyInterfaces? embyInterfaces, Statistics2026DB db )
+        public static async Task<MediaItemResponse?> CreateFromStatementRowAsync( User? user, IResultSet row, bool? isEpisode, string isoCode, EmbyInterfaces? embyInterfaces, Statistics2026DB db )
         {
             if( embyInterfaces == null )
                 return null;
@@ -387,7 +387,7 @@ namespace Statistics2026.Responses
 
             if( isMissing && isEpisode != null )
             {
-                retVal = SetMissingData( retVal, row, ref col, premiereDate, isEpisode.Value, getCollectionName! );
+                retVal = SetMissingData( retVal, row, ref col, premiereDate, isEpisode.Value );
                 if( retVal == null )
                     return null;
             }

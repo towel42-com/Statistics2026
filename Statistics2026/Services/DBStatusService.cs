@@ -62,14 +62,13 @@ namespace Statistics2026.Services
         {
         }
 
-
         public Task<object> Get( GetDatabaseStatus request )
         {
-            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, ( timer, db ) =>
+            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, ( timer ) =>
             {
                 GetDatabaseStatusReponse retVal = Plugin.Instance == null
                     ? new GetDatabaseStatusReponse()
-                    : new GetDatabaseStatusReponse( Plugin.Instance.Configuration );
+                    : new GetDatabaseStatusReponse( Plugin.Instance.Configuration, _embyInterfaces );
 
                 return Task.FromResult<object>( retVal );
             } );
