@@ -30,11 +30,9 @@ namespace Statistics2026.Data
 
             SetProgress( 0 );
 
-            await DeleteAllInvalidAsync( videoList.ConvertAll( item => (BaseItem)item ), "Media", "ItemId" ).ConfigureAwait( false );
-
             var sqlCmds = new List<SQLCmdDef>();
             var existing = new ConcurrentDictionary<string, bool>();
-            sqlCmds.Add( new SQLCmdDef( "DELETE FROM Media WHERE PremiereDate IS NULL" ) );
+            sqlCmds.Add( GetDeleteAllInvalidCmd( videoList.ConvertAll( item => (BaseItem)item ), "Media", "ItemId" ) );
 
             using( var timer = new AutoTimer( $"    Analyze Media - Getting Commands", Logger() ) )
             {
@@ -42,9 +40,11 @@ namespace Statistics2026.Data
 
                 IEnumerable<Task<(int index, Video video, List<SQLCmdDef?> cmds)>> pool = videoList.Select( ( video, index ) => Task.Run( async () =>
                 {
-                    await gatekeeper.WaitAsync().ConfigureAwait( false );
+                    await gatekeeper.WaitAsync( CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
                     try
                     {
+                        await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+                        
                         (int index, Video video, List<SQLCmdDef?> cmds) retVal = (index: index, video: video, cmds: new List<SQLCmdDef?>());
                         if( video == null )
                             return retVal;
@@ -74,13 +74,13 @@ namespace Statistics2026.Data
                 } ) );
 
                 (int index, Video video, List<SQLCmdDef?> cmds)[] unsortedResults = await Task.WhenAll( pool ).ConfigureAwait( false );
-                sqlCmds = unsortedResults
+                sqlCmds.AddRange( unsortedResults
                             .Where( item => item.cmds != null )
                             .OrderBy( item => item.index )
                             .SelectMany( item => item.cmds! )
                             .Where( cmd => cmd != null )
                             .Select( cmd => cmd! )
-                            .ToList();
+                            .ToList() );
             }
 
             using( var timer = new AutoTimer( $"    Analyze Media - Executing Commands", Logger() ) )

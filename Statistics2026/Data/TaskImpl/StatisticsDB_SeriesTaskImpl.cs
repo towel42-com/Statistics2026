@@ -84,48 +84,58 @@ namespace Statistics2026.Data
                 return;
 
             SetProgress( 0 );
-            await DeleteAllInvalidAsync( seriesList.ConvertAll( item => (BaseItem)item ), "Series", "ItemId" ).ConfigureAwait( false );
 
             (ConcurrentDictionary<string, SeriesInfo>? seriesInfoMap, List<object>? validSeriesIds) = await ComputeSeriesInfoAsync( seriesList ).ConfigureAwait( false );
 
             var sqlCmds = new List<SQLCmdDef>();
+            sqlCmds.Add( GetDeleteAllInvalidCmd( seriesList.ConvertAll( item => (BaseItem)item ), "Series", "ItemId" ) );
             sqlCmds.AddRange( await UpdateSeriesFilterAsync().ConfigureAwait( false ) );
 
             int completedCount = 0;
 
             using( var timer = new AutoTimer( $"    Analyze Series - Getting Commands", Logger() ) )
             {
-                IEnumerable<Task<(int index, Series item, List<SQLCmdDef?> cmds)>> pool = seriesList.Select( ( series, index ) => Task.Run( async () =>
-                {
-                    (int index, Series item, List<SQLCmdDef?> cmds) retVal = (index: index, item: series, cmds: new List<SQLCmdDef?>());
-                    if( series == null )
-                        return retVal;
+                using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim();
 
-                    if( !seriesInfoMap.TryGetValue( series.Id.ToString(), out SeriesInfo seriesInfo ) )
+                var pool = seriesList.Select( ( series, index ) => Task.Run( async () =>
+                {
+                    await gatekeeper.WaitAsync( CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
+                    try
                     {
-                        Logger().Error( $"Series '{series.Name}' is not in the Media table" );
+                        await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+                        (int index, Series item, List<SQLCmdDef?> cmds) retVal = (index: index, item: series, cmds: new List<SQLCmdDef?>());
+                        if( series == null )
+                            return retVal;
+
+                        if( !seriesInfoMap.TryGetValue( series.Id.ToString(), out SeriesInfo seriesInfo ) )
+                        {
+                            Logger().Error( $"Series '{series.Name}' is not in the Media table" );
+                            return retVal;
+                        }
+
+                        retVal.cmds.Add( await AddSeriesAsync( series, seriesInfo ).ConfigureAwait( false ) );
+
+                        CancellationToken?.ThrowIfCancellationRequested();
+                        int currProgress = Interlocked.Increment( ref completedCount );
+                        SetProgress( 80.0 * ( 1.0 * currProgress ) / seriesList.Count() );
+                        Logger().Debug( $"    Processed Series ({currProgress} of {seriesList.Count()}) - {series.Name}" );
+
                         return retVal;
                     }
-
-                    retVal.cmds.Add( await AddSeriesAsync( series, seriesInfo ).ConfigureAwait( false ) );
-
-                    CancellationToken?.ThrowIfCancellationRequested();
-                    int currProgress = Interlocked.Increment( ref completedCount );
-                    SetProgress( 80.0 * ( 1.0 * currProgress ) / seriesList.Count() );
-                    Logger().Debug( $"    Processed Series ({currProgress} of {seriesList.Count()}) - {series.Name}" );
-
-                    return retVal;
-                } ) );
+                    finally
+                    {
+                        gatekeeper.Release();
+                    }
+                } ) ).ToList();
 
                 CancellationToken?.ThrowIfCancellationRequested();
-                (int index, Series item, List<SQLCmdDef?> cmds)[] unsortedResults = await Task.WhenAll( pool ).ConfigureAwait( false );
-                sqlCmds = unsortedResults
+                sqlCmds.AddRange( ( await Task.WhenAll( pool ).ConfigureAwait( false ) )
                             .Where( item => item.cmds != null )
                             .OrderBy( item => item.index )
                             .SelectMany( item => item.cmds! )
                             .Where( cmd => cmd != null )
                             .Select( cmd => cmd! )
-                            .ToList();
+                            .ToList() );
 
                 CancellationToken?.ThrowIfCancellationRequested();
             }
@@ -265,8 +275,6 @@ namespace Statistics2026.Data
 
             string seriesStatus = series.Status?.ToString() ?? string.Empty;
             (int numSeasons, bool hasSpecials) = GetSeasonCount( series );
-
-            var tmdbService = new TmdbInterface();
 
             (int numEpisodes, int numSpecials) = await GetCountForSeriesAsync( series ).ConfigureAwait( false );
             List<(string name, object? value)>? paramsList = null;

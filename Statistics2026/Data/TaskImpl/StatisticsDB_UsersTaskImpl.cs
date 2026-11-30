@@ -1,6 +1,5 @@
 ﻿using MediaBrowser.Controller.Entities;
 using ServiceStack;
-using SQLitePCL.pretty;
 using Statistics2026.Utilities;
 
 namespace Statistics2026.Data
@@ -22,36 +21,30 @@ namespace Statistics2026.Data
 
             SetProgress( 0 );
             var sqlCmds = new List<SQLCmdDef>();
-            await DeleteAllInvalidAsync( userList.ConvertAll( item => (BaseItem)item ), "Users", "UserId" ).ConfigureAwait( false );
+            sqlCmds.Add( GetDeleteAllInvalidCmd( userList.ConvertAll( item => (BaseItem)item ), "Users", "UserId" ) );
 
             using( var timer = new AutoTimer( $"    Analyze Users - Getting Commands", Logger() ) )
             {
-                IEnumerable<Task<(int index, User item, List<SQLCmdDef?> cmds)>> pool = userList.Select( ( user, index ) => Task.Run( async () =>
+                for( int ii = 0; ii < userList.Count; ++ii )
                 {
-                    (int index, User item, List<SQLCmdDef?> cmds) retVal = (index: index, item: user, cmds: new List<SQLCmdDef?>());
-                    if( user == null )
-                        return retVal;
+                    if( ( ii % 25 ) == 0 )
+                        await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
 
-                    retVal.cmds.Add( AddUser( user ) );
+                    User user = userList[ ii ];
+                    if( user == null )
+                        continue;
+                    SQLCmdDef? cmd = AddUser( user );
+                    if( cmd != null )
+                        sqlCmds.Add( cmd );
+
                     CancellationToken?.ThrowIfCancellationRequested();
                     int currProgress = Interlocked.Increment( ref completedCount );
                     SetProgress( 80.0 * ( 1.0 * currProgress ) / count );
                     Logger().Debug( $"    Processed User ({currProgress} of {count}) - {user.Name}" );
-                    return retVal;
-                } ) );
-
-                CancellationToken?.ThrowIfCancellationRequested();
-                (int index, User item, List<SQLCmdDef?> cmds)[] unsortedResults = await Task.WhenAll( pool ).ConfigureAwait( false );
-                sqlCmds = unsortedResults
-                            .Where( item => item.cmds != null )
-                            .OrderBy( item => item.index )
-                            .SelectMany( item => item.cmds! )
-                            .Where( cmd => cmd != null )
-                            .Select( cmd => cmd! )
-                            .ToList();
-
-                CancellationToken?.ThrowIfCancellationRequested();
+                }
             }
+
+            CancellationToken?.ThrowIfCancellationRequested();
 
             using( var timer = new AutoTimer( $"    Analyze Users - Executing Commands", Logger() ) )
             {

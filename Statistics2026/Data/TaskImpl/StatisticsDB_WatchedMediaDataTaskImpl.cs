@@ -3,11 +3,8 @@
 #endif
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Model.Entities;
-using ServiceStack;
-using SQLitePCL.pretty;
 using Statistics2026.Configuration;
 using Statistics2026.Utilities;
-using WatchedMediaValueItemData = (string id, string name, long playCount, long denominator, double playCountPerUser);
 
 namespace Statistics2026.Data
 {
@@ -29,7 +26,7 @@ namespace Statistics2026.Data
             int completedCount = 0;
             int startedCount = 0;
 
-            double progressWindow = 80.0 * 1.0 / count;
+            double progressWindow = 100.0 * 1.0 / count;
 
             SetProgress( 0 );
             using( var listTimer = new AutoTimer( $"    Analyze User Watch Data - Getting Commands", Logger() ) )
@@ -37,9 +34,11 @@ namespace Statistics2026.Data
                 using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim();
                 var pool = users.Select( ( user, index ) => Task.Run( async () =>
                 {
-                    await gatekeeper.WaitAsync().ConfigureAwait( false );
+                    await gatekeeper.WaitAsync( CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
                     try
                     {
+                        await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+
                         HelperFuncs.MemoryUsage memoryReport = await HelperFuncs.RunAndReportMemoryAsync( ( ConfigManager().CommonConfiguration?.EnableDebugLevelLogging ?? false ), async () =>
                         {
                             await Task.Yield();
@@ -66,7 +65,7 @@ namespace Statistics2026.Data
 
                             using( var timer = new AutoTimer( $"    Analyze User Watch Data - Executing Commands for user {user.Name}", Logger() ) )
                             {
-                                await DeleteAllInvalidAsync( allVideosForUser.ConvertAll( item => (BaseItem)item ), userTableName, "ItemId" ).ConfigureAwait( false );
+                                currCmds.Add( GetDeleteAllInvalidCmd( allVideosForUser.ConvertAll( item => (BaseItem)item ), userTableName, "ItemId" ) );
                                 await ExecuteCommandsAsync( currCmds, false ).ConfigureAwait( false );
                             }
 
@@ -174,14 +173,12 @@ namespace Statistics2026.Data
             string userIdStr = user.Id.ToString();
             bool isDebugEnabled = ConfigManager().CommonConfiguration?.EnableDebugLevelLogging ?? false;
 
-            var parallelOptions = new ParallelOptions
+            int maxWorkers = Math.Max( 1, Environment.ProcessorCount / 2 );
+            await ParallelEx.ForEachAsync( Enumerable.Range( 0, totalVideos ), maxWorkers, CancellationToken.GetValueOrDefault(), async ( index, ct ) =>
             {
-                MaxDegreeOfParallelism = Environment.ProcessorCount,
-                CancellationToken = CancellationToken ?? default
-            };
+                if( ( index % 25 ) == 0 )
+                    await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
 
-            Parallel.For( 0, totalVideos, parallelOptions, index =>
-            {
                 Video video = allVideosForUser[ index ];
                 if( video == null )
                     return;
@@ -224,7 +221,7 @@ namespace Statistics2026.Data
                 {
                     Logger().Debug( $"User: {user.Name} {userIndex + 1} of {userCount} - Analyzed video '{mediaInfo.DescriptiveName}' - {currProgress} of {totalVideos}" );
                 }
-            } );
+            } ).ConfigureAwait( false );
 
             var sqlCmds = new List<SQLCmdDef>( totalVideos + 1 );
             for( int ii = 0; ii < orderedCmds.Length; ii++ )

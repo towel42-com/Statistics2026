@@ -1,6 +1,4 @@
 ﻿using MediaBrowser.Controller.Entities;
-using ServiceStack;
-using Statistics2026.Configuration;
 using Statistics2026.Utilities;
 using System.Collections.Concurrent;
 
@@ -25,62 +23,51 @@ namespace Statistics2026.Data
 
             SetProgress( 0 );
 
-            ConcurrentDictionary<Person, bool> allActors = [];
-            HashSet<string> allActorIds = [];
-            foreach( Video video in videoList )
+            ConcurrentDictionary<string, Person> allActors = [];
+            for( int ii = 0; ii < videoList.Count; ++ii )
             {
+                if( ( ii % 50 ) == 0 )
+                    await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+
+                Video video = videoList[ ii ];
                 Person[] actors = EmbyHelperFuncs.GetActorsForVideo( video, LibraryManager() );
                 foreach( Person actor in actors )
                 {
-                    allActors.TryAdd( actor, true );
-                    allActorIds.Add( actor.Id.ToString() );
+                    if( actor != null )
+                    {
+                        allActors.TryAdd( actor.Id.ToString(), actor );
+                    }
                 }
             }
 
-            await DeleteAllInvalidAsync( allActorIds.ToList(), "People", "ItemId" ).ConfigureAwait( false );
 
             double count = allActors.Count;
             int completedCount = 0;
 
             List<SQLCmdDef> sqlCmds = [];
+            sqlCmds.Add( GetDeleteAllInvalidCmd( allActors.Keys.ToList(), "People", "ItemId" ) );
+
             using( var timer = new AutoTimer( $"    Analyze People - Getting Commands", Logger() ) )
             {
-                using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim();
-
-                IEnumerable<Task<(int index, Person item, List<SQLCmdDef?> cmds)>> pool = allActors.Select( ( kvp, index ) => Task.Run( async () =>
+                foreach( Person actor in allActors.Values )
                 {
-                    await gatekeeper.WaitAsync().ConfigureAwait( false );
-                    try
-                    {
-                        Person actor = kvp.Key;
-                        (int index, Person item, List<SQLCmdDef?> cmds) retVal = (index: index, item: actor, cmds: new List<SQLCmdDef?>());
-                        if( actor == null )
-                            return retVal;
+                    if( ( completedCount % 200 ) == 0 )
+                        await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
 
-                        retVal.cmds.Add( AddPerson( actor ) );
+                    if( actor == null )
+                        continue;
 
-                        CancellationToken?.ThrowIfCancellationRequested();
+                    SQLCmdDef? cmd = AddPerson( actor );
+                    if( cmd == null )
+                        continue;
+                    sqlCmds.Add( cmd! );
 
-                        int currProgress = Interlocked.Increment( ref completedCount );
-                        SetProgress( 80.0 * ( 1.0 * currProgress ) / count );
-                        Logger().Debug( $"    Processed Person ({currProgress} of {count}) - {actor.Name}" );
+                    CancellationToken?.ThrowIfCancellationRequested();
 
-                        return retVal;
-                    }
-                    finally
-                    {
-                        gatekeeper.Release();
-                    }
-                } ) );
-
-                (int index, Person item, List<SQLCmdDef?> cmds)[] unsortedResults = await Task.WhenAll( pool ).ConfigureAwait( false );
-                sqlCmds = unsortedResults
-                            .Where( item => item.cmds != null )
-                            .OrderBy( item => item.index )
-                            .SelectMany( item => item.cmds! )
-                            .Where( cmd => cmd != null )
-                            .Select( cmd => cmd! )
-                            .ToList();
+                    int currProgress = Interlocked.Increment( ref completedCount );
+                    SetProgress( 80.0 * ( 1.0 * currProgress ) / count );
+                    Logger().Debug( $"    Processed Person ({currProgress} of {count}) - {actor.Name}" );
+                }
             }
 
             using( var timer = new AutoTimer( $"    Analyze Media - Executing Commands", Logger() ) )

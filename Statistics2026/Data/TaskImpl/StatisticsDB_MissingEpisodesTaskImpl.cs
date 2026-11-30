@@ -35,10 +35,12 @@ namespace Statistics2026.Data
 
                 var pool = seriesList.Select( ( series, index ) => Task.Run( async () =>
                 {
-                    await gatekeeper.WaitAsync().ConfigureAwait( false );
+                    await gatekeeper.WaitAsync( CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
                     try
                     {
-                        (int index, Series item, List<SQLCmdDef> sqlCmds, List<string> missingTMDBids, List<string> nowAvailable) retVal = (index: index, item: series, sqlCmds: new List<SQLCmdDef>(), missingTMDBids: new List<string>(), nowAvailable: new List<string>());
+                        await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+
+                        ( int index, Series item, List<SQLCmdDef> sqlCmds, List<string> missingTMDBids, List<string> nowAvailable) retVal = (index: index, item: series, sqlCmds: new List<SQLCmdDef>(), missingTMDBids: new List<string>(), nowAvailable: new List<string>());
                         if( series == null )
                             return retVal;
 
@@ -104,8 +106,8 @@ namespace Statistics2026.Data
                 {
                     NotificationSender.SendEpisodesAvailableNotification( nowAvailable, _embyInterfaces );
                 }
+                await SetLastUpdatedAsync( EAction.NotifyAvailableToday, [ "Task" ], 0 ).ConfigureAwait( false );
             }
-            await SetLastUpdatedAsync( EAction.NotifyAvailableToday, [ "Task" ], 0 ).ConfigureAwait( false );
         }
 
         private async Task<(List<SQLCmdDef> cmds, List<string> missingTMDBids, List<string> episodesNowAvailable)> AnalyzeMissingEpisodesAsync( TmdbInterface reader, Series series )
@@ -149,6 +151,8 @@ namespace Statistics2026.Data
 
                 foreach( TmdbEpisode tmdbEpisode in tmdbSeason.Episodes )
                 {
+                    await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+
                     if( HelperFuncs.InvalidDateForMissingAnalysis( tmdbEpisode.AirDate(), Plugin.Instance!.Configuration.tvSettings.numDaysFutureForMissing ) )
                         continue;
 
