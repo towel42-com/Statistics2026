@@ -746,18 +746,6 @@ namespace Statistics2026.Data
             return retVal;
         }
 
-        public Task DeleteAllInvalidAsync( List<string> ids, string tableName, string idColName, List<string>? whereClauses = null, List<(string name, object? value)>? parameters = null )
-        {
-            SQLCmdDef cmd = GetDeleteAllInvalidCmd( ids, tableName, idColName, whereClauses, parameters );
-            return ExecuteCommandAsync( cmd );
-        }
-
-        public Task DeleteAllInvalidAsync( List<BaseItem> items, string tableName, string idColName, List<string>? whereClauses = null, List<(string name, object? value)>? parameters = null )
-        {
-            SQLCmdDef cmd = GetDeleteAllInvalidCmd( items, tableName, idColName, whereClauses, parameters );
-            return ExecuteCommandAsync( cmd );
-        }
-
         public SQLCmdDef GetDeleteAllInvalidCmd( List<string> ids, string tableName, string idColName, List<string>? whereClauses = null, List<(string name, object? value)>? parameters = null )
         {
             whereClauses = whereClauses ?? [];
