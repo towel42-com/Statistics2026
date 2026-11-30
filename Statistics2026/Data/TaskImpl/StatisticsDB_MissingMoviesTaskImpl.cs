@@ -29,18 +29,22 @@ namespace Statistics2026.Data
 
             using( var timer = new AutoTimer( $"    Analyze Missing Movies - Getting Commands", Logger() ) )
             {
+                string isoCode = await HelperFuncs.GetCountryCodeAsync( _embyInterfaces!.HttpClient(), _cancellationToken: CancellationToken ).ConfigureAwait( false );
+
                 using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim();
 
                 var pool = collections.Select( ( collection, index ) => Task.Run( async () =>
                 {
-                    await gatekeeper.WaitAsync().ConfigureAwait( false );
+                    await gatekeeper.WaitAsync( CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
                     try
                     {
+                        await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+
                         (int index, BoxSet collection, List<SQLCmdDef> cmds, List<string> missingTMDBids) retVal = (index: index, collection: collection, cmds: new List<SQLCmdDef>(), missingTMDBids: new List<string>());
                         if( collection == null )
                             return retVal;
 
-                        (retVal.cmds, retVal.missingTMDBids) = await AnalyzeMissingMoviesInCollectionAsync( reader, collection ).ConfigureAwait( false );
+                        (retVal.cmds, retVal.missingTMDBids) = await AnalyzeMissingMoviesInCollectionAsync( reader, collection, isoCode ).ConfigureAwait( false );
 
                         CancellationToken?.ThrowIfCancellationRequested();
 
@@ -90,15 +94,13 @@ namespace Statistics2026.Data
             }
         }
 
-        private async Task<(List<SQLCmdDef> cmds, List<string> missingTMDBids)> AnalyzeMissingMoviesInCollectionAsync( TmdbInterface reader, BoxSet collection )
+        private async Task<(List<SQLCmdDef> cmds, List<string> missingTMDBids)> AnalyzeMissingMoviesInCollectionAsync( TmdbInterface reader, BoxSet collection, string isoCode )
         {
             Logger().Info( $"    Analyzing Collection '{collection.Name}' - checking for missing movies" );
 
             string collectionTmbdId = collection.GetProviderId( MetadataProviders.Tmdb );
             if( string.IsNullOrEmpty( collectionTmbdId ) )
                 return ([],[]);
-
-            string isoCode = await HelperFuncs.GetCountryCodeAsync( _embyInterfaces!.HttpClient(), _cancellationToken: CancellationToken ).ConfigureAwait( false );
 
             TmdbCollection? tmdbCollection = null;
             try
@@ -122,6 +124,8 @@ namespace Statistics2026.Data
             DateTimeOffset daysAgo = DateTimeOffset.UtcNow.AddDays( -1 * Plugin.Instance!.Configuration.movieSettings.numDaysForMovieStreaming );
             foreach( TmdbMovie tmdbMovie in tmdbCollection.Movies )
             {
+                await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+
                 if( HelperFuncs.InvalidDateForMissingAnalysis( tmdbMovie.ReleaseDate(), Plugin.Instance!.Configuration.tvSettings.numDaysFutureForMissing ) )
                     continue;
 

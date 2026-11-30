@@ -28,23 +28,22 @@ namespace Statistics2026.Data
 
             SetProgress( 0 );
 
-            await DeleteAllInvalidAsync( collections.ConvertAll( item => (BaseItem)item ), "Collections", "ItemId" ).ConfigureAwait( false );
-            await DeleteAllInvalidAsync( collections.ConvertAll( item => (BaseItem)item ), "CollectionMembership", "CollectionId" ).ConfigureAwait( false );
-
             TmdbInterface reader = await TmdbInterface.CreateAsync( _embyInterfaces, CancellationToken ).ConfigureAwait( false );
 
             var sqlCmds = new List<SQLCmdDef>();
+            sqlCmds.Add( GetDeleteAllInvalidCmd( collections.ConvertAll( item => (BaseItem)item ), "Collections", "ItemId" ) );
+            sqlCmds.Add( GetDeleteAllInvalidCmd( collections.ConvertAll( item => (BaseItem)item ), "CollectionMembership", "CollectionId" ) );
+            
             var emptyCollections = new ConcurrentBag<string>();
             using( var listTimer = new AutoTimer( $"    Analyze Collection - Getting Commands", Logger() ) )
             {
                 using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim( true );
                 var pool = collections.Select( ( collection, index ) => Task.Run( async () =>
                 {
-                    await gatekeeper.WaitAsync().ConfigureAwait( false );
-                    await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
-
+                    await gatekeeper.WaitAsync( CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
                     try
                     {
+                        await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
                         List<SQLCmdDef> currCmds = [];
                         long runTimeMS = 0;
 
@@ -73,13 +72,13 @@ namespace Statistics2026.Data
                 } ) ).ToList();
 
                 (int index, BoxSet item, List<SQLCmdDef> cmds)[] unsortedResults = await Task.WhenAll( pool ).ConfigureAwait( false );
-                sqlCmds = unsortedResults
+                sqlCmds.AddRange( unsortedResults
                             .Where( item => item.cmds != null )
                             .OrderBy( item => item.index )
                             .SelectMany( item => item.cmds! )
                             .Where( subItem => subItem != null )
                             .Select( subItem => subItem! )
-                            .ToList();
+                            .ToList() );
             }
 
             CancellationToken?.ThrowIfCancellationRequested();

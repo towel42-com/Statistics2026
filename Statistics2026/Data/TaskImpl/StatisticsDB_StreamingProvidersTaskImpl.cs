@@ -58,17 +58,17 @@ namespace Statistics2026.Data
 
                 IEnumerable<Task<(int index, BaseItem item, List<SQLCmdDef?>? cmds)>> pool = allItems.Select( ( baseItem, index ) => Task.Run( async () =>
                 {
-                    await gatekeeper.WaitAsync().ConfigureAwait( false );
+                    await gatekeeper.WaitAsync( CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
                     try
                     {
+                        await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+
                         (int index, BaseItem item, List<SQLCmdDef?>? cmds) retVal = (index, baseItem, new List<SQLCmdDef?>());
                         if( baseItem == null )
                             return retVal;
 
-                        if( existing.ContainsKey( baseItem.Id.ToString() ) )
+                        if( !existing.TryAdd( baseItem.Id.ToString(), true ) )
                             return retVal;
-
-                        existing.TryAdd( baseItem.Id.ToString(), true );
 
                         string name = Utilities.MediaInfo.GetDescName( baseItem ).descName;
                         retVal.cmds.AddRange( await FindAllStreamingProvidersAsync( reader, baseItem ).ConfigureAwait( false ) );
@@ -87,13 +87,13 @@ namespace Statistics2026.Data
                 } ) );
 
                 (int index, BaseItem item, List<SQLCmdDef?>? cmds)[] unsortedResults = await Task.WhenAll( pool ).ConfigureAwait( false );
-                sqlCmds = unsortedResults
+                sqlCmds.AddRange( unsortedResults
                             .Where( item => item.cmds != null )
                             .OrderBy( item => item.index )
                             .SelectMany( item => item.cmds! )
                             .Where( subItem => subItem != null )
                             .Select( subItem => subItem! )
-                            .ToList();
+                            .ToList() );
             }
 
             using( var timer = new AutoTimer( $"    Analyze Streaming Providers - Executing Commands", Logger() ) )
