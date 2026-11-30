@@ -1,10 +1,10 @@
-﻿using MediaBrowser.Model.Querying;
+﻿using MediaBrowser.Controller.Entities;
+using MediaBrowser.Model.Querying;
 using ServiceStack;
 using SQLitePCL.pretty;
 using Statistics2026.Responses;
 using Statistics2026.Services;
 using Statistics2026.Utilities;
-using MediaBrowser.Controller.Entities;
 using System.Text.RegularExpressions;
 
 namespace Statistics2026.Data
@@ -41,7 +41,7 @@ namespace Statistics2026.Data
             return string.Join( ", ", retVal );
         }
 
-        public enum EMediaListResponseColumns
+        public enum EMediaTableResponseColumns
         {
             eMissing,
             eTitle,
@@ -60,9 +60,12 @@ namespace Statistics2026.Data
             eSeasonNum,
             eEpisodeNum,
             eParentId, // empty if on server
+            eParentName,
+            eResolutionWidth,
+            eResolutionHeight,
         };
 
-        private string getMediaListResponseMissingCmd( EWhichMediaList whichMedia, ref List<string> orderBy, bool filterOutFuture )
+        private string getMediaTableResponseMissingCmd( EWhichMediaList whichMedia, bool filterOutFuture )
         {
             bool episodes = ( whichMedia & EWhichMediaList.eEpisodes ) != 0;
 
@@ -97,6 +100,9 @@ namespace Statistics2026.Data
             columns.Add( "Missing.SeasonNum AS SeasonNum" );
             columns.Add( "Missing.EpisodeNum AS EpisodeNum" );
             columns.Add( "Missing.ParentId AS ParentId" );
+            columns.Add( $"{parentTableName}.Name AS ParentName" );
+            columns.Add( "0 AS ResolutionWidth" );
+            columns.Add( "0 AS ResolutionHeight" );
 
             string from = "Missing";
             List<string> joins = [];
@@ -118,92 +124,12 @@ namespace Statistics2026.Data
                 whereClauses.Add( "ReleaseDate < date('now', '+1 day')" );
             }
 
-            orderBy.Add( "SortName ASC" );
-            if( episodes )
-            {
-                orderBy.Add( "SeasonNum ASC" );
-                orderBy.Add( "EpisodeNum ASC" );
-            }
             var groupByClauses = new List<string>() { "Missing.Title" };
             string retVal = SQLCmdDef.CreateCmd( from, columns, joins, whereClauses, groupByClauses, null );
             return retVal;
         }
 
-        private string getMediaListResponseMissingCmd( EWhichMediaList whichMedia, bool filterOutFuture )
-        {
-            List<string> orderBy = [];
-            return getMediaListResponseMissingCmd( whichMedia, ref orderBy, filterOutFuture );
-        }
-
-        private string getSeriesListResponseOnServerCmd( string orderByClause )
-        {
-            List<string> columns = [];
-            columns.Add( "0 AS IsMissing" );
-            columns.Add( "Series.Name AS Title" );
-            columns.Add( "Series.SortName as SortName" );
-            columns.Add( "Series.PremiereDate AS PremiereDate" );
-            columns.Add( "'' AS StudioNames" );
-            columns.Add( "Series.StreamingProviders AS StreamingProviders" );
-            columns.Add( "'' AS ResolutionDetail" );
-            columns.Add( "'' AS Codec" );
-            columns.Add( "'' AS DolbyVisionProfile" );
-            columns.Add( "ServerLocation AS ServerLocation" );
-            columns.Add( "Series.ItemId AS ItemId" );
-            columns.Add( "Series.ImageUrl AS ImageUrl" );
-            columns.Add( "'' AS ParentInfo" );
-
-            columns.Add( "'' AS PosterPath" );
-            columns.Add( "'' AS SeasonNum" );
-            columns.Add( "'' AS EpisodeNum" );
-            columns.Add( "'' AS ParentId" );
-            columns.Add( "NumEpisodes as NumEpisodes" );
-            columns.Add( "(SELECT SUM(NumEpisodes) FROM Media WHERE Series.ItemId=Media.SeriesId AND Media.IsEpisode AND NOT Media.IsTVSpecial AND Media.Season > 0 AND Media.Episode > 0 AND ServerLocation NOT like '%featurettes%') AS collectedEpisodes" );
-            columns.Add( "NumSpecials as NumSpecials" );
-            columns.Add( "(SELECT SUM(NumEpisodes) FROM Media WHERE Series.ItemId=Media.SeriesId AND Media.IsEpisode AND     ( Media.IsTVSpecial OR Media.Season == 0 OR Media.Episode <= 0 ) ) AS collectedSpecials" );
-
-            string from = "Series";
-            List<string> joins = [];
-            List<string> whereClauses = [];
-            List<string> groupByClauses = [];
-            List<string> orderBy = new() { orderByClause };
-
-            return SQLCmdDef.CreateCmd( from, columns, joins, whereClauses, groupByClauses, orderBy );
-        }
-
-        private string getCollectionListResponseOnServerCmd( string orderByClause )
-        {
-            List<string> columns = [];
-            columns.Add( "0 AS IsMissing" );
-            columns.Add( "Collections.Name AS Title" );
-            columns.Add( "Collections.SortName as SortName" );
-            columns.Add( "'''' AS PremiereDate" );
-            columns.Add( "'' AS StudioNames" );
-            columns.Add( "'' AS StreamingProviders" );
-            columns.Add( "'' AS ResolutionDetail" );
-            columns.Add( "'' AS Codec" );
-            columns.Add( "'' AS DolbyVisionProfile" );
-            columns.Add( "'' AS ServerLocation" );
-            columns.Add( "Collections.ItemId AS ItemId" );
-            columns.Add( "Collections.ImageUrl AS ImageUrl" );
-            columns.Add( "'' AS ParentInfo" );
-
-            columns.Add( "'' AS PosterPath" );
-            columns.Add( "'' AS SeasonNum" );
-            columns.Add( "'' AS EpisodeNum" );
-            columns.Add( "'' AS ParentId" );
-            columns.Add( "NumMovies as NumMovies" );
-            columns.Add( "(SELECT COUNT(*) FROM CollectionMembership WHERE Collections.ItemId=CollectionMembership.CollectionId ) AS collectedMovies" );
-
-            string from = "Collections";
-            List<string> joins = [];
-            List<string> whereClauses = [];
-            List<string> groupByClauses = [];
-            List<string> orderBy = string.IsNullOrEmpty( orderByClause ) ? [] : [ orderByClause ];
-
-            return SQLCmdDef.CreateCmd( from, columns, joins, whereClauses, groupByClauses, orderBy );
-        }
-
-        private string getMediaListResponseOnServerCmd( EWhichMediaList whichMedia, ref List<string> orderBy )
+        private string getMediaTableResponseCmd( EWhichMediaList whichMedia )
         {
             bool episodes = ( whichMedia & EWhichMediaList.eEpisodes ) != 0;
 
@@ -217,7 +143,7 @@ namespace Statistics2026.Data
                 columns.Add( "Series.StreamingProviders AS StreamingProviders" );
             else
                 columns.Add( "Media.StreamingProviders AS StreamingProviders" );
-            columns.Add( "Media.ResolutionDetail AS ResolutionDetail" );
+            columns.Add( "CONCAT(Media.ResolutionBase, ' (', ResolutionWidth, 'x', ResolutionHeight, ')') AS ResolutionDetail" );
             columns.Add( "Media.Codec AS Codec" );
             columns.Add( "Media.DolbyVisionProfile AS DolbyVisionProfile" );
             columns.Add( "Media.ServerLocation AS ServerLocation" );
@@ -241,6 +167,9 @@ namespace Statistics2026.Data
             columns.Add( "Media.Season AS SeasonNum" );
             columns.Add( "Media.Episode AS EpisodeNum" );
             columns.Add( "'' AS ParentId" );
+            columns.Add( $"{parentTableName}.Name AS ParentName" );
+            columns.Add( "ResolutionWidth AS ResolutionWidth" );
+            columns.Add( "ResolutionHeight AS ResolutionHeight" );
 
             string from = "Media";
             List<string> joins = [];
@@ -260,15 +189,81 @@ namespace Statistics2026.Data
 
             var groupByClauses = new List<string>() { "Media.ItemId" };
 
-            orderBy = new List<string>() { "SortName ASC", "SeasonNum ASC", "EpisodeNum ASC" };
-
             return SQLCmdDef.CreateCmd( from, columns, joins, whereClauses, groupByClauses, null );
         }
 
-        private string getMediaListResponseOnServerCmd( EWhichMediaList whichMedia )
+        private string getSeriesTableResponseCmd( string orderByClause )
         {
-            List<string> orderBy = [];
-            return getMediaListResponseOnServerCmd( whichMedia, ref orderBy );
+            List<string> columns = [];
+            columns.Add( "0 AS IsMissing" );
+            columns.Add( "Series.Name AS Title" );
+            columns.Add( "Series.SortName as SortName" );
+            columns.Add( "Series.PremiereDate AS PremiereDate" );
+            columns.Add( "'' AS StudioNames" );
+            columns.Add( "Series.StreamingProviders AS StreamingProviders" );
+            columns.Add( "'' AS ResolutionDetail" );
+            columns.Add( "'' AS Codec" );
+            columns.Add( "'' AS DolbyVisionProfile" );
+            columns.Add( "ServerLocation AS ServerLocation" );
+            columns.Add( "Series.ItemId AS ItemId" );
+            columns.Add( "Series.ImageUrl AS ImageUrl" );
+            columns.Add( "'' AS ParentInfo" );
+
+            columns.Add( "'' AS PosterPath" );
+            columns.Add( "'' AS SeasonNum" );
+            columns.Add( "'' AS EpisodeNum" );
+            columns.Add( "'' AS ParentId" );
+            columns.Add( "NumEpisodes as NumEpisodes" );
+            columns.Add( "(SELECT SUM(NumEpisodes) FROM Media WHERE Series.ItemId=Media.SeriesId AND Media.IsEpisode AND NOT Media.IsTVSpecial AND Media.Season > 0 AND Media.Episode > 0 AND ServerLocation NOT like '%featurettes%') AS EpisodesCollected" );
+            columns.Add( "NumSpecials as NumSpecials" );
+            columns.Add( "(SELECT SUM(NumEpisodes) FROM Media WHERE Series.ItemId=Media.SeriesId AND Media.IsEpisode AND     ( Media.IsTVSpecial OR Media.Season == 0 OR Media.Episode <= 0 ) ) AS SpecialsCollected" );
+            columns.Add( $"Series.Name AS ParentName" );
+            columns.Add( "0 AS ResolutionWidth" );
+            columns.Add( "0 AS ResolutionHeight" );
+
+            string from = "Series";
+            List<string> joins = [];
+            List<string> whereClauses = [];
+            List<string> groupByClauses = [];
+            List<string> orderBy = new() { orderByClause };
+
+            return SQLCmdDef.CreateCmd( from, columns, joins, whereClauses, groupByClauses, orderBy );
+        }
+
+        private string getCollectionTableResponseOnServerCmd( string orderByClause )
+        {
+            List<string> columns = [];
+            columns.Add( "0 AS IsMissing" );
+            columns.Add( "Collections.Name AS Title" );
+            columns.Add( "Collections.SortName as SortName" );
+            columns.Add( "'''' AS PremiereDate" );
+            columns.Add( "'' AS StudioNames" );
+            columns.Add( "'' AS StreamingProviders" );
+            columns.Add( "'' AS ResolutionDetail" );
+            columns.Add( "'' AS Codec" );
+            columns.Add( "'' AS DolbyVisionProfile" );
+            columns.Add( "'' AS ServerLocation" );
+            columns.Add( "Collections.ItemId AS ItemId" );
+            columns.Add( "Collections.ImageUrl AS ImageUrl" );
+            columns.Add( "'' AS ParentInfo" );
+
+            columns.Add( "'' AS PosterPath" );
+            columns.Add( "'' AS SeasonNum" );
+            columns.Add( "'' AS EpisodeNum" );
+            columns.Add( "'' AS ParentId" );
+            columns.Add( "NumMovies as NumMovies" );
+            columns.Add( "(SELECT COUNT(*) FROM CollectionMembership WHERE Collections.ItemId=CollectionMembership.CollectionId ) AS collectedMovies" );
+            columns.Add( "Collections.Name AS ParentName" );
+            columns.Add( "0 AS ResolutionWidth" );
+            columns.Add( "0 AS ResolutionHeight" );
+
+            string from = "Collections";
+            List<string> joins = [];
+            List<string> whereClauses = [];
+            List<string> groupByClauses = [];
+            List<string> orderBy = string.IsNullOrEmpty( orderByClause ) ? [] : [ orderByClause ];
+
+            return SQLCmdDef.CreateCmd( from, columns, joins, whereClauses, groupByClauses, orderBy );
         }
 
         private string CleanSortName( string sortName )
@@ -277,14 +272,15 @@ namespace Statistics2026.Data
             return retVal;
         }
 
-        public async Task<QueryResult<MediaItemResponse>> GetCollectionListResponseAsync( User? user, TabulatorTableOptions tableOptions )
+        public async Task<QueryResult<MediaItemResponse>> GetCollectionTableResponseAsync( User? user, TabulatorTableOptions tableOptions )
         {
             if( _embyInterfaces == null )
                 return new QueryResult<MediaItemResponse>();
 
             string orderByClause = BuildCollectionOrderByClause( tableOptions.SortBy, tableOptions.SortOrder );
-            string baseSql = getCollectionListResponseOnServerCmd( orderByClause );
-            bool isPaged = tableOptions.Limit > 0;
+            string baseSql = getCollectionTableResponseOnServerCmd( orderByClause );
+            if( tableOptions.Limit <= 0 )
+                tableOptions.Limit = 25;
 
             List<string> whereClauses = BuildWhereClausesFromFilterMap(
                 tableOptions.GetFilterMap(),
@@ -296,24 +292,18 @@ namespace Statistics2026.Data
 
             // 1. Get total count excluding empty collections (NumMovies == 0 && collectedMovies == 0)
             int totalRecordCount = 0;
-            if( isPaged )
+            string countSql = $"SELECT COUNT(*) FROM (\n{getCollectionTableResponseOnServerCmd( string.Empty )}\n) AS count_subquery\n{whereClause}";
+            await ExecuteCommandAsync( new SQLCmdDef( countSql, filterParams ), ( statement ) =>
             {
-                string countSql = $"SELECT COUNT(*) FROM (\n{getCollectionListResponseOnServerCmd( string.Empty )}\n) AS count_subquery\n{whereClause}";
-                await ExecuteCommandAsync( new SQLCmdDef( countSql, filterParams ), ( statement ) =>
-                {
-                    totalRecordCount = statement.Current.GetInt( 0 );
-                    return Task.FromResult( false );
-                } ).ConfigureAwait( false );
-            }
+                totalRecordCount = statement.Current.GetInt( 0 );
+                return Task.FromResult( false );
+            } ).ConfigureAwait( false );
 
             // 2. Filter empty collections and apply LIMIT/OFFSET
             string pagedSql = $"SELECT * FROM (\n{baseSql}\n) AS paged_subquery{whereClause}";
 
-            if( isPaged )
-            {
-                int safeOffset = Math.Max( 0, tableOptions.StartIndex );
-                pagedSql += $"\nLIMIT {tableOptions.Limit} OFFSET {safeOffset}";
-            }
+            int safeOffset = Math.Max( 0, tableOptions.StartIndex );
+            pagedSql += $"\nLIMIT {tableOptions.Limit} OFFSET {safeOffset}";
 
             string isoCode = HelperFuncs.GetCountryCode( _embyInterfaces!.HttpClient(), CancellationToken );
 
@@ -332,7 +322,7 @@ namespace Statistics2026.Data
 
                 if( mediaInfoResponse != null )
                 {
-                    int pos = ( (int)EMediaListResponseColumns.eParentId ) + 1;
+                    int pos = ( (int)EMediaTableResponseColumns.eParentId ) + 1;
                     int numMovies = row.GetInt( pos++ );
                     int moviesCollected = row.GetInt( pos++ );
 
@@ -358,7 +348,7 @@ namespace Statistics2026.Data
             return new QueryResult<MediaItemResponse>
             {
                 Items = retVal.ToArray(),
-                TotalRecordCount = isPaged ? totalRecordCount : retVal.Count
+                TotalRecordCount = totalRecordCount
             };
         }
 
@@ -375,46 +365,41 @@ namespace Statistics2026.Data
 
             if( string.Equals( sortBy, "CollectionProgress", StringComparison.OrdinalIgnoreCase ) )
             {
-                return $"(CASE WHEN NumMovies = 0 THEN 100.0 ELSE (100.0 * collectedMovies / CAST(NumMovies AS REAL)) END) {direction}, SortName COLLATE NOCASE ASC";
+                return $"(CASE WHEN NumMovies = 0 THEN 100.0 ELSE (100.0 * collectedMovies / CAST(NumMovies AS REAL)) END) {direction}, NumMovies {direction}, SortName COLLATE NOCASE ASC";
             }
 
             return $"SortName COLLATE NOCASE {direction}";
         }
 
-        public async Task<QueryResult<MediaItemResponse>> GetSeriesListResponseAsync( User? user, TabulatorTableOptions tableOptions )
+        public async Task<QueryResult<MediaItemResponse>> GetSeriesTableResponseAsync( User? user, TabulatorTableOptions tableOptions )
         {
             if( _embyInterfaces == null )
                 return new QueryResult<MediaItemResponse>();
 
             string orderByClause = BuildSeriesOrderByClause( tableOptions.SortBy, tableOptions.SortOrder );
-            bool isPaged = tableOptions.Limit > 0;
+            if( tableOptions.Limit <= 0 )
+                tableOptions.Limit = 25;
 
             List<string> whereClauses = BuildWhereClausesFromFilterMap(
                 tableOptions.GetFilterMap(),
                 SeriesListFilterColumnMap,
                 out List<(string name, object? value)> filterParams );
-            
+
             string whereClause = HelperFuncs.JoinWhereClauses( whereClauses );
 
             // 1. Get total record count when paging is active
             int totalRecordCount = 0;
-            if( isPaged )
+            string countSql = $"SELECT COUNT(*) FROM (\n{getSeriesTableResponseCmd( string.Empty )}\n) AS count_subquery{whereClause}";
+            await ExecuteCommandAsync( new SQLCmdDef( countSql, filterParams ), ( statement ) =>
             {
-                string countSql = $"SELECT COUNT(*) FROM (\n{getSeriesListResponseOnServerCmd( string.Empty )}\n) AS count_subquery{whereClause}";
-                await ExecuteCommandAsync( new SQLCmdDef( countSql, filterParams ), ( statement ) =>
-                {
-                    totalRecordCount = statement.Current.GetInt( 0 );
-                    return Task.FromResult( false );
-                } ).ConfigureAwait( false );
-            }
+                totalRecordCount = statement.Current.GetInt( 0 );
+                return Task.FromResult( false );
+            } ).ConfigureAwait( false );
 
             // 2. Build ordered query and apply LIMIT/OFFSET
-            string pagedSql = $"SELECT * FROM (\n{getSeriesListResponseOnServerCmd( orderByClause )}\n) AS paged_subquery{whereClause}";
-            if( isPaged )
-            {
-                int safeOffset = Math.Max( 0, tableOptions.StartIndex );
-                pagedSql += $"\nLIMIT {tableOptions.Limit} OFFSET {safeOffset}";
-            }
+            string pagedSql = $"SELECT * FROM (\n{getSeriesTableResponseCmd( orderByClause )}\n) AS paged_subquery{whereClause}";
+            int safeOffset = Math.Max( 0, tableOptions.StartIndex );
+            pagedSql += $"\nLIMIT {tableOptions.Limit} OFFSET {safeOffset}";
 
             string isoCode = HelperFuncs.GetCountryCode( _embyInterfaces!.HttpClient(), CancellationToken );
 
@@ -423,7 +408,7 @@ namespace Statistics2026.Data
             {
                 IResultSet row = statement.Current;
                 MediaItemResponse? mediaInfoResponse = await MediaItemResponse.CreateFromStatementRowAsync(
-                    user, 
+                    user,
                     row,
                     null,
                     isoCode,
@@ -433,7 +418,7 @@ namespace Statistics2026.Data
 
                 if( mediaInfoResponse != null )
                 {
-                    int pos = ( (int)EMediaListResponseColumns.eParentId ) + 1;
+                    int pos = ( (int)EMediaTableResponseColumns.eParentId ) + 1;
                     int numEpisodes = row.GetInt( pos++ );
                     int episodesCollected = row.GetInt( pos++ );
                     int numSpecials = row.GetInt( pos++ );
@@ -456,7 +441,7 @@ namespace Statistics2026.Data
             return new QueryResult<MediaItemResponse>
             {
                 Items = retVal.ToArray(),
-                TotalRecordCount = isPaged ? totalRecordCount : retVal.Count
+                TotalRecordCount = totalRecordCount
             };
         }
 
@@ -472,15 +457,22 @@ namespace Statistics2026.Data
                 ? "DESC"
                 : "ASC";
 
-            return ( sortBy ?? string.Empty ).ToLowerInvariant() switch
+            string retVal = ( sortBy ?? string.Empty ).ToLowerInvariant() switch
             {
-                "premieredate" => $"PremiereDate {direction}, SortName COLLATE NOCASE ASC",
-                "collectedinfoep" => $"(CASE WHEN NumEpisodes = 0 THEN 100.0 ELSE (100.0 * EpisodesCollected / CAST(NumEpisodes AS REAL)) END) {direction}, SortName COLLATE NOCASE ASC",
-                "collectedinfosp" => $"(CASE WHEN NumSpecials = 0 THEN 100.0 ELSE (100.0 * SpecialsCollected / CAST(NumSpecials AS REAL)) END) {direction}, SortName COLLATE NOCASE ASC",
-                "serverlocation" => $"ServerLocation COLLATE NOCASE {direction}, SortName COLLATE NOCASE ASC",
-                "streamingservies" => $"StreamingProviders COLLATE NOCASE {direction}, SortName COLLATE NOCASE ASC",
+                "premieredate" => $"PremiereDate {direction}",
+                "collectedinfoep" => $"(CASE WHEN NumEpisodes = 0 THEN 100.0 ELSE (100.0 * EpisodesCollected / CAST(NumEpisodes AS REAL)) END) {direction}, NumEpisodes {direction}",
+                "collectedinfosp" => $"(CASE WHEN NumSpecials = 0 THEN 100.0 ELSE (100.0 * SpecialsCollected / CAST(NumSpecials AS REAL)) END) {direction}, NumSpecials {direction}",
+                "serverlocation" => $"ServerLocation COLLATE NOCASE {direction}",
+                "streamingproviders" => $"StreamingProviders COLLATE NOCASE {direction}",
                 _ => $"SortName COLLATE NOCASE {direction}"
             };
+
+            if( !retVal.ToLowerInvariant().Contains( "sortname" ) )
+            {
+                retVal += $", SortName COLLATE NOCASE {direction}";
+            }
+
+            return retVal;
         }
 
         private static string BuildMediaListOrderByClause( string sortBy, string sortOrder )
@@ -492,16 +484,24 @@ namespace Statistics2026.Data
             // Map Tabulator's field names to your SQL SELECT column aliases
             string sqlColumn = ( sortBy ?? string.Empty ).ToLowerInvariant() switch
             {
-                "parentname" => "ParentName",
+                "displayname.sortby" => "SortName",
+                "parentname.sortby" => "ParentName",
                 "premieredate" => "PremiereDate",
-                "resolution" => "Resolution",
+                "resolution" => $"ResolutionWidth {direction}, ResolutionHeight {direction}",
                 "codec" => "Codec",
                 "dolbyvisionprofile" => "DolbyVisionProfile",
-                "serverlocation" => "Path",
-                _ => "SortName" // Default sort (also matches "name")
+                "streamingproviders.sortby" => "StreamingProviders.SortBy",
+                //"searchlocation.sortby" => "SearchLocation",
+                "serverlocation.sortby" => "ServerLocation",
+                _ => "SortName"
             };
 
-            return $"ORDER BY {sqlColumn} COLLATE NOCASE {direction}";
+            string retVal = $"ORDER BY {sqlColumn}";
+            if( sortBy!.ToLowerInvariant() != "resolution" )
+                retVal += $" COLLATE NOCASE {direction}";
+            if( sqlColumn != "SortName" )
+                retVal += $", SortName COLLATE NOCASE {direction}";
+            return retVal;
         }
 
         private static readonly Dictionary<string, string> MediaListFilterColumnMap = new( StringComparer.OrdinalIgnoreCase )
@@ -540,7 +540,7 @@ namespace Statistics2026.Data
         }
 
 
-        public async Task<QueryResult<MediaItemResponse>> GetMediaListResponseAsync( User? user, EWhichMediaList whichMedia, TabulatorTableOptions tableOptions )
+        public async Task<QueryResult<MediaItemResponse>> GetMediaTableResponseAsync( User? user, EWhichMediaList whichMedia, TabulatorTableOptions tableOptions )
         {
             if( _embyInterfaces == null )
                 return new QueryResult<MediaItemResponse>();
@@ -548,12 +548,12 @@ namespace Statistics2026.Data
             List<string> sqlCmds = [];
             if( ( whichMedia & EWhichMediaList.eMissing ) != 0 )
             {
-                sqlCmds.Add( getMediaListResponseMissingCmd( whichMedia, false ) );
+                sqlCmds.Add( getMediaTableResponseMissingCmd( whichMedia, false ) );
             }
 
             if( ( whichMedia & EWhichMediaList.eOnServer ) != 0 )
             {
-                sqlCmds.Add( getMediaListResponseOnServerCmd( whichMedia ) );
+                sqlCmds.Add( getMediaTableResponseCmd( whichMedia ) );
             }
 
             if( sqlCmds.Count == 0 )
@@ -582,8 +582,7 @@ namespace Statistics2026.Data
                     ")"
                 );
             }
-
-            if( ( whichMedia & EWhichMediaList.eMovies ) != 0 && ( whichMedia & EWhichMediaList.eMissing ) != 0 )
+            else if( ( whichMedia & EWhichMediaList.eMovies ) != 0 && ( whichMedia & EWhichMediaList.eMissing ) != 0 )
             {
                 List<Regex> compiledRegexes = GetCompiledCollectionFilterRegexes();
                 if( compiledRegexes.Count > 0 )
@@ -651,27 +650,22 @@ namespace Statistics2026.Data
 
             string whereClause = HelperFuncs.JoinWhereClauses( whereClauses );
 
-            bool isPaged = tableOptions.Limit > 0;
+            if( tableOptions.Limit <= 0 )
+                tableOptions.Limit = 25;
 
             int totalRecordCount = 0;
-            if( isPaged )
+            string countSql = $"SELECT COUNT(*) FROM (\n{unionSqlCmd}\n) AS count_subquery{whereClause}";
+            await ExecuteCommandAsync( new SQLCmdDef( countSql, filterParams ), ( statement ) =>
             {
-                string countSql = $"SELECT COUNT(*) FROM (\n{unionSqlCmd}\n) AS count_subquery{whereClause}";
-                await ExecuteCommandAsync( new SQLCmdDef( countSql, filterParams ), ( statement ) =>
-                {
-                    totalRecordCount = statement.Current.GetInt( 0 );
-                    return Task.FromResult( false );
-                } ).ConfigureAwait( false );
-            }
+                totalRecordCount = statement.Current.GetInt( 0 );
+                return Task.FromResult( false );
+            } ).ConfigureAwait( false );
 
             string orderByClause = BuildMediaListOrderByClause( tableOptions.SortBy, tableOptions.SortOrder );
             string pagedSql = $"SELECT * FROM (\n{unionSqlCmd}\n) AS paged_subquery{whereClause}\n{orderByClause}";
 
-            if( isPaged )
-            {
-                int safeOffset = Math.Max( 0, tableOptions.StartIndex );
-                pagedSql += $"\nLIMIT {tableOptions.Limit} OFFSET {safeOffset}";
-            }
+            int safeOffset = Math.Max( 0, tableOptions.StartIndex );
+            pagedSql += $"\nLIMIT {tableOptions.Limit} OFFSET {safeOffset}";
 
             bool episodes = ( whichMedia & EWhichMediaList.eEpisodes ) != 0;
             string isoCode = HelperFuncs.GetCountryCode( _embyInterfaces!.HttpClient(), CancellationToken );
@@ -681,7 +675,7 @@ namespace Statistics2026.Data
             {
                 IResultSet row = statement.Current;
                 MediaItemResponse? mediaInfoResponse = await MediaItemResponse.CreateFromStatementRowAsync(
-                    user, 
+                    user,
                     row,
                     episodes,
                     isoCode,
@@ -700,7 +694,7 @@ namespace Statistics2026.Data
             return new QueryResult<MediaItemResponse>
             {
                 Items = retVal.ToArray(),
-                TotalRecordCount = isPaged ? totalRecordCount : retVal.Count
+                TotalRecordCount = totalRecordCount
             };
         }
     }
