@@ -57,9 +57,9 @@ namespace Statistics2026.Services
     {
     }
 
-    public class MediaListService : BaseService
+    public class MediaTablesService : BaseService
     {
-        public MediaListService(
+        public MediaTablesService(
                    IFileSystem fileSystem,
                    ILibraryManager libraryManager,
                    ILogManager logManager,
@@ -99,7 +99,7 @@ namespace Statistics2026.Services
         {
             return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, async (timer, db) =>
             {
-                return await db.GetSeriesListResponseAsync( null, request ).ConfigureAwait( false );
+                return await db.GetSeriesTableResponseAsync( null, request ).ConfigureAwait( false );
             } );
         }
 
@@ -110,7 +110,7 @@ namespace Statistics2026.Services
                 int startIndex = Math.Max( 0, request.StartIndex );
                 int limit = ( request.Limit > 0 ) ? request.Limit : 50;
 
-                return await db.GetCollectionListResponseAsync( null, request ).ConfigureAwait( false );
+                return await db.GetCollectionTableResponseAsync( null, request ).ConfigureAwait( false );
             } );
         }
 
@@ -136,7 +136,7 @@ namespace Statistics2026.Services
                 int startIndex = Math.Max( 0, request.StartIndex );
                 int limit = ( request.Limit > 0 ) ? request.Limit : 50;
 
-                return await db.GetMediaListResponseAsync(
+                return await db.GetMediaTableResponseAsync(
                     null,
                     whichMedia,
                     request
@@ -166,7 +166,7 @@ namespace Statistics2026.Services
                 int startIndex = Math.Max( 0, request.StartIndex );
                 int limit = ( request.Limit > 0 ) ? request.Limit : 50;
 
-                return await db.GetMediaListResponseAsync(
+                return await db.GetMediaTableResponseAsync(
                     null, 
                     whichMedia,
                     request
