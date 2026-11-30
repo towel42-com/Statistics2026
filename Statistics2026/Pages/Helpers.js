@@ -405,11 +405,11 @@ define([
             };
         }
 
-        function getMediaTabulatorColumns(parentName, showOnServer, showMissing, showStreaming, isUserBasedTable=false) {
+        function getMediaTabulatorColumns(parentName, showOnServer, showMissing, showStreaming, isUserBasedTable = false) {
             const columns = [
                 {
                     title: "Name",
-                    field: "Name",
+                    field: "DisplayName.SortBy",
                     sorter: "string",
                     headerFilter: "input",
                     headerFilterPlaceholder: "Filter name...",
@@ -422,7 +422,7 @@ define([
                 },
                 {
                     title: parentName,
-                    field: "ParentName",
+                    field: "ParentName.SortBy",
                     sorter: "string",
                     headerFilter: "input",
                     headerFilterPlaceholder: `Filter ${parentName}...`,
@@ -459,7 +459,7 @@ define([
                 columns.push(
                     {
                         title: "Resolution",
-                        field: "Resolution",
+                        field: "ResolutionDetail",
                         sorter: "string",
                         headerFilter: "input",
                         headerFilterPlaceholder: `Filter resolution...`,
@@ -498,8 +498,9 @@ define([
 
             if (showStreaming && !isUserBasedTable) {
                 columns.push({
-                    title: "Streaming Services(s)",
-                    field: "StreamingServies",
+                    title: "Streaming Provider(s)",
+                    field: "StreamingProviders.SortBy",
+                    headerSort: false,
                     sorter: "string",
                     hozAlign: "left",
                     variableHeight: true,
@@ -514,9 +515,10 @@ define([
             if (showMissing && !isUserBasedTable) {
                 columns.push({
                     title: "Search Locations",
-                    field: "Search",
+                    field: "SearchLocation.SortBy",
                     sorter: "string",
                     hozAlign: "left",
+                    headerSort: false,
                     tooltip: createTextTooltip("SearchLocation"),
                     formatter: function (cell) {
                         const data = cell.getRow().getData();
@@ -528,7 +530,7 @@ define([
             if (showOnServer && !isUserBasedTable) {
                 columns.push({
                     title: "Location on Server",
-                    field: "ServerLocation",
+                    field: "ServerLocation.SortBy",
                     sorter: "string",
                     headerFilter: "input",
                     headerFilterPlaceholder: `Filter location...`,
