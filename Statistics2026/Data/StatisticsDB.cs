@@ -10,6 +10,7 @@ using MediaBrowser.Model.Logging;
 using ServiceStack;
 using SQLitePCL.pretty;
 using Statistics2026.Utilities;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text;
 
@@ -36,6 +37,8 @@ namespace Statistics2026.Data
         private IDatabaseConnection? Connection { get; set; } = null;
         public CancellationToken? CancellationToken { get; set; } = null;
         public IProgress<double>? Progress { get; set; } = null;
+        private static int _activeHighPriorityRequests;
+
 
         private class DBInitiator
         {
@@ -47,7 +50,7 @@ namespace Statistics2026.Data
                 Statistics2026DB? retVal = null;
                 SQLCmdDef.setWarningLogger( ( msg ) => { embyInterfaces.Logger().Warn( msg ); } );
 
-                await SQLCmdDef.LockDBAsync( null, async () =>
+                await SQLCmdDef.LockDBAsync( async () =>
                 {
                     retVal = new Statistics2026DB( embyInterfaces, instanceLocation );
 
@@ -158,7 +161,7 @@ namespace Statistics2026.Data
                     count++;
                 } while( count <= 5 && !prevConfigXml.IsEmpty() && !File.Exists( prevConfigXml ) );
 
-                if ( File.Exists( prevConfigXml ) )
+                if( File.Exists( prevConfigXml ) )
                 {
                     try
                     {
@@ -379,7 +382,7 @@ namespace Statistics2026.Data
 
         public void CloseConnectionSynchronous()
         {
-            SQLCmdDef.lockDBSynchronous( this, () =>
+            SQLCmdDef.lockDBSynchronous( () =>
             {
                 try
                 {
@@ -399,7 +402,7 @@ namespace Statistics2026.Data
 
         public Task CloseConnectionAsync()
         {
-            return SQLCmdDef.LockDBAsync( this, async () =>
+            return SQLCmdDef.LockDBAsync( async () =>
             {
                 try
                 {
@@ -503,69 +506,86 @@ namespace Statistics2026.Data
             Progress?.Report( value );
         }
 
+        [SuppressMessage( "Style", "IDE1006:Naming Styles", Justification = "Internal function, used to be inside a function" )]
         public async Task ExecuteCommandsAsync( List<SQLCmdDef> cmds, bool useProgress = true, Func<IStatement, Task<bool>>? onStatement = null, bool useTransaction = true, bool locked = false )
         {
             _ = CheckIsValid( ECheckLevel.eConnection | ECheckLevel.eThrowOnFailure );
 
-            async Task runCommandsAsync( IDatabaseConnection? connection, List<SQLCmdDef> cmds, Func<IStatement, Task<bool>>? onStatement, bool locked, bool withTransaction )
+            if( Connection == null || cmds.Count == 0 )
+                return;
+
+            bool runInTx = useTransaction && ( cmds.Count > 1 );
+
+            // Single command or caller already owns the lock: execute directly without yielding inside the lock
+            if( locked || !runInTx )
             {
-                if( connection == null )
-                    return;
-
-                if( withTransaction )
+                if( !locked )
                 {
-                    connection.Execute( "BEGIN TRANSACTION;" );
+                    await SQLCmdDef.LockDBAsync( () => runCommandsAsync( Connection, cmds, 0, cmds.Count, cmds.Count, useProgress, onStatement, locked: true, withTransaction: runInTx ) ).ConfigureAwait( false );
                 }
-
-                try
+                else
                 {
-                    for( int ii = 0; ii < cmds.Count; ++ii )
-                    {
-                        CancellationToken?.ThrowIfCancellationRequested();
-
-                        SQLCmdDef cmd = cmds[ ii ];
-                        await cmd.ExecuteAsync( connection, this, onStatement, locked ).ConfigureAwait( false );
-                        if( useProgress && ( cmds.Count > 1 ) )
-                        {
-                            double value = 80 + ( 20.0 * ii / cmds.Count );
-                            SetProgress( value );
-                        }
-                    }
-
-                    if( withTransaction )
-                    {
-                        connection.Execute( "COMMIT;" );
-                    }
+                    await runCommandsAsync( Connection, cmds, 0, cmds.Count, cmds.Count, useProgress, onStatement, locked: true, withTransaction: runInTx ).ConfigureAwait( false );
                 }
-                catch
-                {
-                    if( withTransaction )
-                    {
-                        try
-                        {
-                            connection.Execute( "ROLLBACK;" );
-                        }
-                        catch { }
-                    }
-                    throw;
-                }
+                return;
+            }
+
+            // Chunked transactions: commit & release LockDBAsync every 50 commands so high-priority requests never block
+            const int batchSize = 50;
+            for( int offset = 0; offset < cmds.Count; offset += batchSize )
+            {
+                CancellationToken?.ThrowIfCancellationRequested();
+
+                // Safe to yield here because LockDBAsync and SQLite transactions are NOT held
+                await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+
+                int count = Math.Min( batchSize, cmds.Count - offset );
+                await SQLCmdDef.LockDBAsync( () =>
+                    runCommandsAsync( Connection, cmds, offset, count, cmds.Count, useProgress, onStatement, locked: true, withTransaction: true )
+                ).ConfigureAwait( false );
+            }
+        }
+
+        [SuppressMessage( "Style", "IDE1006:Naming Styles", Justification = "Internal function, used to be inside a function" )]
+        private async Task runCommandsAsync( IDatabaseConnection? connection, List<SQLCmdDef> cmds, int offset, int count, int totalCount, bool useProgress, Func<IStatement, Task<bool>>? onStatement, bool locked, bool withTransaction )
+        {
+            if( connection == null )
+                return;
+
+            if( withTransaction )
+            {
+                connection.Execute( "BEGIN TRANSACTION;" );
             }
 
             try
             {
-                bool runInTx = useTransaction && ( cmds.Count > 1 );
+                for( int ii = 0; ii < count; ++ii )
+                {
+                    CancellationToken?.ThrowIfCancellationRequested();
 
-                if( runInTx && !locked )
-                {
-                    await SQLCmdDef.LockDBAsync( this, () => runCommandsAsync( Connection, cmds, onStatement, true, withTransaction: runInTx ) ).ConfigureAwait( false );
+                    int globalIdx = offset + ii;
+                    await cmds[ globalIdx ].ExecuteAsync( connection, this, onStatement, locked ).ConfigureAwait( false );
+
+                    if( useProgress && ( totalCount > 1 ) )
+                    {
+                        double value = 80 + ( 20.0 * globalIdx / totalCount );
+                        SetProgress( value );
+                    }
                 }
-                else
+
+                if( withTransaction )
                 {
-                    await runCommandsAsync( Connection, cmds, onStatement, locked, withTransaction: runInTx ).ConfigureAwait( false );
+                    connection.Execute( "COMMIT;" );
                 }
             }
-            catch( Exception )
+            catch
             {
+                if( withTransaction )
+                {
+                    try
+                    { connection.Execute( "ROLLBACK;" ); }
+                    catch { }
+                }
                 throw;
             }
         }
@@ -728,73 +748,64 @@ namespace Statistics2026.Data
 
         public Task DeleteAllInvalidAsync( List<string> ids, string tableName, string idColName, List<string>? whereClauses = null, List<(string name, object? value)>? parameters = null )
         {
-            whereClauses = whereClauses ?? [];
-            whereClauses.Add( $"{idColName} NOT IN (<KEYLIST>)" );
-            string whereClause = HelperFuncs.JoinWhereClauses( whereClauses );
-
-            SQLCmdDef cmd = SQLCmdDef.CreateSQLCmdDef( $"DELETE FROM {tableName} {whereClause}", "<KEYLIST>", ids.ConvertAll( item => (object)item ), parameters );
+            SQLCmdDef cmd = GetDeleteAllInvalidCmd( ids, tableName, idColName, whereClauses, parameters );
             return ExecuteCommandAsync( cmd );
         }
 
         public Task DeleteAllInvalidAsync( List<BaseItem> items, string tableName, string idColName, List<string>? whereClauses = null, List<(string name, object? value)>? parameters = null )
         {
-            List<string> ids = EmbyHelperFuncs.GetAllIds( items );
-            return DeleteAllInvalidAsync( ids, tableName, idColName, whereClauses, parameters );
+            SQLCmdDef cmd = GetDeleteAllInvalidCmd( items, tableName, idColName, whereClauses, parameters );
+            return ExecuteCommandAsync( cmd );
         }
 
-        //public async Task AnalyzeData<T>( string dataType, List<T> items, Func<T, Task<List<SQLCmdDef>>> getSqlCmdsFunc, Func<T, string> itemNameFunc, List<SQLCmdDef?> initCmds )
-        //{
-        //    double count = items.Count;
-        //    var completedCount = 0;
-        //    SetProgress( 0 );
-        //    List<SQLCmdDef> sqlCmds = initCmds?.Where( item => item != null ).Select( item => item! ).ToList() ?? [];
+        public SQLCmdDef GetDeleteAllInvalidCmd( List<string> ids, string tableName, string idColName, List<string>? whereClauses = null, List<(string name, object? value)>? parameters = null )
+        {
+            whereClauses = whereClauses ?? [];
+            whereClauses.Add( $"{idColName} NOT IN (<KEYLIST>)" );
+            string whereClause = HelperFuncs.JoinWhereClauses( whereClauses );
 
-        //    using( var timer = new AutoTimer( $"    Analyze {dataType} - Getting Commands", Logger() ) )
-        //    {
-        //        var pool = items.Select( ( item, index ) => Task.Run( async () =>
-        //        {
-        //            (int index, T item, List<SQLCmdDef?>? cmds) retVal = (index, item, new List<SQLCmdDef?>());
-        //            if( item == null )
-        //                return retVal;
+            SQLCmdDef cmd = SQLCmdDef.CreateSQLCmdDef( $"DELETE FROM {tableName} {whereClause}", "<KEYLIST>", ids.ConvertAll( item => (object)item ), parameters );
+            return cmd;
+        }
 
-        //            await Task.Yield();
-        //            retVal.cmds!.AddRange( await getSqlCmdsFunc( item ) );
-
-        //            CancellationToken?.ThrowIfCancellationRequested();
-        //            int currProgress = Interlocked.Increment( ref completedCount );
-        //            SetProgress( 80.0 * ( 1.0 * currProgress ) / count );
-        //            Logger().Debug( $"    Processed {dataType} ({currProgress} of {count}) - {itemNameFunc( item )}" );
-
-        //            return retVal;
-        //        } ) );
-
-        //        var unsortedResults = await Task.WhenAll( pool ).ConfigureAwait( false );
-        //        sqlCmds.AddRange( unsortedResults
-        //                    .Where( item => item.cmds != null )
-        //                    .OrderBy( item => item.index )
-        //                    .SelectMany( item => item.cmds! )
-        //                    .Where( subItem => subItem != null )
-        //                    .Select( subItem => subItem! )
-        //                    .ToList()
-        //                    );
-
-        //        CancellationToken?.ThrowIfCancellationRequested();
-        //    }
-
-        //    CancellationToken?.ThrowIfCancellationRequested();
-        //    using( var timer = new AutoTimer( $"    Analyze {dataType} - Executing Commands", Logger() ) )
-        //    {
-        //        SetProgress( 80 );
-        //        ExecuteCommands( sqlCmds );
-        //        SetProgress( 100 );
-        //        CancellationToken?.ThrowIfCancellationRequested();
-        //        Logger().Debug( $"Finished Series Analysis" );
-        //    }
-        //}
+        public SQLCmdDef GetDeleteAllInvalidCmd( List<BaseItem> items, string tableName, string idColName, List<string>? whereClauses = null, List<(string name, object? value)>? parameters = null )
+        {
+            List<string> ids = EmbyHelperFuncs.GetAllIds( items );
+            return GetDeleteAllInvalidCmd( ids, tableName, idColName, whereClauses, parameters );
+        }
 
         public bool HasConnection()
         {
             return Connection != null;
+        }
+
+        // Wrap your IService endpoint handlers with:
+        // using (Statistics2026DB.EnterHighPriorityScope()) { ... }
+        public static IDisposable EnterHighPriorityScope()
+        {
+            Interlocked.Increment( ref _activeHighPriorityRequests );
+            return new HighPriorityScope();
+        }
+
+        private sealed class HighPriorityScope : IDisposable
+        {
+            private int _disposed;
+            public void Dispose()
+            {
+                if( Interlocked.Exchange( ref _disposed, 1 ) == 0 )
+                {
+                    Interlocked.Decrement( ref _activeHighPriorityRequests );
+                }
+            }
+        }
+
+        private async Task YieldIfHighPriorityActiveAsync()
+        {
+            CancellationToken?.ThrowIfCancellationRequested();
+            while( Volatile.Read( ref _activeHighPriorityRequests ) > 0 )
+            {
+                await Task.Delay( 25, CancellationToken ?? System.Threading.CancellationToken.None ).ConfigureAwait( false );
+            }
         }
     }
 }
