@@ -44,7 +44,7 @@
                 const columns = [
                     {
                         title: "Name",
-                        field: "Name",
+                        field: "DisplayName.SortBy",
                         sorter: "string",
                         hozAlign: "left",
                         headerFilter: "input",
@@ -89,10 +89,11 @@
 
                 if (showStreaming) {
                     columns.push({
-                        title: "Streaming Services(s)",
-                        field: "StreamingServies",
+                        title: "Streaming Provider(s)",
+                        field: "StreamingProviders",
                         sorter: "string",
                         hozAlign: "left",
+                        headerSort: false,
                         variableHeight: true,
                         tooltip: Helpers.createTextTooltip("StreamingProviders"),
                         formatter: function (cell) {
@@ -105,7 +106,7 @@
                 columns.push(
                     {
                         title: "Location on Server",
-                        field: "ServerLocation",
+                        field: "ServerLocation.SortBy",
                         sorter: "string",
                         hozAlign: "left",
                         headerFilter: "input",

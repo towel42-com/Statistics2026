@@ -54,7 +54,7 @@
                 return [
                     {
                         title: "Name",
-                        field: "Name",
+                        field: "DisplayName.SortBy",
                         sorter: "string",
                         hozAlign: "left",
                         headerFilter: "input",
