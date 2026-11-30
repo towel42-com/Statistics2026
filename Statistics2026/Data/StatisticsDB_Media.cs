@@ -118,7 +118,8 @@ namespace Statistics2026.Data
                     ", Episode\n" +
                     ", NumEpisodes\n" +
                     ", ResolutionBase\n" +
-                    ", ResolutionDetail\n" +
+                    ", ResolutionWidth\n" +
+                    ", ResolutionHeight\n" +
                     ", Codec\n" +
                     ", DolbyVisionProfile\n" +
                     ", StudioNames \n" +
@@ -147,7 +148,8 @@ namespace Statistics2026.Data
                     ", @Episode\n" +
                     ", @NumEpisodes\n" +
                     ", @ResolutionBase\n" +
-                    ", @ResolutionDetail\n" +
+                    ", @ResolutionWidth\n" +
+                    ", @ResolutionHeight\n" +
                     ", @Codec\n" +
                     ", @DolbyVisionProfile\n" +
                     ", @StudioNames \n" +
@@ -176,7 +178,8 @@ namespace Statistics2026.Data
                     ", Episode=@Episode\n" +
                     ", NumEpisodes=@NumEpisodes\n" +
                     ", ResolutionBase=@ResolutionBase\n" +
-                    ", ResolutionDetail=@ResolutionDetail\n" +
+                    ", ResolutionWidth=@ResolutionWidth\n" +
+                    ", ResolutionHeight=@ResolutionHeight\n" +
                     ", Codec=@Codec\n" +
                     ", DolbyVisionProfile=@DolbyVisionProfile\n" +
                     ", StudioNames=@StudioNames \n" +
@@ -206,7 +209,8 @@ namespace Statistics2026.Data
                 ("@Episode", mediaInfo.Episode),
                 ("@NumEpisodes", mediaInfo.NumEpisodes),
                 ("@ResolutionBase", mediaInfo.ResolutionBase),
-                ("@ResolutionDetail", mediaInfo.ResolutionDetail),
+                ("@ResolutionWidth", mediaInfo.ResolutionWidth),
+                ("@ResolutionHeight", mediaInfo.ResolutionHeight),
                 ("@Codec", mediaInfo.Codec),
                 ("@DolbyVisionProfile", mediaInfo.DolbyVisionProfile),
                 ("@StudioNames", JsonSerializer.Serialize(mediaInfo.StudioNames)),

@@ -1,4 +1,5 @@
-﻿using ServiceStack;
+﻿using MediaBrowser.Controller.Entities;
+using ServiceStack;
 using SQLitePCL.pretty;
 using Statistics2026.Configuration;
 using Statistics2026.Data;
@@ -6,7 +7,6 @@ using Statistics2026.Utilities;
 using System.Net;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using MediaBrowser.Controller.Entities;
 using static Statistics2026.Data.Statistics2026DB;
 
 namespace Statistics2026.Responses
@@ -27,6 +27,7 @@ namespace Statistics2026.Responses
         public List<string> ParentIds { get; set; } = [];
         public string Extra { get; set; } = string.Empty;
         public string Extra2 { get; set; } = string.Empty;
+        public string ItemId { get; set; } = string.Empty;
 
         public string ItemUrl
         {
@@ -40,9 +41,8 @@ namespace Statistics2026.Responses
                     DisplayName.Text = DisplayName.SortBy;
             }
         } = string.Empty;
-        public string ItemId { get; set; } = string.Empty;
 
-        public static async Task<List<(string id, string name, string sortName, string displayText, string url)>?> GetParentInfoAsync( User? user, string parentJson, bool? isEpisode, Func<string, string, string, Task<bool>> isFiltered )
+        public static async Task<List<(string id, string name, string sortName, string displayText, string url)>?> GetParentInfoAsync( User? user, string parentJson, bool? isEpisode, Func<string, string, string, Task<bool>>? isFiltered = null )
         {
             List<(string id, string name, string sortName, string displayText, string url)> retVal = [];
 
@@ -76,8 +76,11 @@ namespace Statistics2026.Responses
                 if( name.IsNullOrEmpty() || sortName.IsNullOrEmpty() )
                     continue;
 
-                if( await isFiltered( id, name, sortName ).ConfigureAwait( false ) )
-                    return null;
+                if( isFiltered != null )
+                {
+                    if( await isFiltered( id, name, sortName ).ConfigureAwait( false ) )
+                        return null;
+                }
 
                 string parentUrl = string.Empty;
                 string displayText = name;
@@ -171,7 +174,7 @@ namespace Statistics2026.Responses
 
         private static MediaItemResponse? SetMissingData( MediaItemResponse retVal, IResultSet row, ref int col, DateTimeOffset? premiereDate, bool isEpisode, Func<string, Task<SortByText?>> getCollectionName )
         {
-            if( col != (int)Statistics2026DB.EMediaListResponseColumns.ePosterPath )
+            if( col != (int)Statistics2026DB.EMediaTableResponseColumns.ePosterPath )
                 throw new Exception( "SetMissingData called with the wrong column" );
 
             string tmdbPosterPath = row.GetString( col++ ); // blank for onServer
@@ -361,7 +364,7 @@ namespace Statistics2026.Responses
             retVal.ResolutionDetail = resolutionDetail;
             retVal.Codec = codec;
             retVal.DolbyVisionProfile = dolbyVisionProfile;
-            if( retVal.Codec != "hevc" && retVal.Codec != "av1" )
+            if( retVal.Codec.IsNullOrEmpty() || ( retVal.Codec != "hevc" && retVal.Codec != "av1" ) )
                 retVal.DolbyVisionProfile = string.Empty;
             retVal.ServerLocation = new SortByText( serverLocation );
             retVal.ItemId = itemId;
@@ -370,25 +373,9 @@ namespace Statistics2026.Responses
 
 
             string parentInfoJSON = row.GetString( col++ );
-            int seasonNum = row.GetInt( (int)EMediaListResponseColumns.eSeasonNum );
+            int seasonNum = row.GetInt( (int)EMediaTableResponseColumns.eSeasonNum );
 
-            List<(string id, string name, string sortName, string displayText, string url)>? parentInfo = await GetParentInfoAsync( user, parentInfoJSON, isEpisode,
-                async ( string id, string name, string sortName ) =>
-                {
-                    if( isMissing && ( isEpisode != null ) )
-                    {
-                        //if( isEpisode.Value && ( isSeriesFiltered != null ) )
-                        //{
-                        //    return await isSeriesFiltered( id, seasonNum ).ConfigureAwait( false );
-                        //}
-                        //else if( isCollectionFiltered != null )
-                        //{
-                        //    return isCollectionFiltered( name ) || ( ( sortName != name ) && isCollectionFiltered( sortName ) ) || isCollectionFiltered( title );
-                        //}
-                    }
-                    return false;
-                }
-            ).ConfigureAwait( false );
+            List<(string id, string name, string sortName, string displayText, string url)>? parentInfo = await GetParentInfoAsync( user, parentInfoJSON, isEpisode ).ConfigureAwait( false );
 
             if( parentInfo == null )
             {

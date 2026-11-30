@@ -186,8 +186,7 @@ namespace Statistics2026.Utilities
             List<MediaStream> mediaStreams = video.GetMediaStreams();
             MediaStream? videoStream = mediaStreams.FirstOrDefault( s => s != null && s.Type == MediaStreamType.Video );
 
-            string resolutionBase = GetMediaResolution( videoStream, false );
-            string resolutionDetail = GetMediaResolution( videoStream, true );
+            (retVal.ResolutionBase, retVal.ResolutionWidth, retVal.ResolutionHeight) = GetMediaResolution( videoStream );
 
             string codec = videoStream?.Codec ?? "Unknown";
             string dvProfile = GetDolbyVisionProfile( videoStream );
@@ -195,8 +194,6 @@ namespace Statistics2026.Utilities
             retVal.StartYear = video.ProductionYear?.ToString() ?? "Unknown";
             retVal.Season = video.ParentIndexNumber ?? -1;
             retVal.Episode = video.IndexNumber ?? -1;
-            retVal.ResolutionDetail = resolutionDetail;
-            retVal.ResolutionBase = resolutionBase;
             retVal.Codec = codec;
             retVal.DolbyVisionProfile = dvProfile;
             retVal.StudioNames = studioNames( video );
@@ -379,29 +376,23 @@ namespace Statistics2026.Utilities
             return (primaryName, secondaryName, descName);
         }
 
-        private static string GetMediaResolution( MediaStream? typeInfo, bool includeDetails )
+        private static (string name, int width, int height) GetMediaResolution( MediaStream? typeInfo )
         {
-            if( typeInfo == null || typeInfo.Width == null )
-                return Constants.NoResolution;
+            if( typeInfo == null || typeInfo.Width == null || typeInfo.Height == null )
+                return (Constants.NoResolution, 0, 0);
 
             int width = typeInfo.Width.Value;
 
-            string details = string.Empty;
-            if( includeDetails )
-            {
-                details = $" ({typeInfo.Width}x{typeInfo.Height})";
-            }
-
             if( width >= 1281 && width <= 1920 )
-                return Constants.HD + details;
+                return ( Constants.HD, typeInfo.Width.Value, typeInfo.Height.Value);
             if( width >= 3841 && width <= 7680 )
-                return Constants._8k + details;
+                return ( Constants._8k, typeInfo.Width.Value, typeInfo.Height.Value);
             if( width >= 1921 && width <= 3840 )
-                return Constants._4k + details;
+                return ( Constants._4k, typeInfo.Width.Value, typeInfo.Height.Value);
             if( width >= 1200 && width <= 1280 )
-                return Constants._720p + details;
+                return ( Constants._720p, typeInfo.Width.Value, typeInfo.Height.Value);
             //if (width < 1200)
-            return Constants.SD + details;
+            return ( Constants.SD, typeInfo.Width.Value, typeInfo.Height.Value);
         }
 
         private static string GetDolbyVisionProfile( MediaStream? mediaStream )
@@ -442,7 +433,8 @@ namespace Statistics2026.Utilities
         public int NumEpisodes { get; set; } = 1;
 
         public string ResolutionBase { get; set; } = string.Empty;// just SD/HD/4k/8k etc
-        public string ResolutionDetail { get; set; } = string.Empty;// includes details of resolution
+        public int ResolutionHeight { get; set; } = 0;// just SD/HD/4k/8k etc
+        public int ResolutionWidth { get; set; } = 0;// just SD/HD/4k/8k etc
         public string Codec { get; set; } = string.Empty;
         public string DolbyVisionProfile { get; set; } = string.Empty;
         public string[] StudioNames { get; set; } = { };
