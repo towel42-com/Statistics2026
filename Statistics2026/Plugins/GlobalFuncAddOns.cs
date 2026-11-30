@@ -32,11 +32,11 @@ namespace System.Linq
         }
 
         // Overload tracking with a custom comparer if the library needs it
-        public static IOrderedEnumerable<TSource> Order<TSource>( this IEnumerable<TSource> source, IEqualityComparer<TSource> comparer )
+        public static IOrderedEnumerable<TSource> Order<TSource>( this IEnumerable<TSource> source, IComparer<TSource> comparer )
         {
             if( source == null )
                 throw new ArgumentNullException( nameof( source ) );
-            return source.OrderBy( x => x );
+            return source.OrderBy( x => x, comparer );
         }
     }
 }
