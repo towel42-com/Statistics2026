@@ -65,7 +65,9 @@ namespace Statistics2026.Data
                         new TableColDef( "Episode", "INT", true ),
                         new TableColDef( "NumEpisodes", "INT", true ),
                         new TableColDef( "ResolutionBase", "TEXT", true ),
-                        new TableColDef( "ResolutionDetail", "TEXT", true ),
+                        new TableColDef( "ResolutionWidth", "INT", true ),
+                        new TableColDef( "ResolutionHeight", "INT", true ),
+                        new TableColDef( "ResolutionDetail", "TEXT", true ){DeprecatedColumn=true},
                         new TableColDef( "Codec", "TEXT", true ),
                         new TableColDef( "DolbyVisionProfile", "TEXT", true ),
                         new TableColDef( "StudioNames", "TEXT", true ),  // json array of text
