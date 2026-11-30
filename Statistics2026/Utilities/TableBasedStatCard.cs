@@ -26,6 +26,7 @@ namespace Statistics2026.Utilities
         {
             Name = name;
             Values = values;
+            this.isClickable = isClickable;
         }
 
         public string ToString( int depth = 0, int numColumns = 0, StatCard.EAlignment keyColAlignment = StatCard.EAlignment.eLeft, Dictionary<int, StatCard.EAlignment>? columnAlignment = null, bool showCategory = true, Func<int, string, List<string>>? classesForValueFunc = null )

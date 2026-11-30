@@ -171,7 +171,7 @@ namespace Statistics2026.Utilities
             return copy;
         }
 
-        public static MediaInfo Create( ILogger logger, ILibraryManager libManager, Video video, TableDef? tableDef = null )
+        public static MediaInfo Create( ILogger logger, ILibraryManager libManager, Video video )
         {
             MediaInfo? cachedValue = GetCachedValue( video, false );
             if( cachedValue != null )

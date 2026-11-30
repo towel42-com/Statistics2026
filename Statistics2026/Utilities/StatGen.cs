@@ -1,4 +1,5 @@
 ﻿using Emby.Media.Common.Extensions;
+using MediaBrowser.Controller.Entities;
 using SQLitePCL.pretty;
 using Statistics2026.Data;
 
@@ -33,10 +34,12 @@ namespace Statistics2026.Utilities
         private EVideoType VideoType { get; set; }
 
         private Statistics2026DB _Database { get; set; }
-        public StatGen( EStatisticType statType, EVideoType videoType, Statistics2026DB db )
+        private User? _User { get; set; } = null;
+        public StatGen( EStatisticType statType, User? user, EVideoType videoType, Statistics2026DB db )
         {
             WhichStatistic = statType;
             VideoType = videoType;
+            _User = user;
             _Database = db;
         }
 

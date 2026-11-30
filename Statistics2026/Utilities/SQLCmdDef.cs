@@ -81,7 +81,7 @@ namespace Statistics2026.Utilities
 
             foreach( (string name, object? value) param in Parameters )
             {
-                if( param.name == "@Key" )
+                if( param.name == paramName )
                 {
                     return param.value ?? null;
                 }
@@ -97,7 +97,7 @@ namespace Statistics2026.Utilities
             _dbLock.setWarningLogger( warnLogger );
         }
 
-        public static void lockDBSynchronous( Statistics2026DB? db, Action onAction )
+        public static void lockDBSynchronous( Action onAction )
         {
             _dbLock.Wait();
             try
@@ -112,7 +112,7 @@ namespace Statistics2026.Utilities
             }
         }
 
-        public static async Task LockDBAsync( Statistics2026DB? db, Func<Task> onAction )
+        public static async Task LockDBAsync( Func<Task> onAction )
         {
             await _dbLock.WaitAsync().ConfigureAwait( false );
             try
@@ -176,7 +176,7 @@ namespace Statistics2026.Utilities
             }
             else
             {
-                return LockDBAsync( db, () => { return runCommandAsync( connection, db, onStatement ); }  );
+                return LockDBAsync( () => { return runCommandAsync( connection, db, onStatement ); }  );
             }
         }
 

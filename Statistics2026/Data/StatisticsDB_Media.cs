@@ -1,5 +1,4 @@
 ﻿using MediaBrowser.Controller.Entities;
-using MediaBrowser.Controller.Entities.TV;
 using ServiceStack;
 using SQLitePCL.pretty;
 using Statistics2026.Configuration;
@@ -461,14 +460,24 @@ namespace Statistics2026.Data
             return retVal;
         }
 
-        private async Task<long> TotalStudioCountValueAsync( User? user, bool movies, bool forSeries )
+        private async Task<long> TotalStudioCountValueAsync( User? user, bool movies )
         {
             CheckIsValid( ECheckLevel.eReport );
+            string sql = string.Empty;
 
-            string sql = "SELECT DISTINCT StudioNames FROM Media WHERE ";
+            string? userTableName = TableDefs().getUserTableName( user );
+            if( userTableName != null )
+            {
+                sql = $"SELECT DISTINCT StudioNames FROM {userTableName} LEFT JOIN Media ON {userTableName}.ItemId=Media.ItemId WHERE ";
+            }
+            else
+            {
+                sql = "SELECT DISTINCT StudioNames FROM Media WHERE ";
+            }
+
             if( movies )
                 sql += "NOT ";
-            sql += "IsEpisode AND StudioNames IS NOT NULL AND StudioNames<>''";
+            sql += "Media.IsEpisode AND Media.StudioNames IS NOT NULL AND Media.StudioNames<>''";
 
             // Create an unordered set of strings
             HashSet<string> studios = [];
@@ -485,12 +494,12 @@ namespace Statistics2026.Data
             return studios.Count();
         }
 
-        private async Task<StatCard> TotalStudioCountAsync( User? user, bool movies, bool forSeries )
+        private async Task<StatCard> TotalStudioCountAsync( User? user, bool movies )
         {
             CheckIsValid( ECheckLevel.eReport );
 
             var retVal = new TextBasedStatCard( movies ? Constants.TotalStudios : Constants.TotalTVNetworks, movies ? Constants.HelpTotalStudios : Constants.HelpTotalTVNetworks, EStatCardStyle.eCompact );
-            long value = await TotalStudioCountValueAsync( user, movies, forSeries ).ConfigureAwait( false );
+            long value = await TotalStudioCountValueAsync( user, movies ).ConfigureAwait( false );
             retVal.AddLine( value.ToString(), false );
             return retVal;
         }
@@ -499,14 +508,14 @@ namespace Statistics2026.Data
         {
             CheckIsValid( ECheckLevel.eReport );
 
-            return TotalStudioCountAsync( user, true, false );
+            return TotalStudioCountAsync( user, true );
         }
 
-        public Task<StatCard> TotalTVStudioCountAsync( User? user, bool forSeries )
+        public Task<StatCard> TotalTVStudioCountAsync( User? user )
         {
             CheckIsValid( ECheckLevel.eReport );
 
-            return TotalStudioCountAsync( user, false, forSeries );
+            return TotalStudioCountAsync( user, false );
         }
 
         private async Task<List<(int year, long count)>> FavoriteYearValuesAsync( User? user, bool movies )
@@ -535,7 +544,7 @@ namespace Statistics2026.Data
                 "AND UserId=@UserId AND IsPlayed "
               + "GROUP BY StartYear "
               + "ORDER BY NumVideos DESC, StartYear ASC "
-              + $"LIMIT {Plugin.Instance!.Configuration.GetNumFavoriteYears(user)} "
+              + $"LIMIT {Plugin.Instance!.Configuration.GetNumFavoriteYears( user )} "
               ;
 
             var sqlCmd = new SQLCmdDef( sql,
@@ -644,7 +653,7 @@ namespace Statistics2026.Data
         }
 
         // genre to series/moviename -> number of episodes/movies
-        private Task<Dictionary<string, (int total, Dictionary<string, int> parentToChildMapping)>> GenreCountValuesAsync( User? user, bool movies, bool playedOnly, bool? series = null )
+        private Task<Dictionary<string, (int total, Dictionary<string, int> parentToChildMapping)>> GenreCountValuesAsync( User? user, bool movies, bool playedOnly )
         {
             return GroupedMediaKeyCountValuesAsync( "Genres", true, user, movies, playedOnly );
         }
@@ -673,7 +682,7 @@ namespace Statistics2026.Data
             var retVal = new TableBasedStatCard( title, "Genre", [ $"# of {videoType} Watched" ] );
             retVal.SetDataColumnAlignment( 0, StatCard.EAlignment.eCenter );
 
-            Dictionary<string, (int total, Dictionary<string, int> parentToChildMapping)> genreMap = await GenreCountValuesAsync( user, movies, true, true ).ConfigureAwait( false );
+            Dictionary<string, (int total, Dictionary<string, int> parentToChildMapping)> genreMap = await GenreCountValuesAsync( user, movies, true ).ConfigureAwait( false );
             var sortedGenre = genreMap.OrderByDescending( kvp => kvp.Value.total ).ToList();
 
             EReportType reportType = user != null ? EReportType.eUserReport : ( movies ? EReportType.eMovieReport : EReportType.eTVReport );
@@ -723,7 +732,7 @@ namespace Statistics2026.Data
         {
             CheckIsValid( ECheckLevel.eReport );
 
-            Dictionary<string, (int total, Dictionary<string, int> parentToChildMapping)> genreMap = await GenreCountValuesAsync( null, movies, false, series ).ConfigureAwait( false );
+            Dictionary<string, (int total, Dictionary<string, int> parentToChildMapping)> genreMap = await GenreCountValuesAsync( null, movies, false ).ConfigureAwait( false );
 
             string title = movies ? Constants.MovieGenres : ( ( series == null || series! == true ) ? Constants.TVSeriesGenres : Constants.TVEpisodeGenres );
             string help = movies ? Constants.MovieGenresHelp : ( ( series == null || series! == true ) ? Constants.TVSeriesGenresHelp : Constants.TVEpisodeGenresHelp );

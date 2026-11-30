@@ -471,7 +471,7 @@ namespace Statistics2026.Utilities
                 if( regionKeyValuePair.Value != null )
                 {
                     string key = regionKeyValuePair.Key;
-                    (HashSet<int> providerIds, List<SQLCmdDef> sqlCmds) value = regionKeyValuePair.Value.GetProvidersAndSqlForProviders( key );
+                    (HashSet<int> providerIds, List<SQLCmdDef> sqlCmds) value = regionKeyValuePair.Value.GetProvidersAndSqlForProviders();
                     currServiceMap.Add( key, value.providerIds );
                     cmds.AddRange( value.sqlCmds );
                 }
@@ -538,7 +538,7 @@ namespace Statistics2026.Utilities
         }
 
 
-        public (HashSet<int> providerIds, List<SQLCmdDef> sqlCmds) GetProvidersAndSqlForProviders( string region )
+        public (HashSet<int> providerIds, List<SQLCmdDef> sqlCmds) GetProvidersAndSqlForProviders()
         {
             UpdateProviderTypes();
             HashSet<int> providerIds = [];
@@ -547,7 +547,7 @@ namespace Statistics2026.Utilities
             List<TmdbStreamingProvider> allProviders = GetAllProviders();
             foreach( TmdbStreamingProvider tmdbProvider in allProviders )
             {
-                (int providerId, List<SQLCmdDef> sqlCmds) current = tmdbProvider.GetProvidersAndSqlForProviders( region );
+                (int providerId, List<SQLCmdDef> sqlCmds) current = tmdbProvider.GetProvidersAndSqlForProviders();
                 if( current.providerId != -1 )
                 {
                     providerIds.Add( current.providerId );
@@ -669,7 +669,7 @@ namespace Statistics2026.Utilities
             sProviderCache.Clear();
         }
 
-        public (int providerId, List<SQLCmdDef> sqlCmds) GetProvidersAndSqlForProviders( string region )
+        public (int providerId, List<SQLCmdDef> sqlCmds) GetProvidersAndSqlForProviders()
         {
             if( ProviderId < 0 )
             {
