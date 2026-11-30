@@ -58,7 +58,7 @@ namespace Statistics2026.EventMonitorEntryPoints
         {
             _embyInterfaces = new EmbyInterfaces()
             {
-                _logger = logManager.GetLogger( "Statistics2026 - MediaOrUserAddMonitorEntryPoint" ),
+                _logger = logManager.GetLogger( "Statistics2026 - ItemAddedMonitorEntryPoint" ),
                 _appHost = appHost,
                 _authenticationRepository = authenticationRepository,
                 _fileSystem = fileSystem,
