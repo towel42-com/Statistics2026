@@ -58,6 +58,13 @@ define([
                 return false;
             }
 
+            if (response.DBIsRunning && response.DBStateOK) {
+                const title = "Analysis is running";
+                const message = "Statistical analysis is currently running on the server.  Information may be out of date."
+                showInfo(title, message, true);
+                return true;
+            }
+
             if (!response.DBStateOK) {
                 let errorMessage = "";
                 let systemStatusObj = null;

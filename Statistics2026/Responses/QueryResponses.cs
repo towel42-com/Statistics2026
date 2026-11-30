@@ -51,19 +51,21 @@ namespace Statistics2026.Responses
     public class GetDatabaseStatusReponse
     {
         public GetDatabaseStatusReponse() { }
-        public GetDatabaseStatusReponse( PluginConfiguration config )
+        public GetDatabaseStatusReponse( PluginConfiguration config, EmbyInterfaces embyInterfaces )
         {
             BuildDate = config.BuildDate;
             Version = config.Version;
             DBStateOK = Plugin.Instance?.IsDBStateSet( EDBState.eFullyInitialized ) ?? false;
             DBState = Plugin.Instance?.DBStateString() ?? EDBState.eEmpty.ToPrettyString();
             DBStateMessage = Plugin.Instance?.DBStateMessageAsync().GetAwaiter().GetResult() ?? EDBState.eEmpty.ToPrettyString();
+            DBIsRunning = TaskDef.IsStatistics2026TaskRunning( embyInterfaces, false );
         }
         public string BuildDate { get; set; } = string.Empty;
         public string Version { get; set; } = string.Empty;
         public string DBState { get; set; } = string.Empty;
         public string DBStateMessage { get; set; } = string.Empty;
         public bool DBStateOK { get; set; } = false;
+        public bool DBIsRunning { get; set; } = false;
     }
 
     public class GetTVSeriesProgressResponse

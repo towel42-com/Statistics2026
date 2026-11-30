@@ -13,10 +13,8 @@ using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Querying;
 using ServiceStack;
-using ServiceStack.Text.Common;
 using Statistics2026.Data;
 using Statistics2026.Features;
-using System.Reflection;
 using System.Text;
 using static Statistics2026.Data.Statistics2026DB;
 
@@ -600,17 +598,30 @@ namespace Statistics2026.Utilities
 
             List<string> reasons = [];
             bool runFullAnalysis = false;
-            DateTimeOffset? lastAnalysisAdded = ( await db.GetLastUpdatedAsync( EAction.LastMediaOrUserAdded ).ConfigureAwait( false ) ).when;
-            if( lastAnalysisAdded == null || lastAnalysisAdded.Value == DateTimeOffset.MinValue )
+
+            EDBState dbState = Plugin.Instance!.CurrDBState();
+            if( dbState != EDBState.eFullyInitialized )
             {
-                string msg = "Analysis has not been run yet";
+                string msg = "Database needs initialization";
                 logger?.Info( msg );
                 reasons.Add( msg );
                 runFullAnalysis = true;
             }
-            else
+
+            DateTimeOffset? lastAnalysisAdded = ( await db.GetLastUpdatedAsync( EAction.LastMediaOrUserAdded ).ConfigureAwait( false ) ).when;
+            if( !runFullAnalysis )
             {
-                logger?.Info( $"Last Analysis run: {lastAnalysisAdded.Value.LocalDateTime}" );
+                if( ( ( lastAnalysisAdded == null ) || ( lastAnalysisAdded.Value == DateTimeOffset.MinValue ) ) )
+                {
+                    string msg = "Analysis has not been run yet";
+                    logger?.Info( msg );
+                    reasons.Add( msg );
+                    runFullAnalysis = true;
+                }
+                else
+                {
+                    logger?.Info( $"Last Analysis run: {lastAnalysisAdded.Value.LocalDateTime}" );
+                }
             }
 
             if( !runFullAnalysis )
