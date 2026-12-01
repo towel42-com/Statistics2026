@@ -567,18 +567,18 @@ namespace Statistics2026.Data
 
             if( ( whichMedia & EWhichMediaList.eEpisodes ) != 0 && Plugin.Instance?.Configuration != null )
             {
-                whereClauses.Add(
-                    "NOT EXISTS (" +
-                    "  SELECT 1 FROM SeriesFilterList sfl" +
-                    "  WHERE sfl.SeriesId = ParentId" +
-                    "    AND (" +
+                List<string> filterWhereSubClauses = new List<string>() { "sfl.SeriesId = ParentId" };
+                if( user != null )
+                    filterWhereSubClauses.Add( $"sfl.UserId = {user.Id.ToString()}" );
+
+                filterWhereSubClauses.Add(
                     "      sfl.TrackSeries = 0" +
                     "      OR (SeasonNum = 0 AND sfl.TrackSpecials = 0)" +
                     "      OR (sfl.MinSeason > 0 AND SeasonNum < sfl.MinSeason)" +
-                    "      OR (sfl.MaxSeason > 0 AND SeasonNum > sfl.MaxSeason)" +
-                    "    )" +
-                    ")"
-                );
+                    "      OR (sfl.MaxSeason > 0 AND SeasonNum > sfl.MaxSeason)" );
+
+                string filterWhereClause = $"NOT EXISTS (SELECT 1 FROM SeriesFilterList sfl{HelperFuncs.JoinWhereClauses( filterWhereSubClauses )})";
+                whereClauses.Add( filterWhereClause );
             }
             else if( ( whichMedia & EWhichMediaList.eMovies ) != 0 && ( whichMedia & EWhichMediaList.eMissing ) != 0 )
             {
