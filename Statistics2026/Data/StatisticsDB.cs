@@ -684,6 +684,8 @@ namespace Statistics2026.Data
             bool aTableNeedsRebuild = false;
             foreach( string tableName in tables )
             {
+                await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+
                 bool tableMissing = !( await TableExistsAsync( tableName ).ConfigureAwait( false ) );
                 bool columnMissing = false;
                 bool tableNeedsData = false;
