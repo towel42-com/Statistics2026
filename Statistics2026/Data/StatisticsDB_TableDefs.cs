@@ -108,7 +108,8 @@ namespace Statistics2026.Data
                 ),
                 new TableDef("SeriesFilterList",
                     [
-                        new TableColDef( "SeriesId", "TEXT", false, true ),
+                        new TableColDef( "SeriesId", "TEXT", false ),
+                        new TableColDef( "UserId", "TEXT", false ),
                         new TableColDef( "TrackSeries", "BOOLEAN", true ),
                         new TableColDef( "TrackSpecials", "BOOLEAN", true ),
                         new TableColDef( "MinSeason", "INT", true ),
@@ -117,8 +118,8 @@ namespace Statistics2026.Data
                 )
                 {
                     ValidationRequiresData = false,
+                    CompositeIndex = new List<string>(){ "SeriesId", "UserId" }
                 },
-
                 new TableDef("Users",
                     [
                         new TableColDef( "UserId", "TEXT", false, true ),
@@ -260,12 +261,12 @@ namespace Statistics2026.Data
             return retVal;
         }
 
-        public List<string> UserMediaUsageColumnNames()
+        public List<TableColDef> UserMediaUsageColumnDefs()
         {
-            return _userMediaTemplate!.ColumnNames();
+            return _userMediaTemplate!.Columns;
         }
 
-        public async Task CreateTablesAsync( TableDef.EAction action, CancellationToken? cancellationToken, Action<double> setProgress )
+        public async Task CreateTablesAsync( TableDef.EAction action, Statistics2026DB db, CancellationToken? cancellationToken, Action<double> setProgress )
         {
             CheckIsValid();
             if( action != TableDef.EAction.eRecreate && action != TableDef.EAction.eCreate )
@@ -276,10 +277,17 @@ namespace Statistics2026.Data
 
             if( !Plugin.Instance.IsDBStateSet( EDBState.eSystemTablesCreated ) )
             {
-                var sqlCmds = new List<SQLCmdDef>();
+                List<SQLCmdDef> sqlCmds = [];
                 foreach( TableDef tableDef in _tableList )
                 {
-                    sqlCmds.AddRange( tableDef.GetSQLCommands( action ) );
+                    if( ( await tableDef.TableNeedsRebuildAsync( db ).ConfigureAwait( false ) ) )
+                    {
+                        sqlCmds.AddRange( tableDef.RebuildTable() );
+                    }
+                    else
+                    {
+                        sqlCmds.AddRange( tableDef.GetSQLCommands( action ) );
+                    }
                 }
 
                 PluginConfiguration config = Statistics2026.Plugin.Instance!.Configuration;
