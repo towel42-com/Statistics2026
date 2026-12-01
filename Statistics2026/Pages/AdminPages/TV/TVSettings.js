@@ -1,9 +1,10 @@
 ﻿define([
     'mainTabsManager',
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js')
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js'),
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_SeriesFilter.js')
 ],
-    function (mainTabsManager, AdminHelpers, Helpers) {
+    function (mainTabsManager, AdminHelpers, Helpers, SeriesFilter) {
         'use strict';
 
         function stripSuffixFromList(str, suffixes) {
@@ -39,153 +40,6 @@
             );
         }
 
-        function getSeriesFilterTabulatorColumns(onItemChanged) {
-            return [
-                {
-                    title: "Series Name (Year)",
-                    field: "SeriesName",
-                    sorter: "string",
-                    hozAlign: "left",
-                    vertAlign: "middle",
-                    headerFilter: "input",
-                    headerFilterPlaceholder: "Filter Series...",
-                    tooltip: function (e, cell) {
-                        const item = cell.getRow().getData();
-                        return item.PremiereYear && item.PremiereYear > 0
-                            ? `${item.Name} (${item.PremiereYear})`
-                            : item.Name;
-                    },
-                    formatter: function (cell) {
-                        const item = cell.getRow().getData();
-                        const yearString = (item.PremiereYear && item.PremiereYear > 0)
-                            ? `(${item.PremiereYear})`
-                            : "";
-
-                        const wrapper = document.createElement("span");
-                        wrapper.style.fontWeight = "500";
-                        wrapper.innerHTML = `${item.Name} <span style="opacity: 0.6; font-size: 0.9em; margin-left: 4px;">${yearString}</span>`;
-                        return wrapper;
-                    }
-                },
-                {
-                    title: "Track Series?",
-                    field: "TrackSeries",
-                    sorter: "boolean",
-                    hozAlign: "left",
-                    vertAlign: "middle",
-                    headerFilter: "list",
-                    headerFilterParams: { values: { "": "All", "1": "Yes", "0": "No" } },
-                    formatter: function (cell) {
-                        const item = cell.getRow().getData();
-                        const label = document.createElement("label");
-                        label.className = "emby-checkbox-label";
-                        label.innerHTML = `
-            <input is="emby-checkbox" type="checkbox" class="seriesfilter-trackseries" ${item.TrackSeries ? "checked" : ""} />
-            <span class="checkboxLabel">${item.TrackSeries ? "Yes" : "No"}</span>
-        `;
-
-                        const checkbox = label.querySelector("input");
-                        const textSpan = label.querySelector(".checkboxLabel");
-
-                        checkbox.addEventListener("change", function () {
-                            item.TrackSeries = checkbox.checked;
-                            textSpan.textContent = item.TrackSeries ? "Yes" : "No";
-                            if (typeof onItemChanged === "function") {
-                                onItemChanged(item, "TrackSeries");
-                            }
-                        });
-
-                        return label;
-                    }
-                },
-                {
-                    title: "Track Specials?",
-                    field: "TrackSpecials",
-                    sorter: "boolean",
-                    hozAlign: "left",
-                    vertAlign: "middle",
-                    headerFilter: "list",
-                    headerFilterParams: { values: { "": "All", "1": "Yes", "0": "No" } },
-                    formatter: function (cell) {
-                        const item = cell.getRow().getData();
-                        const label = document.createElement("label");
-                        label.className = "emby-checkbox-label";
-                        label.innerHTML = `
-            <input is="emby-checkbox" type="checkbox" class="seriesfilter-trackspecials" ${item.TrackSpecials ? "checked" : ""} />
-            <span class="checkboxLabel">${item.TrackSpecials ? "Yes" : "No"}</span>
-        `;
-
-                        const checkbox = label.querySelector("input");
-                        const textSpan = label.querySelector(".checkboxLabel");
-
-                        checkbox.addEventListener("change", function () {
-                            item.TrackSpecials = checkbox.checked;
-                            textSpan.textContent = item.TrackSpecials ? "Yes" : "No";
-                            if (typeof onItemChanged === "function") {
-                                onItemChanged(item, "TrackSpecials");
-                            }
-                        });
-
-                        return label;
-                    }
-                },
-                {
-                    title: "Min Season Number",
-                    field: "MinSeason",
-                    headerSort: false,
-                    hozAlign: "left",
-                    vertAlign: "middle",
-                    formatter: function (cell) {
-                        const item = cell.getRow().getData();
-                        const maxAttr = item.NumSeasons ? `max="${item.NumSeasons}"` : "";
-                        const valAttr = (item.MinSeason !== undefined && item.MinSeason !== -1) ? `value="${item.MinSeason}"` : "";
-
-                        const wrapper = document.createElement("div");
-                        wrapper.style.width = "100%";
-                        wrapper.innerHTML = `<input is="emby-input" type="number" class="seriesfilter-minseason" min="1" ${maxAttr} ${valAttr} style="width: 100%; margin: 0;" placeholder="Min Season" />`;
-
-                        const input = wrapper.querySelector("input");
-                        input.addEventListener("change", function () {
-                            const parsed = parseInt(input.value, 10);
-                            item.MinSeason = isNaN(parsed) ? -1 : parsed;
-                            if (typeof onItemChanged === "function") {
-                                onItemChanged(item, "MinSeason");
-                            }
-                        });
-
-                        return wrapper;
-                    }
-                },
-                {
-                    title: "Max Season Number",
-                    field: "MaxSeason",
-                    headerSort: false,
-                    hozAlign: "left",
-                    vertAlign: "middle",
-                    formatter: function (cell) {
-                        const item = cell.getRow().getData();
-                        const maxAttr = item.NumSeasons ? `max="${item.NumSeasons}"` : "";
-                        const valAttr = (item.MaxSeason !== undefined && item.MaxSeason !== -1) ? `value="${item.MaxSeason}"` : "";
-
-                        const wrapper = document.createElement("div");
-                        wrapper.style.width = "100%";
-                        wrapper.innerHTML = `<input is="emby-input" type="number" class="seriesfilter-maxseason" min="1" ${maxAttr} ${valAttr} style="width: 100%; margin: 0;" placeholder="Max Season" />`;
-
-                        const input = wrapper.querySelector("input");
-                        input.addEventListener("change", function () {
-                            const parsed = parseInt(input.value, 10);
-                            item.MaxSeason = isNaN(parsed) ? -1 : parsed;
-                            if (typeof onItemChanged === "function") {
-                                onItemChanged(item, "MaxSeason");
-                            }
-                        });
-
-                        return wrapper;
-                    }
-                }
-            ];
-        }
-
         function debounce(func, delay) {
             let timeout;
             return function (...args) {
@@ -195,70 +49,26 @@
         }
 
         return function (view, params) {
-            let seriesFilterTable = null;
-
-            function onSeriesFilterItemChanged(item, fieldName) {
-                saveSeriesFilterItem(item);
-            }
-
-            function loadSeriesFilterTable() {
-                const baseId = 'seriesFilter';
-                const baseUrl = "Statistics2026/series_filters";
-
-                const customOptions = {
-                    paginationSize: 5,
-                    paginationSizeSelector: [5, 10, 25, 50, 100, 250]
-                };
-
-                if (!seriesFilterTable) {
-                    seriesFilterTable = Helpers.loadTabulatorTable(
-                        view,
-                        baseId,
-                        baseUrl,
-                        getSeriesFilterTabulatorColumns(onSeriesFilterItemChanged),
-                        null,
-                        customOptions
-                    );
-                } else {
-                    seriesFilterTable.setColumns(getSeriesFilterTabulatorColumns(onSeriesFilterItemChanged));
-                    seriesFilterTable.setData();
-                }
-            }
+            let seriesFilterWidget = null;
 
             // init code here
             view.addEventListener('viewshow', async function (e) {
                 Helpers.initTabSystem(view, AdminHelpers.getTabHierarchy, Dashboard.getConfigurationPageUrl);
 
                 loadPage(view, params);
-                loadSeriesFilterTable();
+
+                if (!seriesFilterWidget) {
+                    seriesFilterWidget = new SeriesFilter(view, '#seriesFilter');
+                }
+                seriesFilterWidget.load();
             });
 
-            function saveSeriesFilterItem(filterItem) {
-                const baseUrl = ApiClient.getUrl(`Statistics2026/set_series_filter`);
-
-                const params = {
-                    series_id: filterItem.SeriesId || '',
-                    track_series: !!filterItem.TrackSeries,
-                    track_specials: !!filterItem.TrackSpecials,
-                    min_season: filterItem.MinSeason !== null && filterItem.MinSeason !== undefined ? filterItem.MinSeason : -1,
-                    max_season: filterItem.MaxSeason !== null && filterItem.MaxSeason !== undefined ? filterItem.MaxSeason : -1,
-                };
-
-                const queryString = new URLSearchParams(params).toString();
-                const finalUrl = `${baseUrl}?${queryString}`;
-
-                ApiClient.ajax({
-                    type: 'POST', // or 'GET'
-                    url: finalUrl,
-                    dataType: 'text'
-                }).then(function () {
-                    // SUCCESS: Request parsed completely and processed by your entry point!
-                    console.log(`Successfully updated configuration for Series ID: ${filterItem.SeriesId}`);
-                }).catch(function (error) {
-                    // Triggers instantly if the response fails or hits an error code (404, 500, etc.)
-                    console.error("Plugin endpoint failed:", error);
-                });
-            }
+            view.addEventListener('viewdestroy', function (e) {
+                if (seriesFilterWidget) {
+                    seriesFilterWidget.destroy();
+                    seriesFilterWidget = null;
+                }
+            });
 
             function saveConfigData() {
                 // Visual indicator: show subtle amber text during network request
@@ -311,13 +121,6 @@
 
             view.addEventListener('viewhide', function (e) {
 
-            });
-
-            view.addEventListener('viewdestroy', function (e) {
-                if (seriesFilterTable) {
-                    seriesFilterTable.destroy();
-                    seriesFilterTable = null;
-                }
             });
 
             view.querySelector("#numDaysFutureForMissing").addEventListener("input",

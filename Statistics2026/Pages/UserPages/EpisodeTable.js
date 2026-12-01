@@ -95,17 +95,6 @@
             }
 
             async function loadTableData() {
-                const configValid = await Helpers.CheckForValidConfig();
-                if (!configValid) {
-                    view.querySelector(`#lastRunInfo`).style.display = 'none';
-                    const statusEl = view.querySelector(`#${baseId}_status`);
-                    if (statusEl) {
-                        statusEl.style.display = 'none';
-                    }
-                    loading.hide();
-                    return;
-                }
-
                 if (!table) {
                     table = Helpers.loadTabulatorTable(
                         view,
