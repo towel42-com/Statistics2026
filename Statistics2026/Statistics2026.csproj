@@ -105,6 +105,10 @@
 			<LogicalName>tabulator.tabulator.css</LogicalName>
 			<Link>3rdParty\tabulator\tabulator.css</Link>
 		</EmbeddedResource>
+		<EmbeddedResource Include="$(SolutionDir)\tabulator\dist\css\tabulator_simple.min.css.map">
+			<LogicalName>tabulator.tabulator.css.map</LogicalName>
+			<Link>3rdParty\tabulator\tabulator.css.map</Link>
+		</EmbeddedResource>
 		<EmbeddedResource Include="$(SolutionDir)\tabulator\dist\js\tabulator.min.js">
 			<LogicalName>tabulator.tabulator.js</LogicalName>
 			<Link>3rdParty\tabulator\tabulator.js</Link>
