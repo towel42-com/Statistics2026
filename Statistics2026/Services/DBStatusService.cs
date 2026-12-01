@@ -41,7 +41,8 @@ namespace Statistics2026.Services
             ISessionManager sessionManager,
             IHttpClient httpClient,
             IAuthenticationRepository authenticationRepository,
-            INotificationManager notificationManager
+            INotificationManager notificationManager,
+            ISessionContext sessionContext
         ) : base(
                 fileSystem,
                 libraryManager,
@@ -57,7 +58,8 @@ namespace Statistics2026.Services
                 sessionManager,
                 httpClient,
                 authenticationRepository,
-                notificationManager
+                notificationManager,
+                sessionContext
                 )
         {
         }

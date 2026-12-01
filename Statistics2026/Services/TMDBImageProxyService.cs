@@ -48,7 +48,8 @@ namespace Statistics2026.Services
             IHttpClient httpClient,
             IAuthenticationRepository authenticationRepository,
             INotificationManager notificationManager,
-            IHttpResultFactory resultFactory
+            IHttpResultFactory resultFactory,
+                   ISessionContext sessionContext
         ) : base(
                 fileSystem,
                 libraryManager,
@@ -64,7 +65,8 @@ namespace Statistics2026.Services
                 sessionManager,
                 httpClient,
                 authenticationRepository,
-                notificationManager
+                notificationManager,
+                sessionContext
                 )
         {
             _httpResultFactory = resultFactory;
@@ -89,7 +91,7 @@ namespace Statistics2026.Services
                 _embyInterfaces.Logger().Info( $"Returned: {contentType} - {response.ContentLength}" );
 
                 // 3. Pass Request as the 1st argument and response.Content (Stream) as the 2nd
-                return _httpResultFactory.GetResult( Request, response.Content, contentType );
+                return _httpResultFactory.GetResult( _CurrRequest, response.Content, contentType );
             }
             catch( HttpException ex ) when( ex.StatusCode == HttpStatusCode.NotFound )
             {

@@ -48,7 +48,8 @@ namespace Statistics2026.Services
            ISessionManager sessionManager,
            IHttpClient httpClient,
            IAuthenticationRepository authenticationRepository,
-           INotificationManager notificationManager
+           INotificationManager notificationManager,
+           ISessionContext sessionContext
        ) : base(
                fileSystem,
                libraryManager,
@@ -64,14 +65,15 @@ namespace Statistics2026.Services
                sessionManager,
                httpClient,
                authenticationRepository,
-               notificationManager
+               notificationManager,
+               sessionContext
                )
         {
         }
 
         public Task<object> Get( GetSystemStatusAsync request )
         {
-            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, async ( timer, db ) =>
+            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer, db ) =>
             {
                 return await db.GetSystemStatusAsync().ConfigureAwait( false );
             } );
@@ -79,7 +81,7 @@ namespace Statistics2026.Services
 
         public Task<object> Get( GetLastRunInfo request )
         {
-            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, async ( timer, db ) =>
+            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer, db ) =>
             {
                 return await db.GetLastRunHtmlAsync( request.whichRuns ).ConfigureAwait( false );
             } );

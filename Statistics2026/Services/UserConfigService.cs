@@ -36,8 +36,6 @@ namespace Statistics2026.Services
 
     public class UserConfigService : BaseService
     {
-        private readonly ISessionContext _sessionContext;
-
         public UserConfigService(
             IFileSystem fileSystem,
             ILibraryManager libraryManager,
@@ -70,41 +68,34 @@ namespace Statistics2026.Services
                 sessionManager,
                 httpClient,
                 authenticationRepository,
-                notificationManager
+                notificationManager,
+                sessionContext
                 )
         {
-            _sessionContext = sessionContext;
-        }
-
-        private User GetCurrentUser()
-        {
-            if( Request == null )
-            {
-                throw new InvalidOperationException( "Request context is unavailable." );
-            }
-
-            User user = _sessionContext.GetUser( Request );
-            if( user == null )
-            {
-                throw new UnauthorizedAccessException( "User is not authenticated." );
-            }
-
-            return user;
         }
 
         public object Get( GetUserConfig _ )
         {
-            User user = GetCurrentUser();
+            User? user = EmbyHelperFuncs.GetCurrentUser( _CurrRequest, _embyInterfaces );
+            if( user == null )
+            {
+                return new object();
+            }
             PluginConfiguration config = Plugin.Instance!.Configuration;
 
-            UserConfig userConfig = config.ConfigForUser( user );
+            UserConfig userConfig = config.ConfigForUser( user! );
 
             return userConfig ?? new object();
         }
 
         public void Post( SetUserConfig request )
         {
-            User user = GetCurrentUser();
+            User? user = EmbyHelperFuncs.GetCurrentUser( _CurrRequest, _embyInterfaces );
+            if( user == null )
+            {
+                return;
+            }
+
             PluginConfiguration config = Plugin.Instance!.Configuration;
 
             UserConfig targetConfig = config.ConfigForUser( user );

@@ -57,6 +57,7 @@ namespace Statistics2026.ScheduledTasks
                 _taskManager = taskManager,
                 _userDataManager = userDataManager,
                 _userManager = userManager,
+                _sessionContext = null
             };
             this.Name = TaskDef.GetTaskName( this.GetType() );
             this.Description = TaskDef.GetTaskDescription( this.GetType() );
@@ -84,7 +85,7 @@ namespace Statistics2026.ScheduledTasks
                 if( PluginConfiguration == null )
                     throw new ArgumentNullException( nameof( PluginConfiguration ) );
 
-                Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( _embyInterfaces, GetType().Name ).ConfigureAwait( false );
+                Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( _embyInterfaces, null, GetType().Name ).ConfigureAwait( false );
                 await using( db.ConfigureAwait( false ) )
                 {
                     await db.InitializeAsync( this, cancellationToken, progress, PluginConfiguration.systemSettings.resetPlayCount ).ConfigureAwait( false );

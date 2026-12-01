@@ -92,6 +92,7 @@ namespace Statistics2026
                 _taskManager = taskManager,
                 _userDataManager = userDataManager,
                 _userManager = userManager,
+                _sessionContext = null
             };
             _tableDefs = new TableDefs( _embyInterfaces );
 

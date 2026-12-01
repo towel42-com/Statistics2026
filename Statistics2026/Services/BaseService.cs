@@ -6,6 +6,7 @@ using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Net;
 using MediaBrowser.Controller.Notifications;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Controller.Security;
@@ -42,7 +43,8 @@ namespace Statistics2026.Services
             ISessionManager sessionManager,
             IHttpClient httpClient,
             IAuthenticationRepository authenticationRepository,
-            INotificationManager notificationManager
+            INotificationManager notificationManager,
+            ISessionContext? sessionContext = null
         )
         {
             _embyInterfaces = new EmbyInterfaces()
@@ -63,9 +65,11 @@ namespace Statistics2026.Services
                 _taskManager = taskManager,
                 _userDataManager = userDataManager,
                 _userManager = userManager,
+                _sessionContext = sessionContext
             };
         }
 
         public IRequest? Request { get; set; } = null;
+        public IRequest? _CurrRequest { get => Request; }
     }
 }

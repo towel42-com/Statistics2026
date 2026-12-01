@@ -73,6 +73,7 @@ namespace Statistics2026.EventMonitorEntryPoints
                 _taskManager = taskManager,
                 _userDataManager = userDataManager,
                 _userManager = userManager,
+                _sessionContext = null
             };
             _debounceTimer = new System.Timers.Timer( 10000 );
             _debounceTimer.AutoReset = false;
