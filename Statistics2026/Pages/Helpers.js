@@ -59,9 +59,19 @@ define([
             }
 
             if (response.DBIsRunning && response.DBStateOK) {
-                const title = "Analysis is running";
-                const message = "Statistical analysis is currently running on the server.  Information may be out of date."
-                showInfo(title, message, true);
+                const storageKey = 'lastMessageTimestamp';
+                const lastShownTime = Number(localStorage.getItem(storageKey)) || 0;
+
+                const currentTime = Date.now();
+                const thirtySecondsInMs = 30 * 1000;
+
+                if (currentTime - lastShownTime > thirtySecondsInMs) {
+                    const title = "Analysis is running";
+                    const message = "Statistical analysis is currently running on the server.  Information may be out of date."
+                    showInfo(title, message, true);
+
+                    localStorage.setItem(storageKey, currentTime.toString());
+                }
                 return true;
             }
 
