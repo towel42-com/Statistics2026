@@ -9,38 +9,76 @@ namespace Statistics2026.Data
 {
     public sealed partial class Statistics2026DB
     {
-        private async Task ComputeDBStateAsync()
+        private static readonly object _padlock = new();
+        private bool _IsComputingDBState { get; set; } = false;
+        public bool StartComputingDBState()
         {
-            CheckIsValid( ECheckLevel.eInit );
+            lock( _padlock )
+            {
+                if( _IsComputingDBState )
+                    return false;
+                _IsComputingDBState = true;
+                return true;
+            }
+        }
 
-            if( !Plugin.Instance!.Configuration.systemSettings.resetDBState && Plugin.Instance!.DBStateInitialized() )
-                return;
+        public void EndComputingDBState()
+        {
+            lock( _padlock )
+            {
+                _IsComputingDBState = false;
+            }
+        }
 
-            Plugin.Instance.ResetDBState();
+        private async Task<bool?> ComputeDBStateAsync()
+        {
+            if( !StartComputingDBState() )
+                return false;
 
-            List<string> tableNames = TableDefs().tableNames();
+            try
+            {
+                CheckIsValid( ECheckLevel.eInit );
 
-            await ValidateTablesAsync( tableNames,
-                tableName =>
+                if( !Plugin.Instance!.Configuration.systemSettings.resetDBState && Plugin.Instance!.DBStateInitialized() )
+                    return null;
+
+                Plugin.Instance.ResetDBState();
+
+                List<string> tableNames = TableDefs().tableNames();
+
+                try
                 {
-                    return TableDefs().getTableDef( tableName )?.ColumnNames() ?? [];
-                },
-                tableName =>
-                {
-                    return TableDefs().getTableDef( tableName )?.ValidationRequiresData ?? false;
-                },
-                null,
-                ( createTableNeeded, initDataNeeded ) =>
-                {
-                    Plugin.Instance.SetDBState( EDBState.eSystemTablesCreated, !createTableNeeded );
-                    Plugin.Instance.SetDBState( EDBState.eSystemDataInitialized, !initDataNeeded );
+                    await ValidateTablesAsync( tableNames,
+                        tableName =>
+                        {
+                            return TableDefs().getTableDef( tableName )?.Columns ?? [];
+                        },
+                        tableName =>
+                        {
+                            return TableDefs().getTableDef( tableName )?.ValidationRequiresData ?? false;
+                        },
+                        null,
+                        ( createTableNeeded, initDataNeeded ) =>
+                        {
+                            Plugin.Instance.SetDBState( EDBState.eSystemTablesCreated, !createTableNeeded );
+                            Plugin.Instance.SetDBState( EDBState.eSystemDataInitialized, !initDataNeeded );
+                        }
+                    ).ConfigureAwait( false );
                 }
-            ).ConfigureAwait( false );
+                catch
+                {
+                    throw;
+                }
+                await ComputeUserDataDBStateAsync().ConfigureAwait( false );
 
-            await ComputeUserDataDBStateAsync().ConfigureAwait( false );
-
-            Plugin.Instance!.Configuration.systemSettings.resetDBState = false;
-            Statistics2026.Plugin.Instance.UpdateConfiguration( Plugin.Instance!.Configuration );
+                Plugin.Instance!.Configuration.systemSettings.resetDBState = false;
+                Statistics2026.Plugin.Instance.UpdateConfiguration( Plugin.Instance!.Configuration );
+                return true;
+            }
+            finally
+            {
+                EndComputingDBState();
+            }
         }
 
         private async Task ComputeUserDataDBStateAsync()
@@ -64,7 +102,7 @@ namespace Statistics2026.Data
             await ValidateTablesAsync( tableNames,
                 tableName =>
                 {
-                    return TableDefs().UserMediaUsageColumnNames();
+                    return TableDefs().UserMediaUsageColumnDefs();
                 },
                 tableName =>
                 {
