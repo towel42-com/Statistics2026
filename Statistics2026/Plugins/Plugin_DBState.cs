@@ -59,7 +59,7 @@ namespace Statistics2026
                 return string.Empty;
             }
 
-            Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( _embyInterfaces, GetType().Name ).ConfigureAwait( false );
+            Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( _embyInterfaces, null, GetType().Name ).ConfigureAwait( false );
             await using( db.ConfigureAwait( false ) )
             {
                 List<string> msgs = [];

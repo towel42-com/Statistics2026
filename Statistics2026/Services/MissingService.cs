@@ -3,6 +3,7 @@ using MediaBrowser.Common;
 using MediaBrowser.Common.Net;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Configuration;
+using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Net;
 using MediaBrowser.Controller.Notifications;
@@ -67,7 +68,8 @@ namespace Statistics2026.Services
                    ISessionManager sessionManager,
                    IHttpClient httpClient,
                    IAuthenticationRepository authenticationRepository,
-                   INotificationManager notificationManager
+                   INotificationManager notificationManager,
+                   ISessionContext sessionContext
                 ) : base(
                        fileSystem,
                        libraryManager,
@@ -83,14 +85,15 @@ namespace Statistics2026.Services
                        sessionManager,
                        httpClient,
                        authenticationRepository,
-                       notificationManager
+                       notificationManager,
+                       sessionContext
                     )
         {
         }
 
         public Task<object> Get( GetTotalMissingMovies request )
         {
-            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async ( timer, db ) =>
+            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer, db ) =>
             {
                 StatCard groupData = await db.TotalMissingMoviesAsync().ConfigureAwait( false );
                 if( groupData == null )
@@ -103,7 +106,7 @@ namespace Statistics2026.Services
 
         public Task<object> Get( GetTotalMissingEpisodes request )
         {
-            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async ( timer, db ) =>
+            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer, db ) =>
             {
                 StatCard groupData = await db.TotalMissingEpisodesAsync().ConfigureAwait( false );
                 if( groupData == null )
@@ -116,18 +119,18 @@ namespace Statistics2026.Services
 
         public Task<object> Get( GetSeriesFilter request )
         {
-            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, async (timer, db) =>
+            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, _CurrRequest, async (timer, db) =>
             {
                 int startIndex = Math.Max( 0, request.StartIndex );
                 int limit = ( request.Limit > 0 ) ? request.Limit : 50;
 
-                return await db.GetSeriesFilterAsync( true, request ).ConfigureAwait( false );
+                return await db.GetSeriesFilterAsync( null, true, request ).ConfigureAwait( false );
             } );
         }
 
         public async Task<object> Post( SetSeriesFilter request )
         {
-            object retVal = await HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async ( timer, db ) =>
+            object retVal = await HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer, db ) =>
             {
                 var seriesFilter = new SeriesFilterResponse()
                 {
@@ -141,7 +144,11 @@ namespace Statistics2026.Services
                 if( seriesFilter.SeriesId.IsNullOrEmpty() )
                     return new object();
 
-                return await db.SaveSeriesFilterAsync( seriesFilter, true ).ConfigureAwait( false );
+                User? user = EmbyHelperFuncs.GetCurrentUser( _CurrRequest, _embyInterfaces );
+                SQLCmdDef? cmd = await db.SaveSeriesFilterAsync( user, seriesFilter, true ).ConfigureAwait( false );
+                if( cmd == null )
+                    return new object();
+                return cmd;
             } ).ConfigureAwait( false );
             return retVal;
         }
