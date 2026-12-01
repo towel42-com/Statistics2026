@@ -64,16 +64,17 @@ namespace Statistics2026.Data
                             Plugin.Instance.SetDBState( EDBState.eSystemDataInitialized, !initDataNeeded );
                         }
                     ).ConfigureAwait( false );
+
+                    await ComputeUserDataDBStateAsync().ConfigureAwait( false );
+
+                    Plugin.Instance!.Configuration.systemSettings.resetDBState = false;
+                    Statistics2026.Plugin.Instance.UpdateConfiguration( Plugin.Instance!.Configuration );
+                    return true;
                 }
                 catch
                 {
                     throw;
                 }
-                await ComputeUserDataDBStateAsync().ConfigureAwait( false );
-
-                Plugin.Instance!.Configuration.systemSettings.resetDBState = false;
-                Statistics2026.Plugin.Instance.UpdateConfiguration( Plugin.Instance!.Configuration );
-                return true;
             }
             finally
             {
