@@ -101,7 +101,7 @@ namespace Statistics2026.Services
         {
             return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, _CurrRequest, async (timer, db) =>
             {
-                return await db.GetSeriesTableResponseAsync( null, request ).ConfigureAwait( false );
+                return await db.GetSeriesTableResponseAsync( request ).ConfigureAwait( false );
             } );
         }
 
@@ -112,7 +112,7 @@ namespace Statistics2026.Services
                 int startIndex = Math.Max( 0, request.StartIndex );
                 int limit = ( request.Limit > 0 ) ? request.Limit : 50;
 
-                return await db.GetCollectionTableResponseAsync( null, request ).ConfigureAwait( false );
+                return await db.GetCollectionTableResponseAsync( request ).ConfigureAwait( false );
             } );
         }
 
@@ -138,11 +138,7 @@ namespace Statistics2026.Services
                 int startIndex = Math.Max( 0, request.StartIndex );
                 int limit = ( request.Limit > 0 ) ? request.Limit : 50;
 
-                return await db.GetMediaTableResponseAsync(
-                    null,
-                    whichMedia,
-                    request
-                ).ConfigureAwait( false );
+                return await db.GetMediaTableResponseAsync( whichMedia, request ).ConfigureAwait( false );
             } );
         }
 
@@ -168,11 +164,7 @@ namespace Statistics2026.Services
                 int startIndex = Math.Max( 0, request.StartIndex );
                 int limit = ( request.Limit > 0 ) ? request.Limit : 50;
 
-                return await db.GetMediaTableResponseAsync(
-                    null, 
-                    whichMedia,
-                    request
-                ).ConfigureAwait( false );
+                return await db.GetMediaTableResponseAsync( whichMedia, request ).ConfigureAwait( false );
             } );
         }
 
