@@ -14,7 +14,7 @@
         'use strict';
 
         const baseId = 'collection_results';
-        const baseUrl = "Statistics2026/collection_list";
+        const baseUrl = "Statistics2026/collection_table";
         const lastRunArray = ["MediaAnalysis", "CollectionAnalysis"];
 
         return function (view, params) {

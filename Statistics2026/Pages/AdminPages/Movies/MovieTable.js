@@ -10,7 +10,7 @@
 
         const baseId = 'movie_results';
         const filterId = 'movieDisplay';
-        const baseUrl = "Statistics2026/movie_list";
+        const baseUrl = "Statistics2026/movie_table";
         const lastRunArray = ["MediaAnalysis", "MissingMoviesAnalysis"];
         let showStreaming = true;
 

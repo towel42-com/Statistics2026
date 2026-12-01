@@ -10,7 +10,7 @@
 
         const baseId = 'episode_results';
         const filterId = 'episodeDisplay';
-        const baseUrl = "Statistics2026/episode_list";
+        const baseUrl = "Statistics2026/episode_table";
         const lastRunArray = ["MediaAnalysis", "MissingEpisodesAnalysis", "NotifyAvailableToday"];
         let showStreaming = true;
 
