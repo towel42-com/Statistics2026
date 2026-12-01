@@ -1,6 +1,6 @@
 ﻿<div data-role="page" class="page type-interior pluginConfigurationPage withTabs"
      data-require="emby-button,emby-select,emby-checkbox,emby-linkbutton"
-     data-controller="__plugin/Statistics2026_Pages_UserPages_UserReportSettings.js">
+     data-controller="__plugin/Statistics2026_Pages_UserPages_UserSettings.js">
     <div data-role="content">
         <div class="content-primary" style="padding-top:2px;">
             <h2 id="UserTitle"></h2>
@@ -41,6 +41,22 @@
                 <i class="md-icon" id="numLastSeenToReportHelp">info</i>
                 <input type="number" id="numLastSeenToReport" min="1" max="10" placeholder="# of Last Seen" title="Number of Last Seen" />
             </div>
+
+            <div class="textareaContainer filterContainer" style="margin-top: 2em; display: inline-flex; flex-direction: column; align-items: center;">
+                <label for="collectionFilterList" style="margin-bottom: 8px; text-align: center; width: 100%;">
+                    Missing Movies and Collection Filter (Regular Expressions, one per line):
+                    <i class="md-icon" id="collectionFilterHelp" style="vertical-align: middle;">info</i>
+                </label>
+
+                <textarea is="emby-textarea" id="collectionFilterList" rows="6" style="width: 100%; min-width: 380px; box-sizing: border-box;"></textarea>
+
+                <div class="fieldDescription" style="display: flex; justify-content: center; gap: 15px; margin-top: 5px; width: 100%; text-align: center;">
+                    <span>Enter each regex on a new line.</span>
+                    <span id="collectionAutosaveStatus" style="font-weight: bold; color: #52b788; opacity: 0; transition: opacity 0.3s;">Saved</span>
+                </div>
+            </div>
+
+            <div id="seriesFilter" style="width:95%; margin-bottom: 100px;"></div>
         </div>
     </div>
 </div>
