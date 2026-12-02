@@ -47,7 +47,7 @@ namespace Statistics2026.Data
             List<SQLCmdDef> sqlCmds = [];
             sqlCmds.Add( GetDeleteAllInvalidCmd( allActors.Keys.ToList(), "People", "ItemId" ) );
 
-            using( var timer = new AutoTimer( $"    Analyze People - Getting Commands", Logger() ) )
+            using( _ = new AutoTimer( $"    Analyze People - Getting Commands", Logger() ) )
             {
                 foreach( Person actor in allActors.Values )
                 {
@@ -70,7 +70,7 @@ namespace Statistics2026.Data
                 }
             }
 
-            using( var timer = new AutoTimer( $"    Analyze Media - Executing Commands", Logger() ) )
+            using( _ = new AutoTimer( $"    Analyze Media - Executing Commands", Logger() ) )
             {
                 SetProgress( 80 );
                 await ExecuteCommandsAsync( sqlCmds ).ConfigureAwait( false );

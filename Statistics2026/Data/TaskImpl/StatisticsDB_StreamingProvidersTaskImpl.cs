@@ -51,7 +51,7 @@ namespace Statistics2026.Data
             };
             sqlCmds.AddRange( justWatchProvider.GetAddProviderCmds() );
 
-            using( var timer = new AutoTimer( $"    Analyze Streaming Providers - Getting Commands", Logger() ) )
+            using( _ = new AutoTimer( $"    Analyze Streaming Providers - Getting Commands", Logger() ) )
             {
                 using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim( true );
                 TmdbInterface reader = await TmdbInterface.CreateAsync( _embyInterfaces, CancellationToken ).ConfigureAwait( false );
@@ -96,7 +96,7 @@ namespace Statistics2026.Data
                             .ToList() );
             }
 
-            using( var timer = new AutoTimer( $"    Analyze Streaming Providers - Executing Commands", Logger() ) )
+            using( _ = new AutoTimer( $"    Analyze Streaming Providers - Executing Commands", Logger() ) )
             {
                 SetProgress( 80 );
                 await ExecuteCommandsAsync( sqlCmds ).ConfigureAwait( false );

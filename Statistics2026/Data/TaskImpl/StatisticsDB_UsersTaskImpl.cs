@@ -23,7 +23,7 @@ namespace Statistics2026.Data
             var sqlCmds = new List<SQLCmdDef>();
             sqlCmds.Add( GetDeleteAllInvalidCmd( userList.ConvertAll( item => (BaseItem)item ), "Users", "UserId" ) );
 
-            using( var timer = new AutoTimer( $"    Analyze Users - Getting Commands", Logger() ) )
+            using( _ = new AutoTimer( $"    Analyze Users - Getting Commands", Logger() ) )
             {
                 for( int ii = 0; ii < userList.Count; ++ii )
                 {
@@ -46,7 +46,7 @@ namespace Statistics2026.Data
 
             CancellationToken?.ThrowIfCancellationRequested();
 
-            using( var timer = new AutoTimer( $"    Analyze Users - Executing Commands", Logger() ) )
+            using( _ = new AutoTimer( $"    Analyze Users - Executing Commands", Logger() ) )
             {
                 SetProgress( 80 );
                 await ExecuteCommandsAsync( sqlCmds ).ConfigureAwait( false );

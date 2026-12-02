@@ -35,7 +35,7 @@ namespace Statistics2026.Data
             sqlCmds.Add( GetDeleteAllInvalidCmd( collections.ConvertAll( item => (BaseItem)item ), "CollectionMembership", "CollectionId" ) );
             
             var emptyCollections = new ConcurrentBag<string>();
-            using( var listTimer = new AutoTimer( $"    Analyze Collection - Getting Commands", Logger() ) )
+            using( _ = new AutoTimer( $"    Analyze Collection - Getting Commands", Logger() ) )
             {
                 using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim( true );
                 var pool = collections.Select( ( collection, index ) => Task.Run( async () =>
@@ -90,7 +90,7 @@ namespace Statistics2026.Data
                 sqlCmds.Insert( 1, SQLCmdDef.CreateSQLCmdDef( $"DELETE FROM CollectionMembership WHERE CollectionId IN (<KEYLIST>)", "<KEYLIST>", idList ) );
             }
 
-            using( var timer = new AutoTimer( $"    Analyze Collection - Executing Commands", Logger() ) )
+            using( _ = new AutoTimer( $"    Analyze Collection - Executing Commands", Logger() ) )
             {
                 SetProgress( 80 );
                 await ExecuteCommandsAsync( sqlCmds ).ConfigureAwait( false );

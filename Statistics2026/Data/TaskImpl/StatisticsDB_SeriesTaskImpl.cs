@@ -105,7 +105,7 @@ namespace Statistics2026.Data
 
             sqlCmds.Clear();
             sqlCmds.Add( GetDeleteAllInvalidCmd( seriesList.ConvertAll( item => (BaseItem)item ), "Series", "ItemId" ) );
-            using( var timer = new AutoTimer( $"    Analyze Series - Getting Commands", Logger() ) )
+            using( _ = new AutoTimer( $"    Analyze Series - Getting Commands", Logger() ) )
             {
                 using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim();
 
@@ -152,7 +152,7 @@ namespace Statistics2026.Data
                 CancellationToken?.ThrowIfCancellationRequested();
             }
 
-            using( var timer = new AutoTimer( $"    Analyze Series - Executing Commands", Logger() ) )
+            using( _ = new AutoTimer( $"    Analyze Series - Executing Commands", Logger() ) )
             {
                 SetProgress( 80 );
                 await ExecuteCommandsAsync( sqlCmds ).ConfigureAwait( false );
