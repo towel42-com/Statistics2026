@@ -33,9 +33,9 @@ namespace Statistics2026.Configuration
         public bool showLastRunInfo { get; set; } = false;
         public bool resetPlayCount { get; set; } = false;
         public bool resetDBState { get; set; } = false;
+        public int numMostActiveUsers { get; set; } = 5;
         public bool showUnknownDVProfiles { get; set; } = false;
         public bool showAllResolutions { get; set; } = false;
-        public int numMostActiveUsers { get; set; } = 5;
 
         public void CopyData( SystemSettings dataSource )
         {
@@ -328,10 +328,6 @@ namespace Statistics2026.Configuration
 
     public interface IDataForConfig
     {
-        string BuildDate { get; set; }
-        string Version { get; set; }
-
-        SystemSettings systemSettings { get; set; }
         MovieSettings movieSettings { get; set; }
         TVSettings tvSettings { get; set; }
         UserReportSettings userReportSettings { get; set; }
@@ -538,10 +534,6 @@ namespace Statistics2026.Configuration
                 return;
             }
 
-            target.BuildDate = dataSource.BuildDate;
-            target.Version = dataSource.Version;
-
-            target.systemSettings.CopyData( dataSource.systemSettings );
             target.movieSettings.CopyData( dataSource.movieSettings );
             target.tvSettings.CopyData( dataSource.tvSettings );
             target.userReportSettings.CopyData( dataSource.userReportSettings );
@@ -572,9 +564,15 @@ namespace Statistics2026.Configuration
             if( !gitHash.IsEmpty() )
                 gitHash = "+" + gitHash;
 
-            Version = Plugin.Instance?.Version.ToString( 4 ) + gitHash ?? "<UNKNOWN>";
-            BuildDate = HelperFuncs.ToDateTimeParamValue( BuildDateInfo.GetBuildDate() )!;
-            Plugin.Instance?.UpdateConfiguration( this );
+            string newVersion = Plugin.Instance?.Version.ToString( 4 ) + gitHash ?? "<UNKNOWN>";
+            string newBuildDate = HelperFuncs.ToDateTimeParamValue( BuildDateInfo.GetBuildDate() )!;
+
+            if( ( newVersion != Version ) || ( newBuildDate != BuildDate ) )
+            {
+                Version = newVersion;
+                BuildDate = newBuildDate;
+                Plugin.Instance?.UpdateConfiguration( this );
+            }
         }
 
         public string BuildDate { get; set; } = string.Empty;
