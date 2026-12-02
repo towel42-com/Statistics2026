@@ -37,14 +37,14 @@ namespace Statistics2026.Data
                     if( cmd != null )
                         sqlCmds.Add( cmd );
 
-                    CancellationToken?.ThrowIfCancellationRequested();
+                    _CancellationToken?.ThrowIfCancellationRequested();
                     int currProgress = Interlocked.Increment( ref completedCount );
                     SetProgress( 80.0 * ( 1.0 * currProgress ) / count );
                     Logger().Debug( $"    Processed User ({currProgress} of {count}) - {user.Name}" );
                 }
             }
 
-            CancellationToken?.ThrowIfCancellationRequested();
+            _CancellationToken?.ThrowIfCancellationRequested();
 
             using( _ = new AutoTimer( $"    Analyze Users - Executing Commands", Logger() ) )
             {

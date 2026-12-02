@@ -54,11 +54,11 @@ namespace Statistics2026.Data
             using( _ = new AutoTimer( $"    Analyze Streaming Providers - Getting Commands", Logger() ) )
             {
                 using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim( true );
-                TmdbInterface reader = await TmdbInterface.CreateAsync( _embyInterfaces, CancellationToken ).ConfigureAwait( false );
+                TmdbInterface reader = await TmdbInterface.CreateAsync( _embyInterfaces, _CancellationToken ).ConfigureAwait( false );
 
                 IEnumerable<Task<(int index, BaseItem item, List<SQLCmdDef?>? cmds)>> pool = allItems.Select( ( baseItem, index ) => Task.Run( async () =>
                 {
-                    await gatekeeper.WaitAsync( CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
+                    await gatekeeper.WaitAsync( _CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
                     try
                     {
                         await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
@@ -72,7 +72,7 @@ namespace Statistics2026.Data
 
                         string name = Utilities.MediaInfo.GetDescName( baseItem ).descName;
                         retVal.cmds.AddRange( await FindAllStreamingProvidersAsync( reader, baseItem ).ConfigureAwait( false ) );
-                        CancellationToken?.ThrowIfCancellationRequested();
+                        _CancellationToken?.ThrowIfCancellationRequested();
                         int currProgress = Interlocked.Increment( ref completedCount );
 
                         SetProgress( 80.0 * ( 1.0 * currProgress ) / count );

@@ -40,7 +40,7 @@ namespace Statistics2026.Data
 
                 IEnumerable<Task<(int index, Video video, List<SQLCmdDef?> cmds)>> pool = videoList.Select( ( video, index ) => Task.Run( async () =>
                 {
-                    await gatekeeper.WaitAsync( CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
+                    await gatekeeper.WaitAsync( _CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
                     try
                     {
                         await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
@@ -59,7 +59,7 @@ namespace Statistics2026.Data
                             return retVal;
 
                         retVal.cmds.Add( AddMediaInfo( mediaInfo ) );
-                        CancellationToken?.ThrowIfCancellationRequested();
+                        _CancellationToken?.ThrowIfCancellationRequested();
                         int currProgress = Interlocked.Increment( ref completedCount );
 
                         SetProgress( 80.0 * ( 1.0 * currProgress ) / count );

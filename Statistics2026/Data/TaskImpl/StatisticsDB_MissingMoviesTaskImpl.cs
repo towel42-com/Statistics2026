@@ -19,7 +19,7 @@ namespace Statistics2026.Data
             collections.Sort( ( a, b ) => StringComparer.OrdinalIgnoreCase.Compare( a.SortName, b.SortName ) );
             SetProgress( 100 );
 
-            TmdbInterface reader = await TmdbInterface.CreateAsync( _embyInterfaces, CancellationToken ).ConfigureAwait( false );
+            TmdbInterface reader = await TmdbInterface.CreateAsync( _embyInterfaces, _CancellationToken ).ConfigureAwait( false );
 
             double count = collections.Count();
             int completedCount = 0;
@@ -29,13 +29,13 @@ namespace Statistics2026.Data
 
             using( _ = new AutoTimer( $"    Analyze Missing Movies - Getting Commands", Logger() ) )
             {
-                string isoCode = await HelperFuncs.GetCountryCodeAsync( _embyInterfaces!.HttpClient(), _cancellationToken: CancellationToken ).ConfigureAwait( false );
+                string isoCode = await HelperFuncs.GetCountryCodeAsync( _embyInterfaces!.HttpClient(), _cancellationToken: _CancellationToken ).ConfigureAwait( false );
 
                 using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim();
 
                 var pool = collections.Select( ( collection, index ) => Task.Run( async () =>
                 {
-                    await gatekeeper.WaitAsync( CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
+                    await gatekeeper.WaitAsync( _CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
                     try
                     {
                         await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
@@ -46,7 +46,7 @@ namespace Statistics2026.Data
 
                         (retVal.cmds, retVal.missingTMDBids) = await AnalyzeMissingMoviesInCollectionAsync( reader, collection, isoCode ).ConfigureAwait( false );
 
-                        CancellationToken?.ThrowIfCancellationRequested();
+                        _CancellationToken?.ThrowIfCancellationRequested();
 
                         int currProgress = Interlocked.Increment( ref completedCount );
                         SetProgress( 80.0 * ( 1.0 * currProgress ) / count );

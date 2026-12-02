@@ -34,7 +34,7 @@ namespace Statistics2026.Data
                 using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim();
                 var pool = users.Select( ( user, index ) => Task.Run( async () =>
                 {
-                    await gatekeeper.WaitAsync( CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
+                    await gatekeeper.WaitAsync( _CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
                     try
                     {
                         await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
@@ -61,12 +61,12 @@ namespace Statistics2026.Data
                                 runTimeMS = currTimer.ElapsedMilliseconds();
                             }
 
-                            CancellationToken?.ThrowIfCancellationRequested();
+                            _CancellationToken?.ThrowIfCancellationRequested();
 
                             using( _ = new AutoTimer( $"    Analyze User Watch Data - Executing Commands for user {user.Name}", Logger() ) )
                             {
                                 currCmds.Add( GetDeleteAllInvalidCmd( allVideosForUser.ConvertAll( item => (BaseItem)item ), userTableName, "ItemId" ) );
-                                await ExecuteCommandsAsync( currCmds, false ).ConfigureAwait( false );
+                                await ExecuteCommandsAsync( currCmds, progressPrefix: $"Analyze User Watch Data - {user.Name}" ).ConfigureAwait( false );
                             }
 
                             int currProgress = Interlocked.Increment( ref completedCount );
@@ -85,7 +85,7 @@ namespace Statistics2026.Data
 
                 bool[] aOK = await Task.WhenAll( pool ).ConfigureAwait( false );
 
-                CancellationToken?.ThrowIfCancellationRequested();
+                _CancellationToken?.ThrowIfCancellationRequested();
             }
 
             PluginConfiguration config = Statistics2026.Plugin.Instance!.Configuration;
@@ -174,7 +174,7 @@ namespace Statistics2026.Data
             bool isDebugEnabled = ConfigManager().CommonConfiguration?.EnableDebugLevelLogging ?? false;
 
             int maxWorkers = Math.Max( 1, Environment.ProcessorCount / 2 );
-            await HelperFuncs.ForEachAsync( Enumerable.Range( 0, totalVideos ), maxWorkers, CancellationToken.GetValueOrDefault(), async ( index, ct ) =>
+            await HelperFuncs.ForEachAsync( Enumerable.Range( 0, totalVideos ), maxWorkers, _CancellationToken.GetValueOrDefault(), async ( index, ct ) =>
             {
                 if( ( index % 25 ) == 0 )
                     await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
@@ -465,17 +465,12 @@ namespace Statistics2026.Data
                 update = true;
             }
 
-            CancellationToken?.ThrowIfCancellationRequested();
+            _CancellationToken?.ThrowIfCancellationRequested();
 
             if( !update )
                 return;
 
-            if( CancellationToken == null )
-                return;
-
-            CancellationToken token = CancellationToken.Value;
-
-            UserDataManager().SaveUserData( user, video, userData, UserDataSaveReason.Import, token );
+            UserDataManager().SaveUserData( user, video, userData, UserDataSaveReason.Import, _CancellationToken ?? CancellationToken.None );
         }
     }
 }

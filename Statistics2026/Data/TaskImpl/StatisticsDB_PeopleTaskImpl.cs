@@ -62,7 +62,7 @@ namespace Statistics2026.Data
                         continue;
                     sqlCmds.Add( cmd! );
 
-                    CancellationToken?.ThrowIfCancellationRequested();
+                    _CancellationToken?.ThrowIfCancellationRequested();
 
                     int currProgress = Interlocked.Increment( ref completedCount );
                     SetProgress( 80.0 * ( 1.0 * currProgress ) / count );
