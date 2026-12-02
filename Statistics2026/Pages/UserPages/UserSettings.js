@@ -5,14 +5,15 @@
     'toast',
     ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_UserPages_UserHelpers.js'),
     ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_Helpers.js'),
-    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_SeriesFilter.js')
+    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_SeriesFilter.js'),
+    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_CollectionFilter.js'),
     'emby-input',
     'emby-button',
     'emby-checkbox',
     'emby-scroller',
     'emby-select'
 ],
-    function (BaseView, loading, mainTabsManager, toast, UserPageHelpers, Helpers, SeriesFilter) {
+    function (BaseView, loading, mainTabsManager, toast, UserPageHelpers, Helpers, SeriesFilter, CollectionFilter) {
         'use strict';
 
         function loadPage(view, params) {
@@ -29,9 +30,6 @@
                     view.querySelector("#numLastSeenToReport").value = config.userReportSettings.numLastSeenToReport;
                     view.querySelector("#numWatchedToReport").value = config.userReportSettings.numWatchedToReport;
                     view.querySelector("#numTiedToReport").value = config.userReportSettings.numTiedToReport;
-
-                    const collectionFilters = config.movieSettings.CollectionFiltersForMissingMovies || [];
-                    view.querySelector("#collectionFilterList").value = collectionFilters.join('\n');
                 }
             );
         }
@@ -46,6 +44,7 @@
 
         return function (view, params) {
             let seriesFilterWidget = null;
+            let collectionFilterWidget = null;
 
             view.addEventListener('viewshow', async function (e) {
                 Helpers.initTabSystem(view, UserPageHelpers.getTabHierarchy, UserPageHelpers.getRelativeTabPageUrl);
@@ -56,6 +55,11 @@
                     seriesFilterWidget = new SeriesFilter(view, '#seriesFilter');
                 }
                 seriesFilterWidget.load();
+
+                if (!collectionFilterWidget) {
+                    collectionFilterWidget = new CollectionFilter(view, '#collectionFilter');
+                }
+                collectionFilterWidget.load();
             });
 
             view.addEventListener('viewhide', function (e) {
@@ -67,66 +71,11 @@
                     seriesFilterWidget.destroy();
                     seriesFilterWidget = null;
                 }
+                if (collectionFilterWidget) {
+                    collectionFilterWidget.destroy();
+                    collectionFilterWidget = null;
+                }
             });
-
-            function saveConfigData() {
-                loading.show();
-
-                const collectionAutosaveStatus = view.querySelector('#collectionAutosaveStatus');
-                collectionAutosaveStatus.textContent = "Saving...";
-                collectionAutosaveStatus.style.color = "#ffb703";
-                collectionAutosaveStatus.style.opacity = "1";
-
-                const filterList = view.querySelector('#collectionFilterList');
-                const missingMovieFilters = filterList.value
-                    .split('\n')
-                    .map(line => line.trim())
-                    .filter(line => line.length > 0);
-
-                return Helpers.getUserPluginConfig()
-                    .then(function (config) {
-                        config.movieSettings.CollectionFiltersForMissingMovies = missingMovieFilters;
-                        return Helpers.updateUserPluginConfiguration(config);
-                    })
-                    .then(function (result) {
-                        collectionAutosaveStatus.textContent = "Saved";
-                        collectionAutosaveStatus.style.color = "#52b788";
-
-                        setTimeout(() => {
-                            collectionAutosaveStatus.style.opacity = "0";
-                        }, 2000);
-
-                        loading.hide();
-                        toast('Settings saved');
-                    })
-                    .catch(function (err) {
-                        collectionAutosaveStatus.textContent = "Error saving";
-                        collectionAutosaveStatus.style.color = "#e63946";
-
-                        loading.hide();
-                        toast('Error saving settings');
-                        console.error(err);
-                    });
-            }
-
-            const debouncedSave = debounce(saveConfigData, 1000);
-            view.querySelector('#collectionFilterList').addEventListener('blur', function () {
-                saveConfigData();
-            });
-
-            view.querySelector('#collectionFilterList').addEventListener('input', function () {
-                const autosaveStatus = view.querySelector('#collectionAutosaveStatus');
-                autosaveStatus.textContent = "Unsaved Changes...";
-                autosaveStatus.style.color = "#e63946";
-                autosaveStatus.style.opacity = "1";
-
-                debouncedSave();
-            });
-
-            view.querySelector("#collectionFilterHelp").addEventListener("click",
-                function () {
-                    Helpers.showInfo("Collection Filter", "Regular expressions or strings, that when matched remove the matches from the missing report.");
-                });
 
             view.querySelector("#showImages").addEventListener("click",
                 function () {
