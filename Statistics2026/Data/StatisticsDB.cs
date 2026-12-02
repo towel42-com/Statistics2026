@@ -38,7 +38,6 @@ namespace Statistics2026.Data
         private IDatabaseConnection? Connection { get; set; } = null;
         public CancellationToken? CancellationToken { get; set; } = null;
         public IProgress<double>? Progress { get; set; } = null;
-        private static int _activeHighPriorityRequests;
         private IRequest? _CurrRequest { get; set; } = null;
 
         private class DBInitiator
@@ -795,11 +794,15 @@ namespace Statistics2026.Data
             return Connection != null;
         }
 
+        private static int _activeHighPriorityRequests;
+        private static readonly AsyncLocal<int> _currentFlowHighPriorityDepth = new AsyncLocal<int>();
+
         // Wrap your IService endpoint handlers with:
         // using (Statistics2026DB.EnterHighPriorityScope()) { ... }
         public static IDisposable EnterHighPriorityScope()
         {
             Interlocked.Increment( ref _activeHighPriorityRequests );
+            _currentFlowHighPriorityDepth.Value++;
             return new HighPriorityScope();
         }
 
@@ -810,9 +813,49 @@ namespace Statistics2026.Data
             {
                 if( Interlocked.Exchange( ref _disposed, 1 ) == 0 )
                 {
+                    _currentFlowHighPriorityDepth.Value--;
                     Interlocked.Decrement( ref _activeHighPriorityRequests );
                 }
             }
+        }
+
+        // Wrap ComputeDBStateAsync() (or call inside it) with:
+        // using (Statistics2026DB.PauseHighPriorityScope()) { ... }
+        public static IDisposable PauseHighPriorityScope()
+        {
+            int suspendedDepth = _currentFlowHighPriorityDepth.Value;
+            if( suspendedDepth <= 0 )
+                return NoopDisposable.Instance;
+
+            Interlocked.Add( ref _activeHighPriorityRequests, -suspendedDepth );
+            _currentFlowHighPriorityDepth.Value = 0;
+            return new PausedHighPriorityScope( suspendedDepth );
+        }
+
+        private sealed class PausedHighPriorityScope : IDisposable
+        {
+            private readonly int _restoredDepth;
+            private int _disposed;
+
+            public PausedHighPriorityScope( int restoredDepth )
+            {
+                _restoredDepth = restoredDepth;
+            }
+
+            public void Dispose()
+            {
+                if( Interlocked.Exchange( ref _disposed, 1 ) == 0 )
+                {
+                    _currentFlowHighPriorityDepth.Value += _restoredDepth;
+                    Interlocked.Add( ref _activeHighPriorityRequests, _restoredDepth );
+                }
+            }
+        }
+
+        private sealed class NoopDisposable : IDisposable
+        {
+            public static readonly NoopDisposable Instance = new NoopDisposable();
+            public void Dispose() { }
         }
 
         private async Task YieldIfHighPriorityActiveAsync()

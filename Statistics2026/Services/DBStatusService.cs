@@ -13,8 +13,10 @@ using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Serialization;
 using MediaBrowser.Model.Services;
 using MediaBrowser.Model.Tasks;
+using Statistics2026.Data;
 using Statistics2026.Responses;
 using Statistics2026.Utilities;
+using System.Net.Http.Headers;
 
 namespace Statistics2026.Services
 {
@@ -66,13 +68,21 @@ namespace Statistics2026.Services
 
         public Task<object> Get( GetDatabaseStatus request )
         {
-            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, ( timer ) =>
+            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, async ( timer ) =>
             {
-                GetDatabaseStatusReponse retVal = Plugin.Instance == null
-                    ? new GetDatabaseStatusReponse()
-                    : new GetDatabaseStatusReponse( Plugin.Instance.Configuration, _embyInterfaces );
+                GetDatabaseStatusReponse retVal;
+                if( Plugin.Instance == null )
+                    retVal = new GetDatabaseStatusReponse();
+                else
+                {
+                    if ( !Plugin.Instance.DBStateInitialized() )
+                    {
+                        Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( _embyInterfaces, null, "CheckForOOD" ).ConfigureAwait( false );
+                    }
+                    retVal = new GetDatabaseStatusReponse( Plugin.Instance.Configuration, _embyInterfaces );
+                }
 
-                return Task.FromResult<object>( retVal );
+                return retVal;
             } );
         }
     }
