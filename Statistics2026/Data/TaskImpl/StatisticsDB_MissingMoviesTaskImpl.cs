@@ -27,7 +27,7 @@ namespace Statistics2026.Data
             List<SQLCmdDef> sqlCmds = [];
             SetProgress( 0 );
 
-            using( var timer = new AutoTimer( $"    Analyze Missing Movies - Getting Commands", Logger() ) )
+            using( _ = new AutoTimer( $"    Analyze Missing Movies - Getting Commands", Logger() ) )
             {
                 string isoCode = await HelperFuncs.GetCountryCodeAsync( _embyInterfaces!.HttpClient(), _cancellationToken: CancellationToken ).ConfigureAwait( false );
 
@@ -85,7 +85,7 @@ namespace Statistics2026.Data
 
             }
 
-            using( var timer = new AutoTimer( $"    Analyze Missing Movies - Executing Commands", Logger() ) )
+            using( _ = new AutoTimer( $"    Analyze Missing Movies - Executing Commands", Logger() ) )
             {
                 SetProgress( 80 );
                 await ExecuteCommandsAsync( sqlCmds ).ConfigureAwait( false );

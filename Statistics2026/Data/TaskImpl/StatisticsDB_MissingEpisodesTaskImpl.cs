@@ -29,7 +29,7 @@ namespace Statistics2026.Data
             List<string> nowAvailable = [];
 
             SetProgress( 0 );
-            using( var timer = new AutoTimer( $"    Analyze Missing Episodes - Getting Commands", Logger() ) )
+            using( _ = new AutoTimer( $"    Analyze Missing Episodes - Getting Commands", Logger() ) )
             {
                 using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim();
 
@@ -91,7 +91,7 @@ namespace Statistics2026.Data
                 CancellationToken?.ThrowIfCancellationRequested();
             }
 
-            using( var timer = new AutoTimer( $"    Analyze Missing Episodes - Executing Commands", Logger() ) )
+            using( _ = new AutoTimer( $"    Analyze Missing Episodes - Executing Commands", Logger() ) )
             {
                 SetProgress( 80 );
                 await ExecuteCommandsAsync( sqlCmds ).ConfigureAwait( false );

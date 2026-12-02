@@ -29,7 +29,7 @@ namespace Statistics2026.Data
             double progressWindow = 100.0 * 1.0 / count;
 
             SetProgress( 0 );
-            using( var listTimer = new AutoTimer( $"    Analyze User Watch Data - Getting Commands", Logger() ) )
+            using( _ = new AutoTimer( $"    Analyze User Watch Data - Getting Commands", Logger() ) )
             {
                 using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim();
                 var pool = users.Select( ( user, index ) => Task.Run( async () =>
@@ -63,7 +63,7 @@ namespace Statistics2026.Data
 
                             CancellationToken?.ThrowIfCancellationRequested();
 
-                            using( var timer = new AutoTimer( $"    Analyze User Watch Data - Executing Commands for user {user.Name}", Logger() ) )
+                            using( _ = new AutoTimer( $"    Analyze User Watch Data - Executing Commands for user {user.Name}", Logger() ) )
                             {
                                 currCmds.Add( GetDeleteAllInvalidCmd( allVideosForUser.ConvertAll( item => (BaseItem)item ), userTableName, "ItemId" ) );
                                 await ExecuteCommandsAsync( currCmds, false ).ConfigureAwait( false );
@@ -92,7 +92,7 @@ namespace Statistics2026.Data
             config.systemSettings.resetPlayCount = false;
             Statistics2026.Plugin.Instance.UpdateConfiguration( config );
 
-            await ComputeUserDataDBStateAsync().ConfigureAwait( false );
+            await ComputeUserDataDBStateAsync( true ).ConfigureAwait( false );
             if( !Plugin.Instance.IsDBStateSet( EDBState.eUserDataInitialized ) )
             {
                 Logger().Error( "After initializing user watch data, user watch data still doesn't conform." );
@@ -174,7 +174,7 @@ namespace Statistics2026.Data
             bool isDebugEnabled = ConfigManager().CommonConfiguration?.EnableDebugLevelLogging ?? false;
 
             int maxWorkers = Math.Max( 1, Environment.ProcessorCount / 2 );
-            await ParallelEx.ForEachAsync( Enumerable.Range( 0, totalVideos ), maxWorkers, CancellationToken.GetValueOrDefault(), async ( index, ct ) =>
+            await HelperFuncs.ForEachAsync( Enumerable.Range( 0, totalVideos ), maxWorkers, CancellationToken.GetValueOrDefault(), async ( index, ct ) =>
             {
                 if( ( index % 25 ) == 0 )
                     await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );

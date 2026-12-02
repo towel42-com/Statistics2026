@@ -34,7 +34,7 @@ namespace Statistics2026.Data
             var existing = new ConcurrentDictionary<string, bool>();
             sqlCmds.Add( GetDeleteAllInvalidCmd( videoList.ConvertAll( item => (BaseItem)item ), "Media", "ItemId" ) );
 
-            using( var timer = new AutoTimer( $"    Analyze Media - Getting Commands", Logger() ) )
+            using( _ = new AutoTimer( $"    Analyze Media - Getting Commands", Logger() ) )
             {
                 using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim();
 
@@ -83,7 +83,7 @@ namespace Statistics2026.Data
                             .ToList() );
             }
 
-            using( var timer = new AutoTimer( $"    Analyze Media - Executing Commands", Logger() ) )
+            using( _ = new AutoTimer( $"    Analyze Media - Executing Commands", Logger() ) )
             {
                 SetProgress( 80 );
                 await ExecuteCommandsAsync( sqlCmds ).ConfigureAwait( false );
