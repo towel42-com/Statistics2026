@@ -2,9 +2,10 @@
     'mainTabsManager',
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_SeriesFilter.js')
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_SeriesFilter.js'),
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_SearchLocations.js')
 ],
-    function (mainTabsManager, AdminHelpers, Helpers, SeriesFilter) {
+    function (mainTabsManager, AdminHelpers, Helpers, SeriesFilter, SearchLocations) {
         'use strict';
 
         function stripSuffixFromList(str, suffixes) {
@@ -21,9 +22,6 @@
                 function (config) {
                     view.querySelector("#numDaysFutureForMissing").value = config.tvSettings.numDaysFutureForMissing;
                     view.querySelector("#showSearchTheMovieDB").checked = config.tvSettings.showSearchTheMovieDB;
-
-                    const searchLocations = config.tvSettings.searchLocations || [];
-                    view.querySelector("#searchLocations").value = searchLocations.join('\n');
 
                     view.querySelector("#showFilteredMissingSummaries").checked = config.tvSettings.showFilteredMissingSummaries;
                     view.querySelector("#reportOnMissingSpecials").checked = config.tvSettings.reportOnMissingSpecials;
@@ -50,6 +48,7 @@
 
         return function (view, params) {
             let seriesFilterWidget = null;
+            let searchLocationsWidget = null;
 
             // init code here
             view.addEventListener('viewshow', async function (e) {
@@ -61,6 +60,13 @@
                     seriesFilterWidget = new SeriesFilter(view, '#seriesFilter');
                 }
                 seriesFilterWidget.load();
+
+                if (!searchLocationsWidget) {
+                    searchLocationsWidget = new SearchLocations(view, '#searchLocationsContainer', {
+                        settingsKey: 'tvSettings'
+                    });
+                }
+                searchLocationsWidget.load();
             });
 
             view.addEventListener('viewdestroy', function (e) {
@@ -68,56 +74,11 @@
                     seriesFilterWidget.destroy();
                     seriesFilterWidget = null;
                 }
+                if (searchLocationsWidget) {
+                    searchLocationsWidget.destroy();
+                    searchLocationsWidget = null;
+                }
             });
-
-            function saveConfigData() {
-                // Visual indicator: show subtle amber text during network request
-                const searchLocationsAutosaveStatus = view.querySelector('#searchLocationsAutosaveStatus');
-                searchLocationsAutosaveStatus.textContent = "Saving...";
-                searchLocationsAutosaveStatus.style.color = "#ffb703";
-                searchLocationsAutosaveStatus.style.opacity = "1";
-
-                const searchLocations = view.querySelector('#searchLocations');
-                const searchUrls = searchLocations.value
-                    .split('\n')
-                    .map(line => line.trim())
-                    .filter(line => line.length > 0);
-
-                Helpers.getUserPluginConfig().then(function (config) {
-                    config.tvSettings.searchLocations = searchUrls;
-
-                    Helpers.updateUserPluginConfiguration(config).then(function (result) {
-                        searchLocationsAutosaveStatus.textContent = "Saved";
-                        searchLocationsAutosaveStatus.style.color = "#52b788";
-
-                        // Fade the "Saved" text away after 2 seconds
-                        setTimeout(() => {
-                            searchLocationsAutosaveStatus.style.opacity = "0";
-                        }, 2000);
-
-                        Dashboard.processPluginConfigurationUpdateResult(result);
-                    });
-                });
-            }
-
-            const debouncedSave = debounce(saveConfigData, 1000);
-
-            view.querySelector('#searchLocations').addEventListener('input', function () {
-                const autosaveStatus = view.querySelector('#searchLocationsAutosaveStatus');
-                autosaveStatus.textContent = "Unsaved Changes...";
-                autosaveStatus.style.color = "#e63946";
-                autosaveStatus.style.opacity = "1";
-
-                debouncedSave();
-            });
-
-            view.querySelector('#searchLocations').addEventListener('blur', function () {
-                saveConfigData();
-            });
-            view.querySelector("#searchLocationsHelp").addEventListener("click",
-                function () {
-                    Helpers.showInfo("Search Locations for Missing Videos", "URLs to the search location for missing videos ie \"https://www.google.com/search?q=\"");
-                });
 
             view.addEventListener('viewhide', function (e) {
 
