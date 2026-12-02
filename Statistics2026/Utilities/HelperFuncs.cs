@@ -9,6 +9,7 @@ using MediaBrowser.Common.Net;
 using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Services;
 using ServiceStack;
+using SQLitePCL.pretty;
 using Statistics2026.Data;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -714,21 +715,6 @@ namespace Statistics2026.Utilities
             }
         }
 
-        //public async static Task<object> HandleRequest( string requestName, EmbyInterfaces embyInterfaces, Func<AutoTimer, Task<object>> requestFunc )
-        //{
-        //    using( var timer = new AutoTimer( $"Request: {requestName}", embyInterfaces.Logger() ) )
-        //    {
-        //        try
-        //        {
-        //            return requestFunc( timer );
-        //        }
-        //        catch( Exception )
-        //        {
-        //            throw;
-        //        }
-        //    }
-        //}
-
         public static bool InvalidDateForMissingAnalysis( DateTimeOffset? dto, int? numDaysFutureForMissing )
         {
             if( dto == null )
@@ -818,11 +804,11 @@ namespace Statistics2026.Utilities
             return currentProcess.WorkingSet64;
         }
 
-        public static StringBuilder getStackTrace( IEnumerable<string>? ignoreCallList = null )
+        public static StringBuilder getStackTrace( string? currentStack = null, IEnumerable<string>? ignoreCallList = null )
         {
             StringBuilder retVal = new();
 
-            string currentStack = Environment.StackTrace;
+            currentStack = currentStack ?? Environment.StackTrace;
 
             string[] list = currentStack.Split( new string[] { "\r\n" }, StringSplitOptions.None );
             for( int ii = 0; ii < list.Count(); ++ii )
@@ -928,10 +914,7 @@ namespace Statistics2026.Utilities
             return text.PadLeft( text.Length + leftPadding, paddingChar )
                         .PadRight( totalWidth, paddingChar );
         }
-    }
 
-    public static class ParallelEx
-    {
         public static async Task ForEachAsync<TSource>(
             IEnumerable<TSource> source,
             int maxDegreeOfParallelism,
@@ -964,6 +947,52 @@ namespace Statistics2026.Utilities
             }
 
             await Task.WhenAll( workers ).ConfigureAwait( false );
+        }
+
+        public static async Task<bool> TableExistsAsync( Statistics2026DB db, string tableName )
+        {
+            string sql = $"SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=@TableName";
+            List<(string name, object? value)> parameters = [ ("@TableName", tableName) ];
+
+            bool exists = false;
+
+            await db.ExecuteCommandAsync( new SQLCmdDef( sql, parameters ), statement =>
+            {
+                IResultSet row = statement.Current;
+                long value = row.GetInt64( 0 );
+                exists = value != 0;
+                return Task.FromResult( true );
+            } ).ConfigureAwait( false );
+
+            return exists;
+        }
+
+        public static async Task<(bool exists, bool isPrimaryKey)> ColumnExistsAsync( Statistics2026DB db, string tableName, string columnName )
+        {
+            string sql = $"SELECT 1, pk FROM pragma_table_info(@TableName) WHERE name=@ColumnName";
+            List<(string name, object? value)> parameters =
+                [
+                    ("@TableName", tableName),
+                    ("@ColumnName", columnName)
+                ];
+
+            bool exists = false;
+            bool isPK = false;
+
+            await db.ExecuteCommandAsync( new SQLCmdDef( sql, parameters ), statement =>
+            {
+                IResultSet row = statement.Current;
+
+                long value = row.GetInt64( 0 );
+                exists = value != 0;
+
+                value = row.GetInt64( 1 );
+                isPK = value != 0;
+
+                return Task.FromResult( true );
+            } ).ConfigureAwait( false );
+
+            return (exists, isPK);
         }
     }
 }
