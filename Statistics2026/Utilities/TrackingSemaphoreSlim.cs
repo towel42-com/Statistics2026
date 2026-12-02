@@ -1,5 +1,6 @@
 ﻿#nullable enable
 
+using Statistics2026.Utilities;
 using System;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -143,7 +144,7 @@ namespace Utilities
                     $"[TrackingSemaphoreSlim] {waiterInfo} on Thread {Environment.CurrentManagedThreadId} " +
                     $"has been waiting {_warnInterval.TotalSeconds:F0}s+ for lock. " +
                     $"Held for {heldSeconds:F1}s by Thread {OwnerThreadId} in {OwnerMethod}.\n" +
-                    $"Owner Stack:\n{OwnerStackTrace}" );
+                    $"Owner Stack:\n{HelperFuncs.getStackTrace( OwnerStackTrace ).ToString()}" );
             }
 
             RecordOwner( holder, waiterInfo );
@@ -200,7 +201,7 @@ namespace Utilities
                 string message =
                     $"[TrackingSemaphoreSlim] DEADLOCK DETECTED: {waiterInfo} on Thread {Environment.CurrentManagedThreadId} " +
                     $"attempted to re-enter lock already held by Thread {OwnerThreadId} in {OwnerMethod}.\n" +
-                    $"Original Owner Stack:\n{OwnerStackTrace}";
+                    $"Original Owner Stack:\n{HelperFuncs.getStackTrace( OwnerStackTrace ).ToString()}";
 
                 _warnLogger?.Invoke( message );
                 throw new InvalidOperationException( message );
