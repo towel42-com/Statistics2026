@@ -28,7 +28,7 @@ namespace Statistics2026.Data
 
             SetProgress( 0 );
 
-            TmdbInterface reader = await TmdbInterface.CreateAsync( _embyInterfaces, CancellationToken ).ConfigureAwait( false );
+            TmdbInterface reader = await TmdbInterface.CreateAsync( _embyInterfaces, _CancellationToken ).ConfigureAwait( false );
 
             var sqlCmds = new List<SQLCmdDef>();
             sqlCmds.Add( GetDeleteAllInvalidCmd( collections.ConvertAll( item => (BaseItem)item ), "Collections", "ItemId" ) );
@@ -40,7 +40,7 @@ namespace Statistics2026.Data
                 using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim( true );
                 var pool = collections.Select( ( collection, index ) => Task.Run( async () =>
                 {
-                    await gatekeeper.WaitAsync( CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
+                    await gatekeeper.WaitAsync( _CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
                     try
                     {
                         await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
@@ -58,7 +58,7 @@ namespace Statistics2026.Data
                             runTimeMS = currTimer.ElapsedMilliseconds();
                         }
 
-                        CancellationToken?.ThrowIfCancellationRequested();
+                        _CancellationToken?.ThrowIfCancellationRequested();
                         int currProgress = Interlocked.Increment( ref completedCount );
                         SetProgress( 80.0 * ( 1.0 * currProgress ) / count );
                         Logger().Info( $"Processed Collection {collection.Name} - {runTimeMS} ms" );
@@ -81,7 +81,7 @@ namespace Statistics2026.Data
                             .ToList() );
             }
 
-            CancellationToken?.ThrowIfCancellationRequested();
+            _CancellationToken?.ThrowIfCancellationRequested();
 
             if( emptyCollections.Count != 0 )
             {
@@ -153,7 +153,7 @@ namespace Statistics2026.Data
             {
                 List<SQLCmdDef> childCmds = AddChildToCollection( video, collection );
                 sqlCmds.AddRange( childCmds );
-                CancellationToken?.ThrowIfCancellationRequested();
+                _CancellationToken?.ThrowIfCancellationRequested();
             }
             Logger().Debug( $"AddCollectionMembers -     Finished Adding {collectionMembers.Count} members of Collection {collection.Name} " );
             return sqlCmds;

@@ -93,10 +93,10 @@ namespace Statistics2026.Data
             foreach( User user in users )
             {
                 sqlCmds = await UpdateSeriesFilterAsync( user, false ).ConfigureAwait( false );
-                await ExecuteCommandsAsync( sqlCmds, false ).ConfigureAwait( false );
+                await ExecuteCommandsAsync( sqlCmds, progressPrefix: $"    UpdateSeriesFilter - for user {user.Name}" ).ConfigureAwait( false );
                 sqlCmds.Clear();
                 SetProgress( 100.0*completedCount/users.Count() );
-                CancellationToken?.ThrowIfCancellationRequested();
+                _CancellationToken?.ThrowIfCancellationRequested();
                 completedCount++;
             }
 
@@ -111,7 +111,7 @@ namespace Statistics2026.Data
 
                 var pool = seriesList.Select( ( series, index ) => Task.Run( async () =>
                 {
-                    await gatekeeper.WaitAsync( CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
+                    await gatekeeper.WaitAsync( _CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
                     try
                     {
                         await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
@@ -127,7 +127,7 @@ namespace Statistics2026.Data
 
                         retVal.cmds.Add( await AddSeriesAsync( series, seriesInfo ).ConfigureAwait( false ) );
 
-                        CancellationToken?.ThrowIfCancellationRequested();
+                        _CancellationToken?.ThrowIfCancellationRequested();
                         int currProgress = Interlocked.Increment( ref completedCount );
                         SetProgress( 80.0 * ( 1.0 * currProgress ) / seriesList.Count() );
                         Logger().Debug( $"    Processed Series ({currProgress} of {seriesList.Count()}) - {series.Name}" );
@@ -140,7 +140,7 @@ namespace Statistics2026.Data
                     }
                 } ) ).ToList();
 
-                CancellationToken?.ThrowIfCancellationRequested();
+                _CancellationToken?.ThrowIfCancellationRequested();
                 sqlCmds.AddRange( ( await Task.WhenAll( pool ).ConfigureAwait( false ) )
                             .Where( item => item.cmds != null )
                             .OrderBy( item => item.index )
@@ -149,7 +149,7 @@ namespace Statistics2026.Data
                             .Select( cmd => cmd! )
                             .ToList() );
 
-                CancellationToken?.ThrowIfCancellationRequested();
+                _CancellationToken?.ThrowIfCancellationRequested();
             }
 
             using( _ = new AutoTimer( $"    Analyze Series - Executing Commands", Logger() ) )
@@ -157,7 +157,7 @@ namespace Statistics2026.Data
                 SetProgress( 80 );
                 await ExecuteCommandsAsync( sqlCmds ).ConfigureAwait( false );
                 SetProgress( 100 );
-                CancellationToken?.ThrowIfCancellationRequested();
+                _CancellationToken?.ThrowIfCancellationRequested();
                 Logger().Debug( $"Finished Series Analysis" );
             }
         }
@@ -167,7 +167,7 @@ namespace Statistics2026.Data
             CheckIsValid( ECheckLevel.eUpdate );
 
             LibraryOptions libraryOptions = LibraryManager().GetLibraryOptions( series );
-            RemoteSearchResult[] allEpisodes = await ProviderManager().GetAllEpisodes( series, libraryOptions, CancellationToken!.Value ).ConfigureAwait( false );
+            RemoteSearchResult[] allEpisodes = await ProviderManager().GetAllEpisodes( series, libraryOptions, _CancellationToken!.Value ).ConfigureAwait( false );
 
             int episodes = allEpisodes.Where( e => !Statistics2026.Utilities.MediaInfo.isTVSpecial( e ) && ( e.PremiereDate <= DateTimeOffset.Now ) ).Count();
             int specials = allEpisodes.Where( e => Statistics2026.Utilities.MediaInfo.isTVSpecial( e ) ).Count();

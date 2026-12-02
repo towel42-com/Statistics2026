@@ -20,7 +20,7 @@ namespace Statistics2026.Data
             seriesList.Sort( ( a, b ) => StringComparer.OrdinalIgnoreCase.Compare( a.SortName, b.SortName ) );
             SetProgress( 100 );
 
-            TmdbInterface reader = await TmdbInterface.CreateAsync( _embyInterfaces, CancellationToken ).ConfigureAwait( false );
+            TmdbInterface reader = await TmdbInterface.CreateAsync( _embyInterfaces, _CancellationToken ).ConfigureAwait( false );
 
             double count = seriesList.Count();
             int completedCount = 0;
@@ -35,7 +35,7 @@ namespace Statistics2026.Data
 
                 var pool = seriesList.Select( ( series, index ) => Task.Run( async () =>
                 {
-                    await gatekeeper.WaitAsync( CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
+                    await gatekeeper.WaitAsync( _CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
                     try
                     {
                         await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
@@ -46,7 +46,7 @@ namespace Statistics2026.Data
 
                         (retVal.sqlCmds, retVal.missingTMDBids, retVal.nowAvailable) = await AnalyzeMissingEpisodesAsync( reader, series ).ConfigureAwait( false );
 
-                        CancellationToken?.ThrowIfCancellationRequested();
+                        _CancellationToken?.ThrowIfCancellationRequested();
 
                         int currProgress = Interlocked.Increment( ref completedCount );
                         SetProgress( 80.0 * ( 1.0 * currProgress ) / count );
@@ -88,7 +88,7 @@ namespace Statistics2026.Data
                                 .Where( cmd => cmd != null )
                                 .ToList();
 
-                CancellationToken?.ThrowIfCancellationRequested();
+                _CancellationToken?.ThrowIfCancellationRequested();
             }
 
             using( _ = new AutoTimer( $"    Analyze Missing Episodes - Executing Commands", Logger() ) )
@@ -191,7 +191,7 @@ namespace Statistics2026.Data
                         missingTMDBids.Add( tmdbEpisode.Id );
                     }
 
-                    CancellationToken?.ThrowIfCancellationRequested();
+                    _CancellationToken?.ThrowIfCancellationRequested();
                 }
             }
 

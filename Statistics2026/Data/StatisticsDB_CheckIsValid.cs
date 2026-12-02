@@ -88,7 +88,7 @@ namespace Statistics2026.Data
 
             if( ( checkLevel & ECheckLevel.eConnection ) != 0 )
             {
-                if( Connection == null )
+                if( _Connection == null )
                 {
                     retVal = false;
                     msgs.Add( "Connection is null" );
@@ -97,13 +97,13 @@ namespace Statistics2026.Data
 
             if( ( checkLevel & ECheckLevel.eProgress ) != 0 )
             {
-                if( CancellationToken == null )
+                if( _CancellationToken == null )
                 {
                     retVal = false;
                     msgs.Add( "CancellationToken is null" );
                 }
 
-                if( Progress == null )
+                if( _Progress == null )
                 {
                     retVal = false;
                     msgs.Add( "Progress is null" );
