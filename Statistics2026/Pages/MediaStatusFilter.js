@@ -16,9 +16,9 @@ define([
             }
 
             this.options = Object.assign({
-                baseId: 'movie_results',
-                filterId: 'movieDisplay',
-                mediaLabel: 'Movies',
+                baseId: 'media_results',
+                filterId: 'mediaDisplay',
+                mediaLabel: 'Media',
                 defaultFilter: 'All',
                 onChange: null
             }, options);
