@@ -20,77 +20,78 @@ namespace Statistics2026.Data
                 return;
             SetProgress( 100 );
 
+            CancellationToken token = _CancellationToken.GetValueOrDefault();
+            token.ThrowIfCancellationRequested();
+
             Logger().Debug( $"Starting User Watch Data Analysis" );
 
-            double count = users.Count;
-            int completedCount = 0;
-            int startedCount = 0;
-
-            double progressWindow = 100.0 * 1.0 / count;
-
-            SetProgress( 0 );
-            using( _ = new AutoTimer( $"    Analyze User Watch Data - Getting Commands", Logger() ) )
+            if( users.Count != 0 )
             {
-                using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim();
-                var pool = users.Select( ( user, index ) => Task.Run( async () =>
+                double count = users.Count;
+                int completedCount = 0;
+                int startedCount = 0;
+                double progressWindow = 100.0 / count;
+
+                SetProgress( 0 );
+                using( _ = new AutoTimer( $"    Analyze User Watch Data - Getting Commands", Logger() ) )
                 {
-                    await gatekeeper.WaitAsync( _CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
-                    try
+                    await HelperFuncs.ForEachAsync( Enumerable.Range( 0, users.Count ), HelperFuncs.maxWorkers(), token, async ( index, ct ) =>
                     {
-                        await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+                        await YieldIfHighPriorityActiveAsync( ct ).ConfigureAwait( false );
+                        ct.ThrowIfCancellationRequested();
 
-                        HelperFuncs.MemoryUsage memoryReport = await HelperFuncs.RunAndReportMemoryAsync( ( ConfigManager().CommonConfiguration?.EnableDebugLevelLogging ?? false ), async () =>
-                        {
-                            await Task.Yield();
-                            long runTimeMS = 0;
-                            int userNum = Interlocked.Increment( ref startedCount );
-                            List<SQLCmdDef> currCmds = [];
-                            List<Video> allVideosForUser = [];
+                        User user = users[ index ];
+                        if( user == null )
+                            return;
 
-                            string? userTableName = TableDefs().getUserTableName( user );
-                            if( userTableName == null )
+                        HelperFuncs.MemoryUsage memoryReport = await HelperFuncs.RunAndReportMemoryAsync(
+                            ConfigManager().CommonConfiguration?.EnableDebugLevelLogging ?? false,
+                            async () =>
                             {
-                                throw new Exception( $"AddWatchedDataForUser: TableDef for {user.Name} is null" );
-                            }
+                                long runTimeMS = 0;
+                                int userNum = Interlocked.Increment( ref startedCount );
+                                List<SQLCmdDef> currCmds = [];
+                                List<Video> allVideosForUser = [];
 
-                            using( var currTimer = new AutoTimer( $"    Processed User {user.Name}", Logger() ) )
-                            {
-                                currTimer.Restart();
+                                string? userTableName = TableDefs().getUserTableName( user );
+                                if( userTableName == null )
+                                {
+                                    throw new Exception( $"AddWatchedDataForUser: TableDef for {user.Name} is null" );
+                                }
 
-                                (currCmds, allVideosForUser) = await AddWatchedDataForUserAsync( user, userTableName, userNum, users.Count ).ConfigureAwait( false );
-                                runTimeMS = currTimer.ElapsedMilliseconds();
-                            }
+                                using( var currTimer = new AutoTimer( $"    Processed User {user.Name}", Logger() ) )
+                                {
+                                    currTimer.Restart();
+                                    (currCmds, allVideosForUser) = await AddWatchedDataForUserAsync( user, userTableName, userNum, users.Count ).ConfigureAwait( false );
+                                    runTimeMS = currTimer.ElapsedMilliseconds();
+                                }
 
-                            _CancellationToken?.ThrowIfCancellationRequested();
+                                ct.ThrowIfCancellationRequested();
 
-                            using( _ = new AutoTimer( $"    Analyze User Watch Data - Executing Commands for user {user.Name}", Logger() ) )
-                            {
-                                currCmds.Add( GetDeleteAllInvalidCmd( allVideosForUser.ConvertAll( item => (BaseItem)item ), userTableName, "ItemId" ) );
-                                await ExecuteCommandsAsync( currCmds, progressPrefix: $"Analyze User Watch Data - {user.Name}" ).ConfigureAwait( false );
-                            }
+                                using( _ = new AutoTimer( $"    Analyze User Watch Data - Executing Commands for user {user.Name}", Logger() ) )
+                                {
+                                    currCmds.Add( GetDeleteAllInvalidCmd( allVideosForUser.ConvertAll( item => (BaseItem)item ), userTableName, "ItemId" ) );
+                                    await ExecuteCommandsAsync( currCmds, progressPrefix: $"Analyze User Watch Data - {user.Name}" ).ConfigureAwait( false );
+                                }
 
-                            int currProgress = Interlocked.Increment( ref completedCount );
-                            SetProgress( progressWindow * currProgress );
+                                int currProgress = Interlocked.Increment( ref completedCount );
+                                SetProgress( progressWindow * currProgress );
 
-                            Logger().Info( $"Processed User {user.Name} - {runTimeMS} ms {userNum} of {count}" );
-                        } ).ConfigureAwait( false );
+                                Logger().Info( $"Processed User {user.Name} - {runTimeMS} ms {userNum} of {count}" );
+                            } ).ConfigureAwait( false );
+
                         memoryReport.Report( Logger(), user.Name );
-                        return true;
-                    }
-                    finally
-                    {
-                        gatekeeper.Release();
-                    }
-                } ) ).ToList();
-
-                bool[] aOK = await Task.WhenAll( pool ).ConfigureAwait( false );
-
-                _CancellationToken?.ThrowIfCancellationRequested();
+                    } ).ConfigureAwait( false );
+                }
             }
+
+            token.ThrowIfCancellationRequested();
 
             PluginConfiguration config = Statistics2026.Plugin.Instance!.Configuration;
             config.systemSettings.resetPlayCount = false;
             Statistics2026.Plugin.Instance.UpdateConfiguration( config );
+
+            token.ThrowIfCancellationRequested();
 
             await ComputeUserDataDBStateAsync( true ).ConfigureAwait( false );
             if( !Plugin.Instance.IsDBStateSet( EDBState.eUserDataInitialized ) )
@@ -173,8 +174,7 @@ namespace Statistics2026.Data
             string userIdStr = user.Id.ToString();
             bool isDebugEnabled = ConfigManager().CommonConfiguration?.EnableDebugLevelLogging ?? false;
 
-            int maxWorkers = Math.Max( 1, Environment.ProcessorCount / 2 );
-            await HelperFuncs.ForEachAsync( Enumerable.Range( 0, totalVideos ), maxWorkers, _CancellationToken.GetValueOrDefault(), async ( index, ct ) =>
+            await HelperFuncs.ForEachAsync( Enumerable.Range( 0, totalVideos ), HelperFuncs.maxWorkers(), _CancellationToken.GetValueOrDefault(), async ( index, ct ) =>
             {
                 if( ( index % 25 ) == 0 )
                     await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );

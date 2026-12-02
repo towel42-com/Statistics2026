@@ -82,85 +82,100 @@ namespace Statistics2026.Data
             if( seriesList == null )
                 return;
 
+            CancellationToken token = _CancellationToken.GetValueOrDefault();
+            token.ThrowIfCancellationRequested();
+
             SetProgress( 0 );
 
             (ConcurrentDictionary<string, SeriesInfo>? seriesInfoMap, List<object>? validSeriesIds) = await ComputeSeriesInfoAsync( seriesList ).ConfigureAwait( false );
+            token.ThrowIfCancellationRequested();
 
             var sqlCmds = new List<SQLCmdDef>();
 
             List<User> users = EmbyHelperFuncs.GetAllUsers( _embyInterfaces );
-            int completedCount = 0;
-            foreach( User user in users )
+            if( users != null && users.Count != 0 )
             {
-                sqlCmds = await UpdateSeriesFilterAsync( user, false ).ConfigureAwait( false );
-                await ExecuteCommandsAsync( sqlCmds, progressPrefix: $"    UpdateSeriesFilter - for user {user.Name}" ).ConfigureAwait( false );
-                sqlCmds.Clear();
-                SetProgress( 100.0*completedCount/users.Count() );
-                _CancellationToken?.ThrowIfCancellationRequested();
-                completedCount++;
+                int userCompletedCount = 0;
+                double userCount = users.Count;
+                foreach( User user in users )
+                {
+                    await YieldIfHighPriorityActiveAsync( token ).ConfigureAwait( false );
+                    token.ThrowIfCancellationRequested();
+
+                    if( user == null )
+                        continue;
+
+                    sqlCmds = await UpdateSeriesFilterAsync( user, false ).ConfigureAwait( false );
+                    token.ThrowIfCancellationRequested();
+
+                    await ExecuteCommandsAsync( sqlCmds, progressPrefix: $"    UpdateSeriesFilter - for user {user.Name}" ).ConfigureAwait( false );
+                    sqlCmds.Clear();
+
+                    userCompletedCount++;
+                    SetProgress( 100.0 * userCompletedCount / userCount );
+                }
             }
 
-            completedCount = 0;
+            token.ThrowIfCancellationRequested();
+
+            int completedCount = 0;
+            double count = seriesList.Count;
             SetProgress( 0 );
 
             sqlCmds.Clear();
             sqlCmds.Add( GetDeleteAllInvalidCmd( seriesList.ConvertAll( item => (BaseItem)item ), "Series", "ItemId" ) );
-            using( _ = new AutoTimer( $"    Analyze Series - Getting Commands", Logger() ) )
-            {
-                using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim();
 
-                var pool = seriesList.Select( ( series, index ) => Task.Run( async () =>
+            if( seriesList.Count != 0 && seriesInfoMap != null )
+            {
+                using( _ = new AutoTimer( $"    Analyze Series - Getting Commands", Logger() ) )
                 {
-                    await gatekeeper.WaitAsync( _CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
-                    try
+                    var results = new ConcurrentBag<(int index, List<SQLCmdDef?> cmds)>();
+
+                    await HelperFuncs.ForEachAsync( Enumerable.Range( 0, seriesList.Count ), HelperFuncs.maxWorkers(), token, async ( index, ct ) =>
                     {
-                        await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
-                        (int index, Series item, List<SQLCmdDef?> cmds) retVal = (index: index, item: series, cmds: new List<SQLCmdDef?>());
+                        await YieldIfHighPriorityActiveAsync( ct ).ConfigureAwait( false );
+                        ct.ThrowIfCancellationRequested();
+
+                        Series series = seriesList[ index ];
                         if( series == null )
-                            return retVal;
+                            return;
 
                         if( !seriesInfoMap.TryGetValue( series.Id.ToString(), out SeriesInfo seriesInfo ) )
                         {
                             Logger().Error( $"Series '{series.Name}' is not in the Media table" );
-                            return retVal;
+                            return;
                         }
 
-                        retVal.cmds.Add( await AddSeriesAsync( series, seriesInfo ).ConfigureAwait( false ) );
+                        var cmds = new List<SQLCmdDef?> { await AddSeriesAsync( series, seriesInfo ).ConfigureAwait( false ) };
+                        ct.ThrowIfCancellationRequested();
 
-                        _CancellationToken?.ThrowIfCancellationRequested();
+                        results.Add( (index, cmds) );
+
                         int currProgress = Interlocked.Increment( ref completedCount );
-                        SetProgress( 80.0 * ( 1.0 * currProgress ) / seriesList.Count() );
-                        Logger().Debug( $"    Processed Series ({currProgress} of {seriesList.Count()}) - {series.Name}" );
+                        SetProgress( 80.0 * currProgress / count );
+                        Logger().Debug( $"    Processed Series ({currProgress} of {count}) - {series.Name}" );
+                    } ).ConfigureAwait( false );
 
-                        return retVal;
-                    }
-                    finally
-                    {
-                        gatekeeper.Release();
-                    }
-                } ) ).ToList();
-
-                _CancellationToken?.ThrowIfCancellationRequested();
-                sqlCmds.AddRange( ( await Task.WhenAll( pool ).ConfigureAwait( false ) )
-                            .Where( item => item.cmds != null )
-                            .OrderBy( item => item.index )
-                            .SelectMany( item => item.cmds! )
-                            .Where( cmd => cmd != null )
-                            .Select( cmd => cmd! )
-                            .ToList() );
-
-                _CancellationToken?.ThrowIfCancellationRequested();
+                    sqlCmds.AddRange( results
+                        .OrderBy( item => item.index )
+                        .SelectMany( item => item.cmds )
+                        .Where( cmd => cmd != null )
+                        .Select( cmd => cmd! ) );
+                }
             }
+
+            token.ThrowIfCancellationRequested();
 
             using( _ = new AutoTimer( $"    Analyze Series - Executing Commands", Logger() ) )
             {
                 SetProgress( 80 );
                 await ExecuteCommandsAsync( sqlCmds ).ConfigureAwait( false );
                 SetProgress( 100 );
-                _CancellationToken?.ThrowIfCancellationRequested();
+                token.ThrowIfCancellationRequested();
                 Logger().Debug( $"Finished Series Analysis" );
             }
         }
+
 
         private async Task<(int episodes, int specials)> GetCountForSeriesAsync( Series series )
         {

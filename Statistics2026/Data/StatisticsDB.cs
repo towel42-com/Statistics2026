@@ -765,12 +765,42 @@ namespace Statistics2026.Data
             public void Dispose() { }
         }
 
-        private async Task YieldIfHighPriorityActiveAsync()
+        private async Task YieldIfHighPriorityActiveAsync( CancellationToken? secondToken = null )
         {
-            _CancellationToken?.ThrowIfCancellationRequested();
-            while( Volatile.Read( ref _activeHighPriorityRequests ) > 0 )
+            CancellationToken primaryToken = _CancellationToken.GetValueOrDefault();
+            CancellationToken secondaryToken = secondToken.GetValueOrDefault();
+
+            primaryToken.ThrowIfCancellationRequested();
+            secondaryToken.ThrowIfCancellationRequested();
+
+            if( Volatile.Read( ref _activeHighPriorityRequests ) <= 0 )
             {
-                await Task.Delay( 25, _CancellationToken ?? System.Threading.CancellationToken.None ).ConfigureAwait( false );
+                return;
+            }
+
+            CancellationTokenSource? linkedCts = null;
+            CancellationToken effectiveToken;
+
+            if( primaryToken.CanBeCanceled && secondaryToken.CanBeCanceled )
+            {
+                linkedCts = CancellationTokenSource.CreateLinkedTokenSource( primaryToken, secondaryToken );
+                effectiveToken = linkedCts.Token;
+            }
+            else
+            {
+                effectiveToken = primaryToken.CanBeCanceled ? primaryToken : secondaryToken;
+            }
+
+            try
+            {
+                while( Volatile.Read( ref _activeHighPriorityRequests ) > 0 )
+                {
+                    await Task.Delay( 25, effectiveToken ).ConfigureAwait( false );
+                }
+            }
+            finally
+            {
+                linkedCts?.Dispose();
             }
         }
     }

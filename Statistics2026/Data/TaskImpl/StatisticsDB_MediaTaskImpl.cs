@@ -25,6 +25,9 @@ namespace Statistics2026.Data
                 return;
             }
 
+            CancellationToken token = _CancellationToken.GetValueOrDefault();
+            token.ThrowIfCancellationRequested();
+
             double count = videoList.Count;
             int completedCount = 0;
 
@@ -34,54 +37,50 @@ namespace Statistics2026.Data
             var existing = new ConcurrentDictionary<string, bool>();
             sqlCmds.Add( GetDeleteAllInvalidCmd( videoList.ConvertAll( item => (BaseItem)item ), "Media", "ItemId" ) );
 
-            using( _ = new AutoTimer( $"    Analyze Media - Getting Commands", Logger() ) )
+            if( videoList.Count != 0 )
             {
-                using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim();
-
-                IEnumerable<Task<(int index, Video video, List<SQLCmdDef?> cmds)>> pool = videoList.Select( ( video, index ) => Task.Run( async () =>
+                using( _ = new AutoTimer( $"    Analyze Media - Getting Commands", Logger() ) )
                 {
-                    await gatekeeper.WaitAsync( _CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
-                    try
+                    var results = new ConcurrentBag<(int index, List<SQLCmdDef?> cmds)>();
+
+                    await HelperFuncs.ForEachAsync( Enumerable.Range( 0, videoList.Count ), HelperFuncs.maxWorkers(), token, async ( item, ct ) =>
                     {
-                        await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
-                        
-                        (int index, Video video, List<SQLCmdDef?> cmds) retVal = (index: index, video: video, cmds: new List<SQLCmdDef?>());
+                        await YieldIfHighPriorityActiveAsync( ct ).ConfigureAwait( false );
+                        ct.ThrowIfCancellationRequested();
+
+                        var cmds = new List<SQLCmdDef?>();
+
+                        Video video = videoList[ item ];
                         if( video == null )
-                            return retVal;
+                            return;
 
-                        if( existing.ContainsKey( video.Id.ToString() ) )
-                            return retVal;
-
-                        existing.TryAdd( video.Id.ToString(), true );
+                        if( !existing.TryAdd( video.Id.ToString(), true ) )
+                            return;
 
                         var mediaInfo = MediaInfo.Create( Logger(), LibraryManager(), video );
                         if( ( mediaInfo == null ) || !mediaInfo.aOK )
-                            return retVal;
+                            return;
 
-                        retVal.cmds.Add( AddMediaInfo( mediaInfo ) );
-                        _CancellationToken?.ThrowIfCancellationRequested();
+                        cmds.Add( AddMediaInfo( mediaInfo ) );
+                        ct.ThrowIfCancellationRequested();
+
+                        results.Add( (item, cmds) );
+
                         int currProgress = Interlocked.Increment( ref completedCount );
-
-                        SetProgress( 80.0 * ( 1.0 * currProgress ) / count );
+                        SetProgress( 80.0 * currProgress / count );
 
                         Logger().Debug( $"    Processed Video ({currProgress} of {count}) - {mediaInfo.DescriptiveName}" );
-                        return retVal;
-                    }
-                    finally
-                    {
-                        gatekeeper.Release();
-                    }
-                } ) );
+                    } ).ConfigureAwait( false );
 
-                (int index, Video video, List<SQLCmdDef?> cmds)[] unsortedResults = await Task.WhenAll( pool ).ConfigureAwait( false );
-                sqlCmds.AddRange( unsortedResults
-                            .Where( item => item.cmds != null )
-                            .OrderBy( item => item.index )
-                            .SelectMany( item => item.cmds! )
-                            .Where( cmd => cmd != null )
-                            .Select( cmd => cmd! )
-                            .ToList() );
+                    sqlCmds.AddRange( results
+                        .OrderBy( item => item.index )
+                        .SelectMany( item => item.cmds )
+                        .Where( cmd => cmd != null )
+                        .Select( cmd => cmd! ) );
+                }
             }
+
+            token.ThrowIfCancellationRequested();
 
             using( _ = new AutoTimer( $"    Analyze Media - Executing Commands", Logger() ) )
             {

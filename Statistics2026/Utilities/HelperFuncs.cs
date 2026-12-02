@@ -549,14 +549,20 @@ namespace Statistics2026.Utilities
             return $"{Math.Sign( bytes ) * num} {suffixes[ place ]}";
         }
 
-        public static SemaphoreSlim CreateSemaphoreSlim( bool forceDebug = false )
+        public static SemaphoreSlim CreateSemaphoreSlim( bool forceSingleThread = false )
         {
-            int numThreads = forceDebug ? 1 : 10;
+            int numThreads = maxWorkers( forceSingleThread );
+            return new SemaphoreSlim( numThreads, numThreads );
+        }
+
+        public static int maxWorkers( bool forceSingleThread = false )
+        {
+            int numThreads = forceSingleThread ? 1 : Math.Max( 1, Environment.ProcessorCount / 2 );
 #if DEBUG_PLUGIN_ASYNC
             numThreads = 1;
 #endif
 
-            return new SemaphoreSlim( numThreads, numThreads );
+            return numThreads;
         }
 
         static HashSet<string> AllowedTMDBSizes = new HashSet<string>( StringComparer.OrdinalIgnoreCase )

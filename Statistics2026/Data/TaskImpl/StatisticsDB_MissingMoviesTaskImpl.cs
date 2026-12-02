@@ -3,6 +3,7 @@ using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Model.Entities;
 using ServiceStack;
 using Statistics2026.Utilities;
+using System.Collections.Concurrent;
 using System.Text.Json;
 
 namespace Statistics2026.Data
@@ -13,77 +14,82 @@ namespace Statistics2026.Data
         {
             CheckIsValid( ECheckLevel.eUpdate );
 
-            Logger().Debug( $"Starting Analysis" );
+            Logger().Debug( $"Starting Missing Movies Analysis" );
             SetProgress( 0 );
             List<BoxSet> collections = EmbyHelperFuncs.GetAllBoxSets( null, LibraryManager() );
-            collections.Sort( ( a, b ) => StringComparer.OrdinalIgnoreCase.Compare( a.SortName, b.SortName ) );
+            if( collections == null )
+                return;
+
+            collections.Sort( ( a, b ) => StringComparer.OrdinalIgnoreCase.Compare( a?.SortName, b?.SortName ) );
             SetProgress( 100 );
 
-            TmdbInterface reader = await TmdbInterface.CreateAsync( _embyInterfaces, _CancellationToken ).ConfigureAwait( false );
+            CancellationToken token = _CancellationToken.GetValueOrDefault();
+            token.ThrowIfCancellationRequested();
 
-            double count = collections.Count();
+            double count = collections.Count;
             int completedCount = 0;
 
             List<SQLCmdDef> sqlCmds = [];
+            List<object> missingTMDBids = [];
             SetProgress( 0 );
 
-            using( _ = new AutoTimer( $"    Analyze Missing Movies - Getting Commands", Logger() ) )
+            if( collections.Count != 0 )
             {
-                string isoCode = await HelperFuncs.GetCountryCodeAsync( _embyInterfaces!.HttpClient(), _cancellationToken: _CancellationToken ).ConfigureAwait( false );
+                TmdbInterface reader = await TmdbInterface.CreateAsync( _embyInterfaces, token ).ConfigureAwait( false );
+                token.ThrowIfCancellationRequested();
 
-                using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim();
-
-                var pool = collections.Select( ( collection, index ) => Task.Run( async () =>
+                using( _ = new AutoTimer( $"    Analyze Missing Movies - Getting Commands", Logger() ) )
                 {
-                    await gatekeeper.WaitAsync( _CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
-                    try
+                    string isoCode = await HelperFuncs.GetCountryCodeAsync( _embyInterfaces!.HttpClient(), _cancellationToken: token ).ConfigureAwait( false );
+                    token.ThrowIfCancellationRequested();
+
+                    var results = new ConcurrentBag<(int index, List<SQLCmdDef> cmds, List<string> missingTMDBids)>();
+
+                    await HelperFuncs.ForEachAsync( Enumerable.Range( 0, collections.Count ), HelperFuncs.maxWorkers(), token, async ( index, ct ) =>
                     {
-                        await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+                        await YieldIfHighPriorityActiveAsync( ct ).ConfigureAwait( false );
+                        ct.ThrowIfCancellationRequested();
 
-                        (int index, BoxSet collection, List<SQLCmdDef> cmds, List<string> missingTMDBids) retVal = (index: index, collection: collection, cmds: new List<SQLCmdDef>(), missingTMDBids: new List<string>());
+                        BoxSet collection = collections[ index ];
                         if( collection == null )
-                            return retVal;
+                            return;
 
-                        (retVal.cmds, retVal.missingTMDBids) = await AnalyzeMissingMoviesInCollectionAsync( reader, collection, isoCode ).ConfigureAwait( false );
+                        (List<SQLCmdDef> itemCmds, List<string> itemMissingTmdbIds) =
+                            await AnalyzeMissingMoviesInCollectionAsync( reader, collection, isoCode ).ConfigureAwait( false );
 
-                        _CancellationToken?.ThrowIfCancellationRequested();
+                        ct.ThrowIfCancellationRequested();
+                        results.Add( (index, itemCmds ?? [], itemMissingTmdbIds ?? []) );
 
                         int currProgress = Interlocked.Increment( ref completedCount );
-                        SetProgress( 80.0 * ( 1.0 * currProgress ) / count );
+                        SetProgress( 80.0 * currProgress / count );
 
                         Logger().Info( $"    Processed Collection ({currProgress} of {count}) - {collection.Name}" );
-                        return retVal;
-                    }
-                    finally
-                    {
-                        gatekeeper.Release();
-                    }
-                } ) ).ToList();
+                    } ).ConfigureAwait( false );
 
-                (int index, BoxSet collection, List<SQLCmdDef> cmds, List<string> missingTMDBids)[] sortedResults =
-                    ( await Task.WhenAll( pool ).ConfigureAwait( false ) )
-                            .Where( item => item.cmds != null )
-                            .OrderBy( item => item.index )
-                            .ToArray();
+                    (int index, List<SQLCmdDef> cmds, List<string> missingTMDBids)[] sortedResults = results
+                        .OrderBy( item => item.index )
+                        .ToArray();
 
-                List<object> missingTMDBids =
-                            sortedResults
-                                .SelectMany( item => item.missingTMDBids! )
-                                .Where( cmd => cmd != null )
-                                .Cast<object>()
-                                .ToList();
-                SQLCmdDef cmd = SQLCmdDef.CreateSQLCmdDef( $"DELETE FROM Missing WHERE NOT IsEpisode AND TmdbId NOT IN (<KEYLIST>)", "<KEYLIST>", missingTMDBids );
-                sqlCmds.Add( cmd );
+                    missingTMDBids.AddRange( sortedResults
+                        .SelectMany( item => item.missingTMDBids )
+                        .Where( id => id != null )
+                        .Cast<object>() );
 
-                sqlCmds.AddRange( 
-                    sortedResults
-                            .SelectMany( item => item.cmds! )
-                            .Where( cmd => cmd != null )
-                            .Select( cmd => cmd! )
-                            .ToList()
-                            );
+                    SQLCmdDef deleteCmd = SQLCmdDef.CreateSQLCmdDef( $"DELETE FROM Missing WHERE NOT IsEpisode AND TmdbId NOT IN (<KEYLIST>)", "<KEYLIST>", missingTMDBids );
+                    sqlCmds.Add( deleteCmd );
 
+                    sqlCmds.AddRange( sortedResults
+                        .SelectMany( item => item.cmds )
+                        .Where( cmd => cmd != null ) );
+                }
             }
+            else
+            {
+                SQLCmdDef deleteCmd = SQLCmdDef.CreateSQLCmdDef( $"DELETE FROM Missing WHERE NOT IsEpisode AND TmdbId NOT IN (<KEYLIST>)", "<KEYLIST>", missingTMDBids );
+                sqlCmds.Add( deleteCmd );
+            }
+
+            token.ThrowIfCancellationRequested();
 
             using( _ = new AutoTimer( $"    Analyze Missing Movies - Executing Commands", Logger() ) )
             {
