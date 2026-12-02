@@ -16,14 +16,14 @@
         }
 
         function loadPage(view, params) {
-            Helpers.getUserPluginConfig().then(
+            ApiClient.getPluginConfiguration(Helpers.pluginId).then(
                 function (config) {
                     view.querySelector("#showDebugInfo").checked = config.systemSettings.showDebugInfo;
                     view.querySelector("#showDiagnosticInfo").checked = config.systemSettings.showDiagnosticInfo;
                     view.querySelector("#showLastRunInfo").checked = config.systemSettings.showLastRunInfo;
                     view.querySelector("#resetPlayCount").checked = config.systemSettings.resetPlayCount;
                     view.querySelector("#resetDBState").checked = config.systemSettings.resetDBState;
-                    view.querySelector("#numMostActive").value = config.userReportSettings.numMostActiveUsers;
+                    view.querySelector("#numMostActive").value = config.systemSettings.numMostActiveUsers;
                     view.querySelector("#showUnknownDVProfiles").checked = config.systemSettings.showUnknownDVProfiles;
                     view.querySelector("#showAllResolutions").checked = config.systemSettings.showAllResolutions;
                 }
@@ -40,7 +40,7 @@
                 var isDebugLoggingEnabled = await Helpers.isDebugLoggingEnabled();
                 view.querySelector("#showDebugInfo").disabled = !isDebugLoggingEnabled;
                 view.querySelector("#showDiagnosticInfo").disabled = !isDebugLoggingEnabled;
-                
+
             });
 
             view.addEventListener('viewhide', function (e) {
@@ -53,15 +53,12 @@
 
             view.querySelector("#showDebugInfo").addEventListener("click",
                 function () {
-                    Helpers.getUserPluginConfig().then(
-                        async function (config) {
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then( function (config) {
                             config.systemSettings.showDebugInfo = view.querySelector("#showDebugInfo").checked;
-                            Helpers.updateUserPluginConfiguration(config);
-                        }
-                    );
+                            ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        });
                     view.querySelector("#showDiagnosticInfo").disabled = !view.querySelector("#showDebugInfo").checked;
-                }
-            );
+                });
             view.querySelector("#showDebugInfoHelp").addEventListener("click",
                 function () {
                     Helpers.showInfo("Show Debug Info", "More information is reported on the pages. Only available when debug logging is enabled.");
@@ -69,12 +66,11 @@
 
             view.querySelector("#showDiagnosticInfo").addEventListener("click",
                 function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then( function (config) {
                         config.systemSettings.showDiagnosticInfo = view.querySelector("#showDiagnosticInfo").checked;
-                        Helpers.updateUserPluginConfiguration(config);
+                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
                     });
-                }
-            );
+                });
             view.querySelector("#showDiagnosticInfoHelp").addEventListener("click",
                 function () {
                     Helpers.showInfo("Show Diagnostic Info", "Diagnostic information is reported when debug info is enabled.. Only available when debug logging is enabled");
@@ -82,12 +78,13 @@
 
             view.querySelector("#resetPlayCount").addEventListener("click",
                 function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then( async function (config) {
                         config.systemSettings.resetPlayCount = view.querySelector("#resetPlayCount").checked;
-                        Helpers.updateUserPluginConfiguration(config);
+                        await ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        loadPage(view, params);
                     });
-                }
-            );
+                });
+
             view.querySelector("#resetPlayCountHelp").addEventListener("click",
                 function () {
                     Helpers.showInfo("Reset Play Count", "When computing the user watch data, reset the playcount to the default value (typically 1), and show Administrators as watched for every video. This settings resets to false after the Reset has occured.");
@@ -95,12 +92,12 @@
 
             view.querySelector("#showLastRunInfo").addEventListener("click",
                 function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then( async function (config) {
                         config.systemSettings.showLastRunInfo = view.querySelector("#showLastRunInfo").checked;
-                        Helpers.updateUserPluginConfiguration(config);
+                        await ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        loadPage(view, params);
                     });
-                }
-            );
+                });
             view.querySelector("#showLastRunInfoHelp").addEventListener("click",
                 function () {
                     Helpers.showInfo("Show Last Run Info", "Each page will show a summary of each analysis' last run");
@@ -108,19 +105,20 @@
 
             view.querySelector("#resetDBState").addEventListener("click",
                 function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then( function (config) {
                         config.systemSettings.resetDBState = view.querySelector("#resetDBState").checked;
-                        Helpers.updateUserPluginConfiguration(config);
+                        await ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        loadPage(view, params);
                     });
-                }
-            );
+                })
             view.querySelector("#resetDBStateHelp").addEventListener("click",
                 function () {
                     Helpers.showInfo("Reset Database State", "Next time any analysis or reporting is done, recompute the database state. This settings resets to false after the Reset has occured");
                 });
+
             view.querySelector("#numMostActive").addEventListener("input",
                 function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
+                    Helpers.getUserPluginConfig().then( function (config) {
                         const parsed = parseInt(view.querySelector("#numMostActive").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
@@ -136,12 +134,12 @@
 
             view.querySelector("#showUnknownDVProfiles").addEventListener("click",
                 function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then( function (config) {
                         config.systemSettings.showUnknownDVProfiles = view.querySelector("#showUnknownDVProfiles").checked;
-                        Helpers.updateUserPluginConfiguration(config);
+                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
                     });
-                }
-            );
+                });
+
             view.querySelector("#showUnknownDVProfilesHelp").addEventListener("click",
                 function () {
                     Helpers.showInfo("Show Unknown Dolby Vision Profile Count", "Normally unknown Dolby Vision Profiles are hidden, checking this option will display the count of unknown Dolby Vision profiles.");
@@ -149,17 +147,16 @@
 
             view.querySelector("#showAllResolutions").addEventListener("click",
                 function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then( function (config) {
                         config.systemSettings.showAllResolutions = view.querySelector("#showAllResolutions").checked;
-                        Helpers.updateUserPluginConfiguration(config);
+                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
                     });
-                }
-            );
+                });
             view.querySelector("#showAllResolutionsHelp").addEventListener("click",
                 function () {
                     Helpers.showInfo("Show All Resolutions", "Normally only resolutions in use are show, checking this option will display all resolutions.");
                 });
-         };
+        };
     }
 );
 
