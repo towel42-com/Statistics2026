@@ -43,7 +43,7 @@
 
             view.querySelector("#pageIntro").innerHTML = "<b>Status of the Statistics 2026 system</b>";
 
-            ApiClient.getPluginConfiguration(Helpers.pluginId).then(
+            Helpers.getUserPluginConfig().then(
                 function (config) {
                     loadInfoAsync(view, config);
                 }
