@@ -21,25 +21,42 @@ namespace Statistics2026.Data
                 return;
             }
 
+            CancellationToken token = _CancellationToken.GetValueOrDefault();
+            token.ThrowIfCancellationRequested();
+
             SetProgress( 0 );
 
-            ConcurrentDictionary<string, Person> allActors = [];
+            Dictionary<string, Person> allActors = [];
             for( int ii = 0; ii < videoList.Count; ++ii )
             {
                 if( ( ii % 50 ) == 0 )
-                    await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+                {
+                    await YieldIfHighPriorityActiveAsync( token ).ConfigureAwait( false );
+                    token.ThrowIfCancellationRequested();
+                }
 
                 Video video = videoList[ ii ];
+                if( video == null )
+                    continue;
+
                 Person[] actors = EmbyHelperFuncs.GetActorsForVideo( video, LibraryManager() );
+                if( actors == null )
+                    continue;
+
                 foreach( Person actor in actors )
                 {
                     if( actor != null )
                     {
-                        allActors.TryAdd( actor.Id.ToString(), actor );
+                        string actorId = actor.Id.ToString();
+                        if( !allActors.ContainsKey( actorId ) )
+                        {
+                            allActors.Add( actorId, actor );
+                        }
                     }
                 }
             }
 
+            token.ThrowIfCancellationRequested();
 
             double count = allActors.Count;
             int completedCount = 0;
@@ -47,37 +64,46 @@ namespace Statistics2026.Data
             List<SQLCmdDef> sqlCmds = [];
             sqlCmds.Add( GetDeleteAllInvalidCmd( allActors.Keys.ToList(), "People", "ItemId" ) );
 
-            using( _ = new AutoTimer( $"    Analyze People - Getting Commands", Logger() ) )
+            if( allActors.Count != 0 )
             {
-                foreach( Person actor in allActors.Values )
+                using( _ = new AutoTimer( $"    Analyze People - Getting Commands", Logger() ) )
                 {
-                    if( ( completedCount % 200 ) == 0 )
-                        await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+                    foreach( Person actor in allActors.Values )
+                    {
+                        if( ( completedCount % 200 ) == 0 )
+                        {
+                            await YieldIfHighPriorityActiveAsync( token ).ConfigureAwait( false );
+                            token.ThrowIfCancellationRequested();
+                        }
 
-                    if( actor == null )
-                        continue;
+                        if( actor == null )
+                            continue;
 
-                    SQLCmdDef? cmd = AddPerson( actor );
-                    if( cmd == null )
-                        continue;
-                    sqlCmds.Add( cmd! );
+                        SQLCmdDef? cmd = AddPerson( actor );
+                        if( cmd == null )
+                            continue;
+                        sqlCmds.Add( cmd! );
 
-                    _CancellationToken?.ThrowIfCancellationRequested();
+                        token.ThrowIfCancellationRequested();
 
-                    int currProgress = Interlocked.Increment( ref completedCount );
-                    SetProgress( 80.0 * ( 1.0 * currProgress ) / count );
-                    Logger().Debug( $"    Processed Person ({currProgress} of {count}) - {actor.Name}" );
+                        int currProgress = Interlocked.Increment( ref completedCount );
+                        SetProgress( 80.0 * currProgress / count );
+                        Logger().Debug( $"    Processed Person ({currProgress} of {count}) - {actor.Name}" );
+                    }
                 }
             }
 
-            using( _ = new AutoTimer( $"    Analyze Media - Executing Commands", Logger() ) )
+            token.ThrowIfCancellationRequested();
+
+            using( _ = new AutoTimer( $"    Analyze People - Executing Commands", Logger() ) )
             {
                 SetProgress( 80 );
                 await ExecuteCommandsAsync( sqlCmds ).ConfigureAwait( false );
                 SetProgress( 100 );
-                Logger().Debug( $"Finished Media Analysis" );
+                Logger().Debug( $"Finished People Analysis" );
             }
         }
+
 
         public SQLCmdDef? AddPerson( Person person )
         {
