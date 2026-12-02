@@ -1326,7 +1326,7 @@ define([
             let table = null;
             let isInitialLoad = true;
             let isApplyingSavedState = false;
-            let skipNextAjax = false;
+            let pendingSavedState = null;
 
             const configPromise = getUserPluginConfig().then(function (config) {
                 return getSavedTabulatorOptions(config, baseId);
@@ -1347,29 +1347,16 @@ define([
                 placeholder: 'No records found',
                 columns: columns,
                 ajaxRequestFunc: async function (url, config, reqParams) {
-                    if (skipNextAjax) {
-                        skipNextAjax = false;
-                        return {
-                            last_page: table ? table.getPageMax() : 1,
-                            data: table ? table.getData() : []
-                        };
-                    }
-
                     let effectivePageSize = reqParams.size;
                     let effectiveSort = reqParams.sort;
 
+                    // On the very first load, fetch saved config before querying the server
                     if (isInitialLoad) {
                         isInitialLoad = false;
                         const saved = await configPromise;
 
                         if (saved.paginationSize) {
                             effectivePageSize = saved.paginationSize;
-                            if (table && table.getPageSize() !== saved.paginationSize) {
-                                isApplyingSavedState = true;
-                                skipNextAjax = true;
-                                table.setPageSize(saved.paginationSize);
-                                isApplyingSavedState = false;
-                            }
                         }
 
                         if (saved.initialSort && saved.initialSort.length > 0) {
@@ -1379,12 +1366,11 @@ define([
                                     dir: saved.initialSort[0].dir
                                 }
                             ];
-                            if (table) {
-                                isApplyingSavedState = true;
-                                skipNextAjax = true;
-                                table.setSort(saved.initialSort[0].column, saved.initialSort[0].dir);
-                                isApplyingSavedState = false;
-                            }
+                        }
+
+                        // Queue UI indicator update until AFTER this data load completes
+                        if (saved.paginationSize || (saved.initialSort && saved.initialSort.length > 0)) {
+                            pendingSavedState = saved;
                         }
                     }
 
@@ -1432,6 +1418,27 @@ define([
 
             table.on('tableBuilt', function () {
                 attachTopScrollbar(container, table);
+            });
+
+            // Sync Tabulator's UI sort arrow & page size dropdown after the initial request finishes
+            table.on('dataLoaded', function () {
+                if (!pendingSavedState) {
+                    return;
+                }
+                const saved = pendingSavedState;
+                pendingSavedState = null;
+
+                isApplyingSavedState = true;
+                try {
+                    if (saved.paginationSize && table.getPageSize() !== saved.paginationSize) {
+                        table.setPageSize(saved.paginationSize);
+                    }
+                    if (saved.initialSort && saved.initialSort.length > 0) {
+                        table.setSort(saved.initialSort[0].column, saved.initialSort[0].dir);
+                    }
+                } finally {
+                    isApplyingSavedState = false;
+                }
             });
 
             table.on('dataSorting', function (sorters) {
