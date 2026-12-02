@@ -133,6 +133,9 @@ namespace Statistics2026.Configuration
             {
                 foreach( string location in searchLocations )
                 {
+                    if( location.IsNullOrWhiteSpace() )
+                        continue;
+
                     hash = ( hash * 23 ) + location.GetHashCode();
                 }
             }
@@ -144,6 +147,8 @@ namespace Statistics2026.Configuration
             {
                 foreach( string location in CollectionFiltersForMissingMovies )
                 {
+                    if( location.IsNullOrWhiteSpace() )
+                        continue;
                     hash = ( hash * 23 ) + location.GetHashCode();
                 }
             }
@@ -254,6 +259,8 @@ namespace Statistics2026.Configuration
             {
                 foreach( string location in searchLocations )
                 {
+                    if( location.IsNullOrWhiteSpace() )
+                        continue;
                     hash = ( hash * 23 ) + location.GetHashCode();
                 }
             }
