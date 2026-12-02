@@ -460,7 +460,6 @@ namespace Statistics2026.Utilities
             Results = new Dictionary<string, TmdbStreamingProviderRegion>();
         }
 
-        static readonly object _padlock = new();
         public AddStreamingProvidersInfo GetProvidersAndSqlForProviders()
         {
             Dictionary<string, HashSet<int>> currServiceMap = [];

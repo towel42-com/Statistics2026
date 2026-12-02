@@ -14,7 +14,7 @@ namespace Statistics2026.Utilities
     {
         private static ConcurrentDictionary<(string, bool isUserVideo, bool minimal), MediaInfo> sMediaInfoCache = [];
         private static DateTimeOffset? DateCacheCreated = null;
-        private static object _padlock = new object();
+        private static object _mediaInfoPadlock = new object();
 
         private static string KeyForVideo( Video video )
         {
@@ -55,7 +55,7 @@ namespace Statistics2026.Utilities
 
         private static MediaInfo? GetCachedValue( Video video, bool minimalOnly )
         {
-            lock( _padlock )
+            lock( _mediaInfoPadlock )
             {
                 if( DateCacheCreated == null || DateCacheCreated.Value.AddHours( 24 * 7 ) < DateTimeOffset.Now )
                 {
