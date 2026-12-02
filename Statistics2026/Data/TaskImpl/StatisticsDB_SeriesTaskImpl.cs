@@ -5,7 +5,6 @@ using MediaBrowser.Model.Configuration;
 using MediaBrowser.Model.Providers;
 using ServiceStack;
 using SQLitePCL.pretty;
-using Statistics2026.Responses;
 using Statistics2026.Utilities;
 using System.Collections.Concurrent;
 
@@ -88,11 +87,24 @@ namespace Statistics2026.Data
             (ConcurrentDictionary<string, SeriesInfo>? seriesInfoMap, List<object>? validSeriesIds) = await ComputeSeriesInfoAsync( seriesList ).ConfigureAwait( false );
 
             var sqlCmds = new List<SQLCmdDef>();
-            sqlCmds.Add( GetDeleteAllInvalidCmd( seriesList.ConvertAll( item => (BaseItem)item ), "Series", "ItemId" ) );
-            sqlCmds.AddRange( await UpdateSeriesFilterAsync().ConfigureAwait( false ) );
 
+            List<User> users = EmbyHelperFuncs.GetAllUsers( _embyInterfaces );
             int completedCount = 0;
+            foreach( User user in users )
+            {
+                sqlCmds = await UpdateSeriesFilterAsync( user, false ).ConfigureAwait( false );
+                await ExecuteCommandsAsync( sqlCmds, false ).ConfigureAwait( false );
+                sqlCmds.Clear();
+                SetProgress( 100.0*completedCount/users.Count() );
+                CancellationToken?.ThrowIfCancellationRequested();
+                completedCount++;
+            }
 
+            completedCount = 0;
+            SetProgress( 0 );
+
+            sqlCmds.Clear();
+            sqlCmds.Add( GetDeleteAllInvalidCmd( seriesList.ConvertAll( item => (BaseItem)item ), "Series", "ItemId" ) );
             using( var timer = new AutoTimer( $"    Analyze Series - Getting Commands", Logger() ) )
             {
                 using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim();

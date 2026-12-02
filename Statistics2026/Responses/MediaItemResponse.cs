@@ -103,7 +103,6 @@ namespace Statistics2026.Responses
         {
             ParentIds = [];
 
-
             bool useList = parentInfo.Count > 1;
 
             string sortBy = string.Empty;
@@ -111,7 +110,9 @@ namespace Statistics2026.Responses
             foreach( (string id, string name, string sortName, string displayText, string url) currParentInfo in parentInfo )
             {
                 ParentIds.Add( currParentInfo.id );
-                sortBy += "_" + currParentInfo.sortName;
+                if( !sortBy.IsEmpty() )
+                    sortBy += "_";
+                sortBy += currParentInfo.sortName;
 
                 string currUrl = currParentInfo.url;
                 string currText = currParentInfo.displayText;
@@ -377,7 +378,7 @@ namespace Statistics2026.Responses
 
             List<(string id, string name, string sortName, string displayText, string url)>? parentInfo = await GetParentInfoAsync( user, parentInfoJSON, isEpisode ).ConfigureAwait( false );
 
-            if( parentInfo == null )
+            if( parentInfo == null || parentInfo.Count == 0 )
             {
                 if( isEpisode != null )
                     return null;

@@ -92,6 +92,7 @@ namespace Statistics2026
                 _taskManager = taskManager,
                 _userDataManager = userDataManager,
                 _userManager = userManager,
+                _sessionContext = null
             };
             _tableDefs = new TableDefs( _embyInterfaces );
 
@@ -157,7 +158,7 @@ namespace Statistics2026
 
         private string? _serverId { get; set; } = null;
 
-        private static readonly object _padlock = new();
+        private static readonly object _pluginPadlock = new();
 
         public string? ServerId
         {
@@ -171,6 +172,7 @@ namespace Statistics2026
         } // set when a embyInterfaces is constructed
 
         public override string Name => StaticName;
+        public override string ConfigurationFileName => "Statistics2026.xml";
 
         public override string Description => "Get the statistics for your media collection";
 

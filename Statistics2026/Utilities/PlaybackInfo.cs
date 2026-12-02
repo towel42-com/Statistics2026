@@ -161,7 +161,7 @@ namespace Statistics2026.Utilities
 
         public async Task LoadPlaybackStateAsync( EmbyInterfaces embyInterfaces )
         {
-            Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( embyInterfaces, GetType().Name ).ConfigureAwait( false );
+            Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( embyInterfaces, null, GetType().Name ).ConfigureAwait( false );
             await using( db.ConfigureAwait( false ) )
             {
                 long? totalTicksPlayed = await db.GetTotalTicksPlayedAsync( UserId, ItemId ).ConfigureAwait( false );
@@ -186,7 +186,7 @@ namespace Statistics2026.Utilities
                 return;
 
             TotalTicksPlayed += SessionCurrTickPos.Value - SessionStartTickPos.Value;
-            Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( embyInterfaces, GetType().Name ).ConfigureAwait( false );
+            Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( embyInterfaces, null, GetType().Name ).ConfigureAwait( false );
             await using( db.ConfigureAwait( false ) )
             {
                 await db.UpdateTotalTicksPlayedAsync( UserId, ItemId, TotalTicksPlayed ).ConfigureAwait( false );

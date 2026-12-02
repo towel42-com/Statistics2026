@@ -2,15 +2,18 @@
     'baseView',
     'loading',
     'mainTabsManager',
+    'toast',
     ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_UserPages_UserHelpers.js'),
     ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_Helpers.js'),
+    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_SeriesFilter.js'),
+    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_CollectionFilter.js'),
     'emby-input',
     'emby-button',
     'emby-checkbox',
     'emby-scroller',
     'emby-select'
 ],
-    function (BaseView, loading, mainTabsManager, UserPageHelpers, Helpers) {
+    function (BaseView, loading, mainTabsManager, toast, UserPageHelpers, Helpers, SeriesFilter, CollectionFilter) {
         'use strict';
 
         function loadPage(view, params) {
@@ -31,18 +34,32 @@
             );
         }
 
+        function debounce(func, delay) {
+            let timeout;
+            return function (...args) {
+                clearTimeout(timeout);
+                timeout = setTimeout(() => func.apply(this, args), delay);
+            };
+        }
+
         return function (view, params) {
+            let seriesFilterWidget = null;
+            let collectionFilterWidget = null;
+
             view.addEventListener('viewshow', async function (e) {
                 Helpers.initTabSystem(view, UserPageHelpers.getTabHierarchy, UserPageHelpers.getRelativeTabPageUrl);
 
-                let configValid = await Helpers.CheckForValidConfig();
-                if (!configValid) {
-                    view.querySelector(`#lastRunInfo`).style.display = 'none';
-                    loading.hide();
-                    return;
-                }
-
                 loadPage(view, params);
+
+                if (!seriesFilterWidget) {
+                    seriesFilterWidget = new SeriesFilter(view, '#seriesFilter');
+                }
+                seriesFilterWidget.load();
+
+                if (!collectionFilterWidget) {
+                    collectionFilterWidget = new CollectionFilter(view, '#collectionFilter');
+                }
+                collectionFilterWidget.load();
             });
 
             view.addEventListener('viewhide', function (e) {
@@ -50,7 +67,14 @@
             });
 
             view.addEventListener('viewdestroy', function (e) {
-
+                if (seriesFilterWidget) {
+                    seriesFilterWidget.destroy();
+                    seriesFilterWidget = null;
+                }
+                if (collectionFilterWidget) {
+                    collectionFilterWidget.destroy();
+                    collectionFilterWidget = null;
+                }
             });
 
             view.querySelector("#showImages").addEventListener("click",

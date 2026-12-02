@@ -64,7 +64,8 @@ namespace Statistics2026.Services
                    ISessionManager sessionManager,
                    IHttpClient httpClient,
                    IAuthenticationRepository authenticationRepository,
-                   INotificationManager notificationManager
+                   INotificationManager notificationManager,
+                   ISessionContext sessionContext
                 ) : base(
                        fileSystem,
                        libraryManager,
@@ -80,14 +81,15 @@ namespace Statistics2026.Services
                        sessionManager,
                        httpClient,
                        authenticationRepository,
-                       notificationManager
+                       notificationManager,
+                       sessionContext
                     )
         {
         }
 
         public Task<object> Get( GetMovie request )
         {
-            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async (timer,db) =>
+            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer,db) =>
             {
                 StatGen.EStatisticType whichStatistic = request.whichStatistic;
                 timer.Text += $" - {whichStatistic}";
@@ -102,7 +104,7 @@ namespace Statistics2026.Services
 
         public Task<object> Get( GetSeries request )
         {
-            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async (timer,db) =>
+            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer,db) =>
             {
                 StatGen.EStatisticType whichStatistic = request.whichStatistic;
                 timer.Text += $" - {whichStatistic}";
@@ -117,7 +119,7 @@ namespace Statistics2026.Services
 
         public Task<object> Get( GetEpisode request )
         {
-            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async (timer,db) =>
+            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer,db) =>
             {
                 StatGen.EStatisticType whichStatistic = request.whichStatistic;
                 timer.Text += $" - {whichStatistic}";

@@ -4,6 +4,7 @@ using MediaBrowser.Controller;
 using MediaBrowser.Controller.Configuration;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Net;
 using MediaBrowser.Controller.Notifications;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Controller.Security;
@@ -71,8 +72,9 @@ namespace Statistics2026.Utilities
         public required ITaskManager? _taskManager = null;
         public required IUserDataManager? _userDataManager = null;
         public required IUserManager? _userManager = null;
+        public required ISessionContext? _sessionContext = null;
 
-        [MemberNotNullWhen( true, nameof( _authenticationRepository ) )]
+        [ MemberNotNullWhen( true, nameof( _authenticationRepository ) )]
         public IAuthenticationRepository AuthenticationRepository()
         {
             CheckIsValidWithThrow();

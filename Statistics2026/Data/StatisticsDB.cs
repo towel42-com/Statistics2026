@@ -7,6 +7,7 @@ using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Logging;
+using MediaBrowser.Model.Services;
 using ServiceStack;
 using SQLitePCL.pretty;
 using Statistics2026.Utilities;
@@ -37,12 +38,11 @@ namespace Statistics2026.Data
         private IDatabaseConnection? Connection { get; set; } = null;
         public CancellationToken? CancellationToken { get; set; } = null;
         public IProgress<double>? Progress { get; set; } = null;
-        private static int _activeHighPriorityRequests;
-
+        private IRequest? _CurrRequest { get; set; } = null;
 
         private class DBInitiator
         {
-            public async Task<Statistics2026DB> InitAsync( EmbyInterfaces? embyInterfaces, string instanceLocation )
+            public async Task<Statistics2026DB> InitAsync( EmbyInterfaces? embyInterfaces, IRequest? request, string instanceLocation )
             {
                 if( embyInterfaces == null )
                     throw new ArgumentNullException( "EmbyInterfaces is null." );
@@ -52,7 +52,7 @@ namespace Statistics2026.Data
 
                 await SQLCmdDef.LockDBAsync( async () =>
                 {
-                    retVal = new Statistics2026DB( embyInterfaces, instanceLocation );
+                    retVal = new Statistics2026DB( embyInterfaces, request, instanceLocation );
 
                     retVal.dbStatusMessage( "New Instance Created" );
                     Plugin.Instance?.Configuration.UpdateBuildDateAndVersionInfo();
@@ -65,7 +65,12 @@ namespace Statistics2026.Data
                 if( retVal == null )
                     throw new Exception( "Problem getting db instance" );
 
-                await retVal.ComputeDBStateAsync().ConfigureAwait( false );
+                bool? stateComputed = await retVal.ComputeDBStateAsync().ConfigureAwait( false );
+                while ( stateComputed != null && stateComputed.Value == false )
+                {
+                    await Task.Delay( 5000 ).ConfigureAwait( false ); // 5,000 milliseconds = 5 seconds
+                    stateComputed = await retVal.ComputeDBStateAsync().ConfigureAwait( false );
+                }
 
                 return retVal;
             }
@@ -111,78 +116,8 @@ namespace Statistics2026.Data
                 return newFileName;
             }
 
-            private void MoveConfigFile( Statistics2026DB db )
-            {
-                string version = Assembly.GetExecutingAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split( '+' ).FirstOrDefault() ?? String.Empty;
-
-                string currConfigXml = Path.Combine( db.ConfigManager().ApplicationPaths.PluginConfigurationsPath, $"Statistics2026.{version}.xml" );
-                if( File.Exists( currConfigXml ) )
-                {
-                    return;
-                }
-
-                int count = 0;
-                string prevConfigXml = string.Empty;
-                do
-                {
-                    string[] versionParts = version.Split( '.' );
-                    int pos = versionParts.Count() - 1;
-                    bool carry = false;
-                    while( pos >= 0 )
-                    {
-                        if( !int.TryParse( versionParts[ pos ], out int currValue ) )
-                            return;
-
-                        if( carry )
-                        {
-                            if( currValue > 0 )
-                            {
-                                currValue--;
-                                carry = false;
-                            }
-                        }
-                        else if( currValue > 0 )
-                        {
-                            currValue--;
-                            carry = false;
-                        }
-                        else
-                            carry = true;
-                        versionParts[ pos ] = currValue.ToString();
-
-                        if( carry == false )
-                            break;
-                        pos--;
-                    }
-
-                    string prevVersion = versionParts.Join( "." );
-                    prevConfigXml = Path.Combine( db.ConfigManager().ApplicationPaths.PluginConfigurationsPath, $"Statistics2026.{prevVersion}.xml" );
-                    version = prevVersion;
-                    count++;
-                } while( count <= 5 && !prevConfigXml.IsEmpty() && !File.Exists( prevConfigXml ) );
-
-                if( File.Exists( prevConfigXml ) )
-                {
-                    try
-                    {
-                        db.Logger().Info( "Xml config file does not exist, previous does" );
-                        File.Move( prevConfigXml, currConfigXml );
-                        db.Logger().Info( "   Moved successfully" );
-                    }
-                    catch( IOException ex )
-                    {
-                        db.Logger().Error( $"   Failed to be moved - {ex.Message}" );
-                    }
-                    catch( UnauthorizedAccessException ex )
-                    {
-                        db.Logger().Error( $"   Failed to be moved - Check Permissions - {ex.Message}" );
-                    }
-                }
-            }
-
             private void CreateConnection( Statistics2026DB db )
             {
-                MoveConfigFile( db );
                 string newFileName = moveDBFromOldLocation( db );
                 CreateConnection( db, newFileName );
             }
@@ -230,19 +165,20 @@ namespace Statistics2026.Data
             }
         };
 
-        public async static Task<Statistics2026DB> GetInstanceAsync( EmbyInterfaces? embyInterfaces, string instanceLocation )
+        public async static Task<Statistics2026DB> GetInstanceAsync( EmbyInterfaces? embyInterfaces, IRequest? request, string instanceLocation )
         {
             DBInitiator dbInit = new();
-            Statistics2026DB retVal = await dbInit.InitAsync( embyInterfaces, instanceLocation ).ConfigureAwait( false );
+            Statistics2026DB retVal = await dbInit.InitAsync( embyInterfaces, request, instanceLocation ).ConfigureAwait( false );
             return retVal;
         }
 
-        private Statistics2026DB( EmbyInterfaces embyInterfaces, string instanceLocation )
+        private Statistics2026DB( EmbyInterfaces embyInterfaces, IRequest? request, string instanceLocation )
         {
             _embyInterfaces = embyInterfaces ?? throw new ArgumentNullException( "embyInterfaces is null." );
 #if DEBUG_DB
             _DBConnLogger = embyInterfaces.LogManager().GetLogger( "Statistics2026 - DBMonitor" );
 #endif
+            _CurrRequest = request;
             _instanceLocation = instanceLocation;
         }
 
@@ -424,7 +360,7 @@ namespace Statistics2026.Data
         {
             _currentTask = runningTask;
             SetCancellationToken( cancellationToken, progress );
-            return TableDefs().CreateTablesAsync( reset ? TableDef.EAction.eRecreate : TableDef.EAction.eCreate, cancellationToken, value => { progress?.Report( value ); } );
+            return TableDefs().CreateTablesAsync( reset ? TableDef.EAction.eRecreate : TableDef.EAction.eCreate, this, cancellationToken, value => { progress?.Report( value ); } );
         }
 
         public void ResetCancellationToken()
@@ -583,8 +519,12 @@ namespace Statistics2026.Data
                 if( withTransaction )
                 {
                     try
-                    { connection.Execute( "ROLLBACK;" ); }
-                    catch { }
+                    { 
+                        connection.Execute( "ROLLBACK;" );
+                    }
+                    catch 
+                    {
+                    }
                 }
                 throw;
             }
@@ -607,9 +547,9 @@ namespace Statistics2026.Data
             return ExecuteCommandAsync( new SQLCmdDef( cmd ), null, false );
         }
 
-        public async Task<bool> ColumnExistsAsync( string tableName, string columnName )
+        public async Task<(bool exists, bool isPrimaryKey)> ColumnExistsAsync( string tableName, string columnName )
         {
-            string sql = $"SELECT 1 FROM pragma_table_info(@TableName) WHERE name=@ColumnName";
+            string sql = $"SELECT 1, pk FROM pragma_table_info(@TableName) WHERE name=@ColumnName";
             List<(string name, object? value)> parameters =
                 [
                     ("@TableName", tableName),
@@ -617,16 +557,22 @@ namespace Statistics2026.Data
                 ];
 
             bool exists = false;
+            bool isPK = false;
 
             await ExecuteCommandAsync( new SQLCmdDef( sql, parameters ), statement =>
             {
                 IResultSet row = statement.Current;
+
                 long value = row.GetInt64( 0 );
                 exists = value != 0;
+
+                value = row.GetInt64( 1 );
+                isPK = value != 0;
+
                 return Task.FromResult( true );
             } ).ConfigureAwait( false );
 
-            return exists;
+            return (exists, isPK);
         }
 
         public async Task<bool> TableExistsAsync( string tableName )
@@ -653,7 +599,7 @@ namespace Statistics2026.Data
             return runtime.ToLongString();
         }
 
-        public async Task ValidateTablesAsync( List<string> tables, Func<string, List<string>> getColumnsFunc, Func<string, bool> validationRequiresDataFunc, Func<string, bool>? additionalNeedsDataFunc, Action<bool, bool> updateDBState )
+        public async Task ValidateTablesAsync( List<string> tables, Func<string, List<TableColDef>> getColumnsFunc, Func<string, bool> validationRequiresDataFunc, Func<string, bool>? additionalNeedsDataFunc, Action<bool, bool> updateDBState )
         {
             if( tables.IsNullOrEmpty() )
             {
@@ -664,14 +610,18 @@ namespace Statistics2026.Data
             bool aTableMissing = false;
             bool aColumnMissing = false;
             bool aTableNeedsData = false;
+            bool aTableNeedsRebuild = false;
             foreach( string tableName in tables )
             {
+                await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+
                 bool tableMissing = !( await TableExistsAsync( tableName ).ConfigureAwait( false ) );
                 bool columnMissing = false;
                 bool tableNeedsData = false;
+                bool tableNeedsRebuild = false;
                 if( !tableMissing )
                 {
-                    (columnMissing, tableNeedsData) = await ValidateTableAsync( tableName, getColumnsFunc( tableName ), validationRequiresDataFunc, additionalNeedsDataFunc ).ConfigureAwait( false );
+                    (columnMissing, tableNeedsData, tableNeedsRebuild) = await ValidateTableAsync( tableName, getColumnsFunc( tableName ), validationRequiresDataFunc, additionalNeedsDataFunc ).ConfigureAwait( false );
                 }
                 else
                 {
@@ -695,19 +645,26 @@ namespace Statistics2026.Data
                 aTableMissing = aTableMissing || tableMissing;
                 aColumnMissing = aColumnMissing || columnMissing;
                 aTableNeedsData = aTableNeedsData || tableNeedsData;
+                aTableNeedsRebuild = aTableNeedsRebuild || tableNeedsRebuild;
                 if( aTableMissing && aTableNeedsData && aColumnMissing )
                     break;
             }
 
-            updateDBState( aTableMissing || aColumnMissing, aTableNeedsData );
+            updateDBState( aTableMissing || aColumnMissing || aTableNeedsRebuild, aTableNeedsData );
         }
 
-        public async Task<(bool columnMissing, bool dataMissing)> ValidateTableAsync( string tableName, List<string> columns, Func<string, bool> validationRequiresDataFunc, Func<string, bool>? additionalNeedsDataFunc )
+        public async Task<(bool columnMissing, bool dataMissing, bool needsTableRebuild)> ValidateTableAsync( string tableName, List<TableColDef> columns, Func<string, bool> validationRequiresDataFunc, Func<string, bool>? additionalNeedsDataFunc )
         {
             bool columnMissing = false;
-            foreach( string columnName in columns )
+            bool tableNeedsRebuilding = false;
+            foreach( TableColDef currCol in columns )
             {
-                columnMissing = columnMissing || !( await ColumnExistsAsync( tableName, columnName ).ConfigureAwait( false ) );
+                if( currCol.DeprecatedColumn )
+                    continue;
+
+                (bool exists, bool isPK) = await ColumnExistsAsync( tableName, currCol.Name ).ConfigureAwait( false );
+                columnMissing = columnMissing || !exists;
+                tableNeedsRebuilding = tableNeedsRebuilding || ( isPK != currCol.IsPrimaryIndex );
             }
 
             bool validationRequiresData = validationRequiresDataFunc( tableName );
@@ -728,7 +685,7 @@ namespace Statistics2026.Data
                 tableNeedsData = tableNeedsData || ( ( additionalNeedsDataFunc != null ) && additionalNeedsDataFunc( tableName ) );
             }
 
-            return (columnMissing, tableNeedsData);
+            return (columnMissing, tableNeedsData, tableNeedsRebuilding);
         }
 
         static public SQLCmdDef CreateSQLCmdDef( string sql, string paramListName, List<object> paramList )
@@ -767,11 +724,15 @@ namespace Statistics2026.Data
             return Connection != null;
         }
 
+        private static int _activeHighPriorityRequests;
+        private static readonly AsyncLocal<int> _currentFlowHighPriorityDepth = new AsyncLocal<int>();
+
         // Wrap your IService endpoint handlers with:
         // using (Statistics2026DB.EnterHighPriorityScope()) { ... }
         public static IDisposable EnterHighPriorityScope()
         {
             Interlocked.Increment( ref _activeHighPriorityRequests );
+            _currentFlowHighPriorityDepth.Value++;
             return new HighPriorityScope();
         }
 
@@ -782,9 +743,49 @@ namespace Statistics2026.Data
             {
                 if( Interlocked.Exchange( ref _disposed, 1 ) == 0 )
                 {
+                    _currentFlowHighPriorityDepth.Value--;
                     Interlocked.Decrement( ref _activeHighPriorityRequests );
                 }
             }
+        }
+
+        // Wrap ComputeDBStateAsync() (or call inside it) with:
+        // using (Statistics2026DB.PauseHighPriorityScope()) { ... }
+        public static IDisposable PauseHighPriorityScope()
+        {
+            int suspendedDepth = _currentFlowHighPriorityDepth.Value;
+            if( suspendedDepth <= 0 )
+                return NoopDisposable.Instance;
+
+            Interlocked.Add( ref _activeHighPriorityRequests, -suspendedDepth );
+            _currentFlowHighPriorityDepth.Value = 0;
+            return new PausedHighPriorityScope( suspendedDepth );
+        }
+
+        private sealed class PausedHighPriorityScope : IDisposable
+        {
+            private readonly int _restoredDepth;
+            private int _disposed;
+
+            public PausedHighPriorityScope( int restoredDepth )
+            {
+                _restoredDepth = restoredDepth;
+            }
+
+            public void Dispose()
+            {
+                if( Interlocked.Exchange( ref _disposed, 1 ) == 0 )
+                {
+                    _currentFlowHighPriorityDepth.Value += _restoredDepth;
+                    Interlocked.Add( ref _activeHighPriorityRequests, _restoredDepth );
+                }
+            }
+        }
+
+        private sealed class NoopDisposable : IDisposable
+        {
+            public static readonly NoopDisposable Instance = new NoopDisposable();
+            public void Dispose() { }
         }
 
         private async Task YieldIfHighPriorityActiveAsync()

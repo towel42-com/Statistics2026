@@ -272,9 +272,13 @@ namespace Statistics2026.Data
             return retVal;
         }
 
-        public async Task<QueryResult<MediaItemResponse>> GetCollectionTableResponseAsync( User? user, TabulatorTableOptions tableOptions )
+        public async Task<QueryResult<MediaItemResponse>> GetCollectionTableResponseAsync( TabulatorTableOptions tableOptions )
         {
             if( _embyInterfaces == null )
+                return new QueryResult<MediaItemResponse>();
+
+            User? user = GetCurrentUser();
+            if( user == null )
                 return new QueryResult<MediaItemResponse>();
 
             string orderByClause = BuildCollectionOrderByClause( tableOptions.SortBy, tableOptions.SortOrder );
@@ -370,9 +374,13 @@ namespace Statistics2026.Data
             return $"SortName COLLATE NOCASE {direction}";
         }
 
-        public async Task<QueryResult<MediaItemResponse>> GetSeriesTableResponseAsync( User? user, TabulatorTableOptions tableOptions )
+        public async Task<QueryResult<MediaItemResponse>> GetSeriesTableResponseAsync( TabulatorTableOptions tableOptions )
         {
             if( _embyInterfaces == null )
+                return new QueryResult<MediaItemResponse>();
+
+            User? user = GetCurrentUser();
+            if( user == null )
                 return new QueryResult<MediaItemResponse>();
 
             string orderByClause = BuildSeriesOrderByClause( tableOptions.SortBy, tableOptions.SortOrder );
@@ -537,10 +545,21 @@ namespace Statistics2026.Data
             return conditions;
         }
 
+        public User? GetCurrentUser()
+        {
+            if( _CurrRequest == null || _embyInterfaces == null )
+                return null;
 
-        public async Task<QueryResult<MediaItemResponse>> GetMediaTableResponseAsync( User? user, EWhichMediaList whichMedia, TabulatorTableOptions tableOptions )
+            return EmbyHelperFuncs.GetCurrentUser( _CurrRequest, _embyInterfaces );
+        }
+
+        public async Task<QueryResult<MediaItemResponse>> GetMediaTableResponseAsync( EWhichMediaList whichMedia, TabulatorTableOptions tableOptions )
         {
             if( _embyInterfaces == null )
+                return new QueryResult<MediaItemResponse>();
+
+            User? user = GetCurrentUser();
+            if( user == null )
                 return new QueryResult<MediaItemResponse>();
 
             List<string> sqlCmds = [];
@@ -567,18 +586,17 @@ namespace Statistics2026.Data
 
             if( ( whichMedia & EWhichMediaList.eEpisodes ) != 0 && Plugin.Instance?.Configuration != null )
             {
-                whereClauses.Add(
-                    "NOT EXISTS (" +
-                    "  SELECT 1 FROM SeriesFilterList sfl" +
-                    "  WHERE sfl.SeriesId = ParentId" +
-                    "    AND (" +
-                    "      sfl.TrackSeries = 0" +
+                List<string> filterWhereSubClauses = new List<string>() { "sfl.SeriesId = ParentId" };
+                filterWhereSubClauses.Add( $"sfl.UserId = @UserId" );
+                filterWhereSubClauses.Add(
+                    "         ( sfl.TrackSeries = 0 ) " +
                     "      OR (SeasonNum = 0 AND sfl.TrackSpecials = 0)" +
                     "      OR (sfl.MinSeason > 0 AND SeasonNum < sfl.MinSeason)" +
-                    "      OR (sfl.MaxSeason > 0 AND SeasonNum > sfl.MaxSeason)" +
-                    "    )" +
-                    ")"
-                );
+                    "      OR (sfl.MaxSeason > 0 AND SeasonNum > sfl.MaxSeason)" );
+
+                string filterWhereClause = $"NOT EXISTS (SELECT 1 FROM SeriesFilterList sfl{HelperFuncs.JoinWhereClauses( filterWhereSubClauses )})";
+                whereClauses.Add( filterWhereClause );
+                filterParams.Add( ("@UserId", user.Id.ToString()) );
             }
             else if( ( whichMedia & EWhichMediaList.eMovies ) != 0 && ( whichMedia & EWhichMediaList.eMissing ) != 0 )
             {

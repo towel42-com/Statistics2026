@@ -44,7 +44,8 @@ namespace Statistics2026.Services
                    ISessionManager sessionManager,
                    IHttpClient httpClient,
                    IAuthenticationRepository authenticationRepository,
-                   INotificationManager notificationManager
+                   INotificationManager notificationManager,
+                   ISessionContext sessionContext
                 ) : base(
                        fileSystem,
                        libraryManager,
@@ -60,14 +61,15 @@ namespace Statistics2026.Services
                        sessionManager,
                        httpClient,
                        authenticationRepository,
-                       notificationManager
+                       notificationManager,
+                       sessionContext
                     )
         {
         }
 
         public Task<object> Get( GetTVSeriesProgress request )
         {
-            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, async ( timer, db ) =>
+            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer, db ) =>
             {
                 string userName = request.user;
                 User? user = EmbyHelperFuncs.GetUserByName( userName, _embyInterfaces );

@@ -59,9 +59,7 @@ define([
             }
 
             if (response.DBIsRunning && response.DBStateOK) {
-                const title = "Analysis is running";
-                const message = "Statistical analysis is currently running on the server.  Information may be out of date."
-                showInfo(title, message, true);
+                toast('Statistical analysis is currently running on the server.  Information may be out of date.');
                 return true;
             }
 
@@ -733,17 +731,9 @@ define([
             });
         }
 
-        /**
-         * Simplified wrapper for showing a quick informational alert.
-         * @param {string} title The dialog header text.
-         * @param {string} message The alert body content.
-         * @param {boolean} [isHtml=false] True to parse string as HTML, false to treat as plain text.
-         * @returns {Promise<boolean>}
-         */
         function showInfo(title, message, isHtml = false) {
             let htmlContent = message;
 
-            // If not explicit HTML, safely escape text to prevent accidental rendering bugs or vulnerabilities
             if (!isHtml) {
                 const div = document.createElement('div');
                 div.textContent = message;
@@ -757,15 +747,6 @@ define([
             });
         }
 
-        /**
-         * Advanced Emby dialog framework engine supporting auto-sizing HTML content.
-         * @param {Object} options Configuration parameters.
-         * @param {string} options.title The dialog header text.
-         * @param {string} options.html The raw HTML string markup to inject.
-         * @param {string} [options.confirmText='OK'] Label text for the submit button.
-         * @param {string} [options.cancelText] Optional label text to enable a secondary cancel button.
-         * @returns {Promise<boolean>} Resolves to true if confirmed, false if cancelled/closed.
-         */
         function showInfoEx(options = {}) {
             return new Promise(function (resolve) {
                 let isResolved = false;
@@ -804,7 +785,6 @@ define([
                 containerDiv.innerHTML = dialogTemplate.trim();
                 const targetDialog = containerDiv.querySelector('.dialog');
 
-                // Inject title and body separately so unclosed tags in options.html cannot break the footer
                 targetDialog.querySelector('.dialogTitle').textContent = options.title || 'Notification';
                 targetDialog.querySelector('.dialogContent').innerHTML = options.html || '';
 
@@ -874,9 +854,7 @@ define([
 
             sortDirections.get(tableId).set(columnIndex, currentDirection);
 
-            // Reset indicator classes on all headers
             table.querySelectorAll("th").forEach(th => th.classList.remove("asc", "desc"));
-            // Add current sorting indicator class to the active header
             table.querySelectorAll("th")[columnIndex].classList.add(currentDirection);
 
             getUserPluginConfig().then(function (config) {
@@ -885,8 +863,8 @@ define([
                 let found = false;
                 config.TableSortEntries.forEach(entry => {
                     if (entry.TableId == baseId) {
-                        entry.ColumnName = columnName;
-                        entry.AscDesc = currentDirection;
+                        entry.SortBy = columnName;
+                        entry.SortOrder = currentDirection;
                         found = true;
                     }
                 });
@@ -894,8 +872,8 @@ define([
                 if (!found) {
                     config.TableSortEntries.push({
                         TableId: baseId,
-                        ColumnName: columnName,
-                        AscDesc: currentDirection
+                        SortBy: columnName,
+                        SortOrder: currentDirection
                     });
                 }
                 updateUserPluginConfiguration(config);
@@ -922,7 +900,6 @@ define([
 
                     let diff = 0;
                     if (dataType === 'number') {
-                        // Strip out currency symbols or non-numeric formatting characters if present
                         const numA = parseFloat(cellA.replace(/[^0-9.-]+/g, ""));
                         const numB = parseFloat(cellB.replace(/[^0-9.-]+/g, ""));
                         diff = currentDirection === 'asc' ? numA - numB : numB - numA;
@@ -946,7 +923,7 @@ define([
                         const valB = inputB ? (inputB.checked ? 1 : 0) : 0;
 
                         diff = currentDirection === 'asc' ? valA - valB : valB - valA;
-                    } else { //if (dataType == 'string') {
+                    } else {
                         diff = currentDirection === 'asc'
                             ? cellA.localeCompare(cellB)
                             : cellB.localeCompare(cellA);
@@ -985,7 +962,6 @@ define([
             container.addEventListener("click", (event) => {
                 const target = event.target;
 
-                // 1. Prevent expanding if clicking an optional metric box
                 const clickableMetric = target.closest(".is-clickable");
                 if (clickableMetric) {
                     event.stopPropagation();
@@ -993,18 +969,15 @@ define([
                     return;
                 }
 
-                // 2. Handle structural collapsible summary row click
                 const mainRow = target.closest(".clickable-row");
                 if (!mainRow)
                     return;
 
-                // Secure Navigation: Search down the dynamic virtual DOM node
                 let detailRow = mainRow.nextElementSibling;
                 while (detailRow && !detailRow.classList.contains("detail-row")) {
                     detailRow = detailRow.nextElementSibling;
                 }
 
-                // Toggle state classes to match Section 5 CSS styles
                 if (detailRow) {
                     mainRow.classList.toggle("open");
                     detailRow.classList.toggle("show");
@@ -1013,7 +986,6 @@ define([
         }
 
         function getRequestedConfigurationPageName() {
-            // 1. Check hash query string first (standard Emby SPA route: #!/configurationpage?name=Statistics2026_Pages_Movies)
             const hash = window.location.hash || '';
             const hashQueryIndex = hash.indexOf('?');
             if (hashQueryIndex !== -1) {
@@ -1024,7 +996,6 @@ define([
                 }
             }
 
-            // 2. Fallback to standard window.location.search (?name=Statistics2026_Pages_Movies)
             const searchParams = new URLSearchParams(window.location.search || '');
             return searchParams.get('name') || '';
         }
@@ -1034,7 +1005,6 @@ define([
             const subTabsWrapper = root.querySelector('#dynamicSubTabs');
             const contentPrimary = root.querySelector('.content-primary');
 
-            // Find the currently visible active tab inside .skinHeader
             const allActiveTopTabs = document.querySelectorAll('.skinHeader .emby-tab-button-active');
             let activeTopTab = null;
             for (let ii = 0; ii < allActiveTopTabs.length; ii++) {
@@ -1050,14 +1020,12 @@ define([
                 return;
             }
 
-            // Reset margin first to measure natural width cleanly
             subTabsWrapper.style.setProperty('margin-left', '0px', 'important');
 
             const topTabRect = activeTopTab.getBoundingClientRect();
             const containerRect = contentPrimary.getBoundingClientRect();
             const subBarWidth = subTabsWrapper.getBoundingClientRect().width;
 
-            // Ignore measurements if the view is hidden (display: none)
             if (containerRect.width === 0 || topTabRect.width === 0) {
                 return;
             }
@@ -1066,15 +1034,12 @@ define([
                 ? Math.min(headerSlider.getBoundingClientRect().right, containerRect.right)
                 : containerRect.right;
 
-            // Default: align left edge of sub-tabs with left edge of active main tab
             let offsetLeft = topTabRect.left - containerRect.left;
 
-            // If left-aligning overflows past the right edge, align right edge with active main tab's right edge
             if (topTabRect.left + subBarWidth > headerRight) {
                 offsetLeft = topTabRect.right - subBarWidth - containerRect.left;
             }
 
-            // Clamp within .content-primary bounds so it never clips off either edge
             const maxOffset = Math.max(0, containerRect.width - subBarWidth);
             offsetLeft = Math.max(0, Math.min(offsetLeft, maxOffset));
 
@@ -1113,10 +1078,8 @@ define([
                 return getTabsForHierarchy(hierarchy);
             }
 
-            // 1. Set Row 1 (Emby Header Tabs)
             mainTabsManager.setTabs(view, activeGroupIndex, getTabs);
 
-            // 2. Build Row 2 inside .content-primary
             const contentPrimary = view.querySelector('.content-primary');
             if (!contentPrimary) {
                 return;
@@ -1132,7 +1095,6 @@ define([
                 return;
             }
 
-            // Read live colors from the currently visible top header tab bar
             const allHeaderSliders = document.querySelectorAll('.skinHeader .emby-tabs-slider');
             let headerSlider = null;
             for (let ii = 0; ii < allHeaderSliders.length; ii++) {
@@ -1204,7 +1166,6 @@ define([
             subTabsWrapper.appendChild(slider);
             contentPrimary.insertBefore(subTabsWrapper, contentPrimary.firstChild);
 
-            // Clean up any previous observers/listeners on this view
             if (view._subTabResizeObserver) {
                 view._subTabResizeObserver.disconnect();
             }
@@ -1277,7 +1238,6 @@ define([
             topScrollInner.className = 'tabulator-top-scrollbar-inner';
             topScroll.appendChild(topScrollInner);
 
-            // Insert directly above the column header bar
             header.parentNode.insertBefore(topScroll, header);
 
             let isSyncing = false;
@@ -1308,6 +1268,53 @@ define([
             window.addEventListener('resize', syncWidth);
         }
 
+        function saveTableSortEntry(baseId, updates) {
+            getUserPluginConfig().then(function (config) {
+                if (!config.TableSortEntries) {
+                    config.TableSortEntries = [];
+                }
+
+                let entry = config.TableSortEntries.find(function (item) {
+                    return item.TableId === baseId;
+                });
+
+                if (!entry) {
+                    entry = { TableId: baseId };
+                    config.TableSortEntries.push(entry);
+                }
+
+                Object.assign(entry, updates);
+                updateUserPluginConfiguration(config);
+            });
+        }
+
+        function getSavedTabulatorOptions(config, baseId) {
+            const savedOptions = {};
+            if (!config || !config.TableSortEntries) {
+                return savedOptions;
+            }
+
+            const entry = config.TableSortEntries.find(function (item) {
+                return item.TableId === baseId;
+            });
+
+            if (entry) {
+                if (entry.PageSize && entry.PageSize > 0) {
+                    savedOptions.paginationSize = entry.PageSize;
+                }
+                if (entry.SortBy) {
+                    savedOptions.initialSort = [
+                        {
+                            column: entry.SortBy,
+                            dir: (entry.SortOrder || '').toLowerCase() === 'descending' ? 'desc' : 'asc'
+                        }
+                    ];
+                }
+            }
+
+            return savedOptions;
+        }
+
         function loadTabulatorTable(view, baseId, endpoint, columns, getExtraParamsFn, customOptions) {
             const selector = `#${baseId}_table`;
             const container = view.querySelector(selector);
@@ -1315,6 +1322,17 @@ define([
                 console.error(`loadTabulatorTable: Could not find container '${selector}' in view`, view);
                 return null;
             }
+
+            let table = null;
+            let isInitialLoad = true;
+            let isApplyingSavedState = false;
+            let pendingSavedState = null;
+
+            const configPromise = getUserPluginConfig().then(function (config) {
+                return getSavedTabulatorOptions(config, baseId);
+            }).catch(function () {
+                return {};
+            });
 
             const defaultOptions = {
                 ajaxURL: endpoint,
@@ -1328,15 +1346,42 @@ define([
                 layout: 'fitDataFill',
                 placeholder: 'No records found',
                 columns: columns,
-                ajaxRequestFunc: function (url, config, reqParams) {
+                ajaxRequestFunc: async function (url, config, reqParams) {
+                    let effectivePageSize = reqParams.size;
+                    let effectiveSort = reqParams.sort;
+
+                    // On the very first load, fetch saved config before querying the server
+                    if (isInitialLoad) {
+                        isInitialLoad = false;
+                        const saved = await configPromise;
+
+                        if (saved.paginationSize) {
+                            effectivePageSize = saved.paginationSize;
+                        }
+
+                        if (saved.initialSort && saved.initialSort.length > 0) {
+                            effectiveSort = [
+                                {
+                                    field: saved.initialSort[0].column,
+                                    dir: saved.initialSort[0].dir
+                                }
+                            ];
+                        }
+
+                        // Queue UI indicator update until AFTER this data load completes
+                        if (saved.paginationSize || (saved.initialSort && saved.initialSort.length > 0)) {
+                            pendingSavedState = saved;
+                        }
+                    }
+
                     const queryParams = {
-                        StartIndex: (reqParams.page - 1) * reqParams.size,
-                        Limit: reqParams.size
+                        StartIndex: (reqParams.page - 1) * effectivePageSize,
+                        Limit: effectivePageSize
                     };
 
-                    if (reqParams.sort && reqParams.sort.length > 0) {
-                        queryParams.SortBy = reqParams.sort[0].field;
-                        queryParams.SortOrder = reqParams.sort[0].dir === 'desc' ? 'Descending' : 'Ascending';
+                    if (effectiveSort && effectiveSort.length > 0) {
+                        queryParams.SortBy = effectiveSort[0].field;
+                        queryParams.SortOrder = effectiveSort[0].dir === 'desc' ? 'Descending' : 'Ascending';
                     }
 
                     if (reqParams.filter && reqParams.filter.length > 0) {
@@ -1351,29 +1396,72 @@ define([
                             queryParams.Filters = JSON.stringify(filterMap);
                         }
                     }
+
                     if (getExtraParamsFn !== undefined && typeof getExtraParamsFn === 'function') {
                         Object.assign(queryParams, getExtraParamsFn(reqParams));
                     }
 
                     const apiUrl = ApiClient.getUrl(endpoint, queryParams);
+                    const response = await ApiClient.getJSON(apiUrl);
 
-                    return ApiClient.getJSON(apiUrl).then(function (response) {
-                        // Supports both Emby QueryResult { Items, TotalRecordCount } or raw array fallback
-                        const items = Array.isArray(response) ? response : (response.Items || []);
-                        const totalCount = Array.isArray(response) ? response.length : (response.TotalRecordCount || 0);
+                    const items = Array.isArray(response) ? response : (response.Items || []);
+                    const totalCount = Array.isArray(response) ? response.length : (response.TotalRecordCount || 0);
 
-                        return {
-                            last_page: Math.max(1, Math.ceil(totalCount / reqParams.size)),
-                            data: items
-                        };
-                    });
+                    return {
+                        last_page: Math.max(1, Math.ceil(totalCount / effectivePageSize)),
+                        data: items
+                    };
                 }
             };
 
-            const table = new Tabulator(container, Object.assign({}, defaultOptions, customOptions || {}));
+            table = new Tabulator(container, Object.assign({}, defaultOptions, customOptions || {}));
+
             table.on('tableBuilt', function () {
                 attachTopScrollbar(container, table);
             });
+
+            // Sync Tabulator's UI sort arrow & page size dropdown after the initial request finishes
+            table.on('dataLoaded', function () {
+                if (!pendingSavedState) {
+                    return;
+                }
+                const saved = pendingSavedState;
+                pendingSavedState = null;
+
+                isApplyingSavedState = true;
+                try {
+                    if (saved.paginationSize && table.getPageSize() !== saved.paginationSize) {
+                        table.setPageSize(saved.paginationSize);
+                    }
+                    if (saved.initialSort && saved.initialSort.length > 0) {
+                        table.setSort(saved.initialSort[0].column, saved.initialSort[0].dir);
+                    }
+                } finally {
+                    isApplyingSavedState = false;
+                }
+            });
+
+            table.on('dataSorting', function (sorters) {
+                if (isApplyingSavedState) {
+                    return;
+                }
+                if (sorters && sorters.length > 0) {
+                    saveTableSortEntry(baseId, {
+                        SortBy: sorters[0].field,
+                        SortOrder: sorters[0].dir === 'desc' ? 'Descending' : 'Ascending'
+                    });
+                }
+            });
+
+            table.on('pageSizeChanged', function (pageSize) {
+                if (isApplyingSavedState) {
+                    return;
+                }
+                saveTableSortEntry(baseId, {
+                    PageSize: pageSize
+                });
+            });
+
             return table;
         }
 

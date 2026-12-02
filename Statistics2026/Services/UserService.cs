@@ -109,7 +109,8 @@ namespace Statistics2026.Services
                    ISessionManager sessionManager,
                    IHttpClient httpClient,
                    IAuthenticationRepository authenticationRepository,
-                   INotificationManager notificationManager
+                   INotificationManager notificationManager,
+                   ISessionContext sessionContext
                 ) : base(
                        fileSystem,
                        libraryManager,
@@ -125,14 +126,15 @@ namespace Statistics2026.Services
                        sessionManager,
                        httpClient,
                        authenticationRepository,
-                       notificationManager
+                       notificationManager,
+                       sessionContext   
                     )
         {
         }
 
         public Task<object> Get( GetUserCount request )
         {
-            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async (timer,db) =>
+            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer,db) =>
             {
                 StatCard groupData = await db.UserCountAsync().ConfigureAwait( false );
                 if( groupData == null )
@@ -145,7 +147,7 @@ namespace Statistics2026.Services
 
         public Task<object> Get( GetMostActiveUsers request )
         {
-            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async (timer,db) =>
+            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer,db) =>
             {
                 StatCard groupData = await db.MostActiveUsersAsync().ConfigureAwait( false );
                 if( groupData == null )
@@ -160,7 +162,7 @@ namespace Statistics2026.Services
 
         public Task<object> Get( GetLeastWatchedMovies request )
         {
-            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async (timer,db) =>
+            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer,db) =>
             {
                 StatCard groupData = await db.WatchedMediaAsync( null, true, EMediaType.eMovie ).ConfigureAwait( false );
                 if( groupData == null )
@@ -173,7 +175,7 @@ namespace Statistics2026.Services
 
         public Task<object> Get( GetMostWatchedMovies request )
         {
-            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async (timer,db) =>
+            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer,db) =>
             {
                 string userName = request.user;
                 User? user = EmbyHelperFuncs.GetUserByName( userName, _embyInterfaces );
@@ -191,7 +193,7 @@ namespace Statistics2026.Services
 
         public Task<object> Get( GetMostWatchedMoviesNoUser request )
         {
-            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async (timer,db) =>
+            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer,db) =>
             {
                 StatCard groupData = await db.WatchedMediaAsync( null, false, EMediaType.eMovie ).ConfigureAwait( false );
                 if( groupData == null )
@@ -204,7 +206,7 @@ namespace Statistics2026.Services
 
         public Task<object> Get( GetLeastWatchedShows request )
         {
-            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async (timer,db) =>
+            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer,db) =>
             {
                 StatCard groupData = await db.WatchedMediaAsync( null, true, EMediaType.eSeries ).ConfigureAwait( false );
                 if( groupData == null )
@@ -217,7 +219,7 @@ namespace Statistics2026.Services
 
         public Task<object> Get( GetTotalTimeWatched request )
         {
-            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async (timer,db) =>
+            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer,db) =>
             {
                 string userName = request.user;
                 User? user = EmbyHelperFuncs.GetUserByName( userName, _embyInterfaces );
@@ -243,7 +245,7 @@ namespace Statistics2026.Services
 
         public Task<object> Get( GetTotalWatchableTime request )
         {
-            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async (timer,db) =>
+            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer,db) =>
             {
                 string userName = request.user;
                 User? user = EmbyHelperFuncs.GetUserByName( userName, _embyInterfaces );
@@ -269,7 +271,7 @@ namespace Statistics2026.Services
 
         public Task<object> Get( GetLastSeen request )
         {
-            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async (timer,db) =>
+            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer,db) =>
             {
                 string userName = request.user;
                 User? user = EmbyHelperFuncs.GetUserByName( userName, _embyInterfaces );
