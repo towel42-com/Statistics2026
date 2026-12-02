@@ -14,7 +14,7 @@
         'use strict';
 
         const baseId = 'collection_results';
-        const baseUrl = "Statistics2026/collection_list";
+        const baseUrl = "Statistics2026/collection_table";
         const lastRunArray = ["MediaAnalysis", "CollectionAnalysis"];
 
         return function (view, params) {
@@ -80,17 +80,6 @@
             }
 
             async function loadTableData() {
-                const configValid = await Helpers.CheckForValidConfig();
-                if (!configValid) {
-                    view.querySelector(`#lastRunInfo`).style.display = 'none';
-                    const statusEl = view.querySelector(`#${baseId}_status`);
-                    if (statusEl) {
-                        statusEl.style.display = 'none';
-                    }
-                    loading.hide();
-                    return;
-                }
-
                 if (!table) {
                     table = Helpers.loadTabulatorTable(
                         view,

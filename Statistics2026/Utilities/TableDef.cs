@@ -1,7 +1,5 @@
 ﻿using ServiceStack;
-using System;
-using System.Collections.Generic;
-using System.Linq;
+using Statistics2026.Data;
 
 namespace Statistics2026.Utilities
 {
@@ -251,12 +249,12 @@ namespace Statistics2026.Utilities
                 first = false;
             }
             sql += $")\n";
-            if( !primaryIndexColumnName.IsEmpty())
+            if( !primaryIndexColumnName.IsEmpty() )
             {
-                sql += 
+                sql +=
                     $"ON CONFLICT({primaryIndexColumnName})\n" +
                     "DO";
-                if ( doNothingOnConflict )
+                if( doNothingOnConflict )
                     sql += " NOTHING\n";
                 else
                 {
@@ -292,7 +290,7 @@ namespace Statistics2026.Utilities
             return dropTable( Name );
         }
 
-        public List<SQLCmdDef> GetSQLCommands( EAction action, List<(string name, object? value)>? parameters=null )
+        public List<SQLCmdDef> GetSQLCommands( EAction action, List<(string name, object? value)>? parameters = null )
         {
             var retVal = new List<SQLCmdDef>();
             switch( action )
@@ -340,6 +338,55 @@ namespace Statistics2026.Utilities
             }
 
             return retVal;
+        }
+
+        public async Task<bool> TableNeedsRebuildAsync( Statistics2026DB db )
+        {
+            bool tableNeedsRebuilding = false;
+            foreach( TableColDef currCol in Columns )
+            {
+                if( currCol.DeprecatedColumn )
+                    continue;
+
+                (bool exists, bool isPK) = await db.ColumnExistsAsync( Name, currCol.Name ).ConfigureAwait( false );
+                tableNeedsRebuilding = tableNeedsRebuilding || ( isPK != currCol.IsPrimaryIndex );
+                if( tableNeedsRebuilding )
+                    break;
+            }
+            return tableNeedsRebuilding;
+        }
+
+        public List<SQLCmdDef> RebuildTable()
+        {
+            List<SQLCmdDef> cmds = [];
+            cmds.Add( new SQLCmdDef( $"ALTER TABLE {Name} RENAME TO {Name}_old" ) );
+
+            List<SQLCmdDef> sqlCmds = GetSQLCommands( TableDef.EAction.eCreate );
+            int indexPos = -1;
+            for( int ii = 0; ii < sqlCmds.Count; ++ii )
+            {
+                SQLCmdDef cmd = sqlCmds[ ii ];
+                if( ( indexPos == -1 ) && cmd.Statement.StartsWith( "CREATE INDEX" ) )
+                {
+                    indexPos = ii;
+                }
+                cmds.Add( cmd );
+            }
+
+            List<TableColDef> columnDefs = Columns;
+            List<string> columnNames = [];
+            foreach( TableColDef colDef in columnDefs )
+            {
+                if( colDef.DeprecatedColumn )
+                    continue;
+                columnNames.Add( colDef.Name );
+            }
+            string allColumns = columnNames.Join( ", " );
+
+            cmds.Insert( indexPos, new SQLCmdDef( $"INSERT INTO {Name} ({allColumns}) SELECT {allColumns} from {Name}_old" ) );
+            cmds.Insert( indexPos + 1, new SQLCmdDef( $"DROP TABLE {Name}_old" ) );
+
+            return cmds;
         }
 
         public TableDef( TableDef other )

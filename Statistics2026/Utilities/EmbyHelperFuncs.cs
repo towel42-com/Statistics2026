@@ -8,10 +8,12 @@ using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Net;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Querying;
+using MediaBrowser.Model.Services;
 using ServiceStack;
 using Statistics2026.Data;
 using Statistics2026.Features;
@@ -1027,6 +1029,22 @@ namespace Statistics2026.Utilities
             }
 
             return retVal;
+        }
+
+        public static User? GetCurrentUser( IRequest? request, EmbyInterfaces embyInterfaces )
+        {
+            if( request == null )
+            {
+                return null;
+            }
+
+            User? user = embyInterfaces._sessionContext?.GetUser( request ) ?? null;
+            if( user == null )
+            {
+                return null;
+            }
+
+            return user;
         }
     }
 }

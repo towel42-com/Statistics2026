@@ -1,47 +1,76 @@
 ﻿using MediaBrowser.Controller.Entities;
-using MediaBrowser.Model.Querying;
 using Statistics2026.Utilities;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace Statistics2026.Data
 {
     public sealed partial class Statistics2026DB
     {
-        private async Task ComputeDBStateAsync()
+        private static readonly SemaphoreSlim _dbStateSemaphore = new SemaphoreSlim( 1, 1 );
+        private static readonly AsyncLocal<bool> _inComputeDBState = new AsyncLocal<bool>();
+
+        private async Task<bool?> ComputeDBStateAsync()
         {
-            CheckIsValid( ECheckLevel.eInit );
-
-            if( !Plugin.Instance!.Configuration.systemSettings.resetDBState && Plugin.Instance!.DBStateInitialized() )
-                return;
-
-            Plugin.Instance.ResetDBState();
-
-            List<string> tableNames = TableDefs().tableNames();
-
-            await ValidateTablesAsync( tableNames,
-                tableName =>
+            using( PauseHighPriorityScope() )
+            {
+                if( _inComputeDBState.Value )
                 {
-                    return TableDefs().getTableDef( tableName )?.ColumnNames() ?? [];
-                },
-                tableName =>
-                {
-                    return TableDefs().getTableDef( tableName )?.ValidationRequiresData ?? false;
-                },
-                null,
-                ( createTableNeeded, initDataNeeded ) =>
-                {
-                    Plugin.Instance.SetDBState( EDBState.eSystemTablesCreated, !createTableNeeded );
-                    Plugin.Instance.SetDBState( EDBState.eSystemDataInitialized, !initDataNeeded );
+                    throw new InvalidOperationException(
+                        $"Re-entrant deadlock in ComputeDBStateAsync!\nCall stack:\n{Environment.StackTrace}" );
                 }
-            ).ConfigureAwait( false );
 
-            await ComputeUserDataDBStateAsync().ConfigureAwait( false );
+                CheckIsValid( ECheckLevel.eInit );
 
-            Plugin.Instance!.Configuration.systemSettings.resetDBState = false;
-            Statistics2026.Plugin.Instance.UpdateConfiguration( Plugin.Instance!.Configuration );
+                if( !Plugin.Instance!.Configuration.systemSettings.resetDBState && Plugin.Instance!.DBStateInitialized() )
+                    return null;
+
+                await _dbStateSemaphore.WaitAsync().ConfigureAwait( false );
+                _inComputeDBState.Value = true;
+
+                try
+                {
+                    if( !Plugin.Instance!.Configuration.systemSettings.resetDBState && Plugin.Instance!.DBStateInitialized() )
+                        return null;
+
+                    Plugin.Instance.ResetDBState();
+
+                    List<string> tableNames = TableDefs().tableNames();
+
+                    await ValidateTablesAsync( tableNames,
+                        tableName =>
+                        {
+                            return TableDefs().getTableDef( tableName )?.Columns ?? [];
+                        },
+                        tableName =>
+                        {
+                            return TableDefs().getTableDef( tableName )?.ValidationRequiresData ?? false;
+                        },
+                        null,
+                        ( createTableNeeded, initDataNeeded ) =>
+                        {
+                            Plugin.Instance.SetDBState( EDBState.eSystemTablesCreated, !createTableNeeded );
+                            Plugin.Instance.SetDBState( EDBState.eSystemDataInitialized, !initDataNeeded );
+                        }
+                    ).ConfigureAwait( false );
+
+                    await ComputeUserDataDBStateAsync().ConfigureAwait( false );
+
+                    Plugin.Instance!.Configuration.systemSettings.resetDBState = false;
+                    Statistics2026.Plugin.Instance.UpdateConfiguration( Plugin.Instance!.Configuration );
+                    return true;
+                }
+                catch
+                {
+                    Plugin.Instance.ResetDBState();
+                    return false;
+                }
+                finally
+                {
+                    _inComputeDBState.Value = false;
+                    _dbStateSemaphore.Release();
+                }
+            }
         }
+
 
         private async Task ComputeUserDataDBStateAsync()
         {
@@ -64,7 +93,7 @@ namespace Statistics2026.Data
             await ValidateTablesAsync( tableNames,
                 tableName =>
                 {
-                    return TableDefs().UserMediaUsageColumnNames();
+                    return TableDefs().UserMediaUsageColumnDefs();
                 },
                 tableName =>
                 {

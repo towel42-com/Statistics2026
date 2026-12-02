@@ -11,9 +11,19 @@ namespace Statistics2026.Configuration
     public class SortEntry
     {
         public string TableId { get; set; } = string.Empty;
-        public string ColumnName { get; set; } = string.Empty;
-        public string AscDesc { get; set; } = string.Empty;
+        public string SortBy { get; set; } = string.Empty;
+        public string SortOrder { get; set; } = string.Empty;
         public string ExtraFilter { get; set; } = string.Empty;
+        public int PageSize { get; set; } = 0;
+
+        public SortEntry Clone() => new()
+        {
+            TableId = TableId,
+            SortBy = SortBy,
+            SortOrder = SortOrder,
+            ExtraFilter = ExtraFilter,
+            PageSize = PageSize
+        };
     }
 
     public class SystemSettings
@@ -123,6 +133,9 @@ namespace Statistics2026.Configuration
             {
                 foreach( string location in searchLocations )
                 {
+                    if( location.IsNullOrWhiteSpace() )
+                        continue;
+
                     hash = ( hash * 23 ) + location.GetHashCode();
                 }
             }
@@ -134,6 +147,8 @@ namespace Statistics2026.Configuration
             {
                 foreach( string location in CollectionFiltersForMissingMovies )
                 {
+                    if( location.IsNullOrWhiteSpace() )
+                        continue;
                     hash = ( hash * 23 ) + location.GetHashCode();
                 }
             }
@@ -244,6 +259,8 @@ namespace Statistics2026.Configuration
             {
                 foreach( string location in searchLocations )
                 {
+                    if( location.IsNullOrWhiteSpace() )
+                        continue;
                     hash = ( hash * 23 ) + location.GetHashCode();
                 }
             }
@@ -513,7 +530,7 @@ namespace Statistics2026.Configuration
             }
             return retVal;
         }
-        
+
         public static void CopyData( this IDataForConfig target, IDataForConfig dataSource )
         {
             if( target == null || dataSource == null )
@@ -528,6 +545,19 @@ namespace Statistics2026.Configuration
             target.movieSettings.CopyData( dataSource.movieSettings );
             target.tvSettings.CopyData( dataSource.tvSettings );
             target.userReportSettings.CopyData( dataSource.userReportSettings );
+        }
+
+        public static void CopyData( this UserConfig target, UserConfig dataSource )
+        {
+            if( target == null || dataSource == null )
+            {
+                return;
+            }
+
+            ( (IDataForConfig)target ).CopyData( dataSource );
+
+            target.TableSortEntries = [];
+            target.TableSortEntries.AddRange( dataSource.TableSortEntries.Select( entry => entry.Clone() ) );
         }
     }
 
@@ -565,9 +595,13 @@ namespace Statistics2026.Configuration
             UserConfig retVal = UserConfigs.FirstOrDefault( u => u.UserId == user.Id.ToString() );
             if( retVal == null )
             {
-                retVal = new UserConfig { UserId = user.Id.ToString() };
+                retVal = new UserConfig { UserId = user.Id.ToString(), UserName = user.Name };
                 UserConfigs.Add( retVal );
                 retVal.CopyData( this );
+            }
+            else if( retVal.UserName.IsNullOrWhiteSpace() )
+            {
+                retVal.UserName = user.Name;
             }
 
             return retVal;
@@ -581,7 +615,7 @@ namespace Statistics2026.Configuration
             bool found = false;
             for( int ii = 0; ii < UserConfigs.Count; ++ii )
             {
-                if ( UserConfigs[ ii ].UserId == user.Id.ToString() )
+                if( UserConfigs[ ii ].UserId == user.Id.ToString() )
                 {
                     found = true;
                     UserConfigs[ ii ] = config;
@@ -609,6 +643,7 @@ namespace Statistics2026.Configuration
     public class UserConfig : IDataForConfig
     {
         public string UserId { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
         public List<SortEntry> TableSortEntries { get; set; } = [];
 
         public string BuildDate { get; set; } = string.Empty;
@@ -621,4 +656,3 @@ namespace Statistics2026.Configuration
         public UserReportSettings userReportSettings { get; set; } = new();
     }
 }
-

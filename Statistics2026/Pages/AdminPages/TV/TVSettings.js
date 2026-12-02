@@ -1,9 +1,11 @@
 ﻿define([
     'mainTabsManager',
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js')
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js'),
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_SeriesFilter.js'),
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_SearchLocations.js')
 ],
-    function (mainTabsManager, AdminHelpers, Helpers) {
+    function (mainTabsManager, AdminHelpers, Helpers, SeriesFilter, SearchLocations) {
         'use strict';
 
         function stripSuffixFromList(str, suffixes) {
@@ -16,13 +18,10 @@
         }
 
         function loadPage(view, params) {
-            ApiClient.getPluginConfiguration(Helpers.pluginId).then(
+            Helpers.getUserPluginConfig().then(
                 function (config) {
                     view.querySelector("#numDaysFutureForMissing").value = config.tvSettings.numDaysFutureForMissing;
                     view.querySelector("#showSearchTheMovieDB").checked = config.tvSettings.showSearchTheMovieDB;
-
-                    const searchLocations = config.tvSettings.searchLocations || [];
-                    view.querySelector("#searchLocations").value = searchLocations.join('\n');
 
                     view.querySelector("#showFilteredMissingSummaries").checked = config.tvSettings.showFilteredMissingSummaries;
                     view.querySelector("#reportOnMissingSpecials").checked = config.tvSettings.reportOnMissingSpecials;
@@ -39,153 +38,6 @@
             );
         }
 
-        function getSeriesFilterTabulatorColumns(onItemChanged) {
-            return [
-                {
-                    title: "Series Name (Year)",
-                    field: "SeriesName",
-                    sorter: "string",
-                    hozAlign: "left",
-                    vertAlign: "middle",
-                    headerFilter: "input",
-                    headerFilterPlaceholder: "Filter Series...",
-                    tooltip: function (e, cell) {
-                        const item = cell.getRow().getData();
-                        return item.PremiereYear && item.PremiereYear > 0
-                            ? `${item.Name} (${item.PremiereYear})`
-                            : item.Name;
-                    },
-                    formatter: function (cell) {
-                        const item = cell.getRow().getData();
-                        const yearString = (item.PremiereYear && item.PremiereYear > 0)
-                            ? `(${item.PremiereYear})`
-                            : "";
-
-                        const wrapper = document.createElement("span");
-                        wrapper.style.fontWeight = "500";
-                        wrapper.innerHTML = `${item.Name} <span style="opacity: 0.6; font-size: 0.9em; margin-left: 4px;">${yearString}</span>`;
-                        return wrapper;
-                    }
-                },
-                {
-                    title: "Track Series?",
-                    field: "TrackSeries",
-                    sorter: "boolean",
-                    hozAlign: "left",
-                    vertAlign: "middle",
-                    headerFilter: "list",
-                    headerFilterParams: { values: { "": "All", "1": "Yes", "0": "No" } },
-                    formatter: function (cell) {
-                        const item = cell.getRow().getData();
-                        const label = document.createElement("label");
-                        label.className = "emby-checkbox-label";
-                        label.innerHTML = `
-            <input is="emby-checkbox" type="checkbox" class="seriesfilter-trackseries" ${item.TrackSeries ? "checked" : ""} />
-            <span class="checkboxLabel">${item.TrackSeries ? "Yes" : "No"}</span>
-        `;
-
-                        const checkbox = label.querySelector("input");
-                        const textSpan = label.querySelector(".checkboxLabel");
-
-                        checkbox.addEventListener("change", function () {
-                            item.TrackSeries = checkbox.checked;
-                            textSpan.textContent = item.TrackSeries ? "Yes" : "No";
-                            if (typeof onItemChanged === "function") {
-                                onItemChanged(item, "TrackSeries");
-                            }
-                        });
-
-                        return label;
-                    }
-                },
-                {
-                    title: "Track Specials?",
-                    field: "TrackSpecials",
-                    sorter: "boolean",
-                    hozAlign: "left",
-                    vertAlign: "middle",
-                    headerFilter: "list",
-                    headerFilterParams: { values: { "": "All", "1": "Yes", "0": "No" } },
-                    formatter: function (cell) {
-                        const item = cell.getRow().getData();
-                        const label = document.createElement("label");
-                        label.className = "emby-checkbox-label";
-                        label.innerHTML = `
-            <input is="emby-checkbox" type="checkbox" class="seriesfilter-trackspecials" ${item.TrackSpecials ? "checked" : ""} />
-            <span class="checkboxLabel">${item.TrackSpecials ? "Yes" : "No"}</span>
-        `;
-
-                        const checkbox = label.querySelector("input");
-                        const textSpan = label.querySelector(".checkboxLabel");
-
-                        checkbox.addEventListener("change", function () {
-                            item.TrackSpecials = checkbox.checked;
-                            textSpan.textContent = item.TrackSpecials ? "Yes" : "No";
-                            if (typeof onItemChanged === "function") {
-                                onItemChanged(item, "TrackSpecials");
-                            }
-                        });
-
-                        return label;
-                    }
-                },
-                {
-                    title: "Min Season Number",
-                    field: "MinSeason",
-                    headerSort: false,
-                    hozAlign: "left",
-                    vertAlign: "middle",
-                    formatter: function (cell) {
-                        const item = cell.getRow().getData();
-                        const maxAttr = item.NumSeasons ? `max="${item.NumSeasons}"` : "";
-                        const valAttr = (item.MinSeason !== undefined && item.MinSeason !== -1) ? `value="${item.MinSeason}"` : "";
-
-                        const wrapper = document.createElement("div");
-                        wrapper.style.width = "100%";
-                        wrapper.innerHTML = `<input is="emby-input" type="number" class="seriesfilter-minseason" min="1" ${maxAttr} ${valAttr} style="width: 100%; margin: 0;" placeholder="Min Season" />`;
-
-                        const input = wrapper.querySelector("input");
-                        input.addEventListener("change", function () {
-                            const parsed = parseInt(input.value, 10);
-                            item.MinSeason = isNaN(parsed) ? -1 : parsed;
-                            if (typeof onItemChanged === "function") {
-                                onItemChanged(item, "MinSeason");
-                            }
-                        });
-
-                        return wrapper;
-                    }
-                },
-                {
-                    title: "Max Season Number",
-                    field: "MaxSeason",
-                    headerSort: false,
-                    hozAlign: "left",
-                    vertAlign: "middle",
-                    formatter: function (cell) {
-                        const item = cell.getRow().getData();
-                        const maxAttr = item.NumSeasons ? `max="${item.NumSeasons}"` : "";
-                        const valAttr = (item.MaxSeason !== undefined && item.MaxSeason !== -1) ? `value="${item.MaxSeason}"` : "";
-
-                        const wrapper = document.createElement("div");
-                        wrapper.style.width = "100%";
-                        wrapper.innerHTML = `<input is="emby-input" type="number" class="seriesfilter-maxseason" min="1" ${maxAttr} ${valAttr} style="width: 100%; margin: 0;" placeholder="Max Season" />`;
-
-                        const input = wrapper.querySelector("input");
-                        input.addEventListener("change", function () {
-                            const parsed = parseInt(input.value, 10);
-                            item.MaxSeason = isNaN(parsed) ? -1 : parsed;
-                            if (typeof onItemChanged === "function") {
-                                onItemChanged(item, "MaxSeason");
-                            }
-                        });
-
-                        return wrapper;
-                    }
-                }
-            ];
-        }
-
         function debounce(func, delay) {
             let timeout;
             return function (...args) {
@@ -195,136 +47,48 @@
         }
 
         return function (view, params) {
-            let seriesFilterTable = null;
-
-            function onSeriesFilterItemChanged(item, fieldName) {
-                saveSeriesFilterItem(item);
-            }
-
-            function loadSeriesFilterTable() {
-                const baseId = 'seriesFilter';
-                const baseUrl = "Statistics2026/series_filters";
-
-                const customOptions = {
-                    paginationSize: 5,
-                    paginationSizeSelector: [5, 10, 25, 50, 100, 250]
-                };
-
-                if (!seriesFilterTable) {
-                    seriesFilterTable = Helpers.loadTabulatorTable(
-                        view,
-                        baseId,
-                        baseUrl,
-                        getSeriesFilterTabulatorColumns(onSeriesFilterItemChanged),
-                        null,
-                        customOptions
-                    );
-                } else {
-                    seriesFilterTable.setColumns(getSeriesFilterTabulatorColumns(onSeriesFilterItemChanged));
-                    seriesFilterTable.setData();
-                }
-            }
+            let seriesFilterWidget = null;
+            let searchLocationsWidget = null;
 
             // init code here
             view.addEventListener('viewshow', async function (e) {
                 Helpers.initTabSystem(view, AdminHelpers.getTabHierarchy, Dashboard.getConfigurationPageUrl);
 
                 loadPage(view, params);
-                loadSeriesFilterTable();
-            });
 
-            function saveSeriesFilterItem(filterItem) {
-                const baseUrl = ApiClient.getUrl(`Statistics2026/set_series_filter`);
+                if (!seriesFilterWidget) {
+                    seriesFilterWidget = new SeriesFilter(view, '#seriesFilter');
+                }
+                seriesFilterWidget.load();
 
-                const params = {
-                    series_id: filterItem.SeriesId || '',
-                    track_series: !!filterItem.TrackSeries,
-                    track_specials: !!filterItem.TrackSpecials,
-                    min_season: filterItem.MinSeason !== null && filterItem.MinSeason !== undefined ? filterItem.MinSeason : -1,
-                    max_season: filterItem.MaxSeason !== null && filterItem.MaxSeason !== undefined ? filterItem.MaxSeason : -1,
-                };
-
-                const queryString = new URLSearchParams(params).toString();
-                const finalUrl = `${baseUrl}?${queryString}`;
-
-                ApiClient.ajax({
-                    type: 'POST', // or 'GET'
-                    url: finalUrl,
-                    dataType: 'text'
-                }).then(function () {
-                    // SUCCESS: Request parsed completely and processed by your entry point!
-                    console.log(`Successfully updated configuration for Series ID: ${filterItem.SeriesId}`);
-                }).catch(function (error) {
-                    // Triggers instantly if the response fails or hits an error code (404, 500, etc.)
-                    console.error("Plugin endpoint failed:", error);
-                });
-            }
-
-            function saveConfigData() {
-                // Visual indicator: show subtle amber text during network request
-                const searchLocationsAutosaveStatus = view.querySelector('#searchLocationsAutosaveStatus');
-                searchLocationsAutosaveStatus.textContent = "Saving...";
-                searchLocationsAutosaveStatus.style.color = "#ffb703";
-                searchLocationsAutosaveStatus.style.opacity = "1";
-
-                const searchLocations = view.querySelector('#searchLocations');
-                const searchUrls = searchLocations.value
-                    .split('\n')
-                    .map(line => line.trim())
-                    .filter(line => line.length > 0);
-
-                ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
-                    config.tvSettings.searchLocations = searchUrls;
-
-                    ApiClient.updatePluginConfiguration(Helpers.pluginId, config).then(function (result) {
-                        searchLocationsAutosaveStatus.textContent = "Saved";
-                        searchLocationsAutosaveStatus.style.color = "#52b788";
-
-                        // Fade the "Saved" text away after 2 seconds
-                        setTimeout(() => {
-                            searchLocationsAutosaveStatus.style.opacity = "0";
-                        }, 2000);
-
-                        Dashboard.processPluginConfigurationUpdateResult(result);
+                if (!searchLocationsWidget) {
+                    searchLocationsWidget = new SearchLocations(view, '#searchLocationsContainer', {
+                        settingsKey: 'tvSettings'
                     });
-                });
-            }
-
-            const debouncedSave = debounce(saveConfigData, 1000);
-
-            view.querySelector('#searchLocations').addEventListener('input', function () {
-                const autosaveStatus = view.querySelector('#searchLocationsAutosaveStatus');
-                autosaveStatus.textContent = "Unsaved Changes...";
-                autosaveStatus.style.color = "#e63946";
-                autosaveStatus.style.opacity = "1";
-
-                debouncedSave();
+                }
+                searchLocationsWidget.load();
             });
 
-            view.querySelector('#searchLocations').addEventListener('blur', function () {
-                saveConfigData();
+            view.addEventListener('viewdestroy', function (e) {
+                if (seriesFilterWidget) {
+                    seriesFilterWidget.destroy();
+                    seriesFilterWidget = null;
+                }
+                if (searchLocationsWidget) {
+                    searchLocationsWidget.destroy();
+                    searchLocationsWidget = null;
+                }
             });
-            view.querySelector("#searchLocationsHelp").addEventListener("click",
-                function () {
-                    Helpers.showInfo("Search Locations for Missing Videos", "URLs to the search location for missing videos ie \"https://www.google.com/search?q=\"");
-                });
 
             view.addEventListener('viewhide', function (e) {
 
             });
 
-            view.addEventListener('viewdestroy', function (e) {
-                if (seriesFilterTable) {
-                    seriesFilterTable.destroy();
-                    seriesFilterTable = null;
-                }
-            });
-
             view.querySelector("#numDaysFutureForMissing").addEventListener("input",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.tvSettings.numDaysFutureForMissing = view.querySelector("#numDaysFutureForMissing").value;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -335,9 +99,9 @@
 
             view.querySelector("#showSearchTheMovieDB").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.tvSettings.showSearchTheMovieDB = view.querySelector("#showSearchTheMovieDB").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -348,9 +112,9 @@
 
             view.querySelector("#showFilteredMissingSummaries").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.tvSettings.showFilteredMissingSummaries = view.querySelector("#showFilteredMissingSummaries").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -361,9 +125,9 @@
 
             view.querySelector("#reportOnMissingSpecials").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.tvSettings.reportOnMissingSpecials = view.querySelector("#reportOnMissingSpecials").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -374,9 +138,9 @@
 
             view.querySelector("#alwaysShowJustWatch").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.tvSettings.alwaysShowJustWatch = view.querySelector("#alwaysShowJustWatch").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -387,12 +151,12 @@
 
             view.querySelector("#maxNumStreamingProviders").addEventListener("input",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         const parsed = parseInt(view.querySelector("#maxNumStreamingProviders").value);
                         const value = Number.isNaN(parsed) ? 3 : parsed;
 
                         config.tvSettings.maxNumStreamingProviders = value;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -403,12 +167,12 @@
 
             view.querySelector("#numWatchedToReport").addEventListener("input",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         const parsed = parseInt(view.querySelector("#numWatchedToReport").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.tvSettings.numWatchedToReport = value;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -419,9 +183,9 @@
 
             view.querySelector("#showImages").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.tvSettings.showImages = view.querySelector("#showImages").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -432,12 +196,12 @@
 
             view.querySelector("#numTiedToReport").addEventListener("input",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         const parsed = parseInt(view.querySelector("#numTiedToReport").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.tvSettings.numTiedToReport = value;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -448,12 +212,12 @@
 
             view.querySelector("#numGenresToReport").addEventListener("input",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         const parsed = parseInt(view.querySelector("#numGenresToReport").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.tvSettings.numGenresToReport = value;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -464,12 +228,12 @@
 
             view.querySelector("#numActorsToReport").addEventListener("input",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         const parsed = parseInt(view.querySelector("#numActorsToReport").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.tvSettings.numActorsToReport = value;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );

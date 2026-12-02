@@ -64,6 +64,7 @@ namespace Statistics2026.EventMonitorEntryPoints
                 _taskManager = taskManager,
                 _userDataManager = userDataManager,
                 _userManager = userManager,
+                _sessionContext = null
             };
         }
 
@@ -176,7 +177,7 @@ namespace Statistics2026.EventMonitorEntryPoints
 
                 if( !Plugin.Instance.DBStateInitialized() )
                 {
-                    _ = Statistics2026DB.GetInstanceAsync( _embyInterfaces, this.GetType().ToString() ).ConfigureAwait( false );
+                    _ = Statistics2026DB.GetInstanceAsync( _embyInterfaces, null, this.GetType().ToString() ).ConfigureAwait( false );
                     if( !Plugin.Instance.DBStateInitialized() )
                     {
                         _embyInterfaces.Logger().Warn( "Databases have not been initialized" );

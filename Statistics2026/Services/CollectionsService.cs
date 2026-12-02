@@ -1,9 +1,7 @@
-﻿using Emby.Media.Common.Extensions;
-using MediaBrowser.Common;
+﻿using MediaBrowser.Common;
 using MediaBrowser.Common.Net;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Configuration;
-using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Net;
 using MediaBrowser.Controller.Notifications;
@@ -15,14 +13,7 @@ using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Serialization;
 using MediaBrowser.Model.Services;
 using MediaBrowser.Model.Tasks;
-using Statistics2026.Data;
 using Statistics2026.Utilities;
-using System;
-using System.Diagnostics;
-using System.Net.NetworkInformation;
-using System.Reflection;
-using System.Runtime.CompilerServices;
-using static Statistics2026.Data.Statistics2026DB;
 
 namespace Statistics2026.Services
 {
@@ -55,7 +46,8 @@ namespace Statistics2026.Services
            ISessionManager sessionManager,
            IHttpClient httpClient,
            IAuthenticationRepository authenticationRepository,
-           INotificationManager notificationManager
+           INotificationManager notificationManager,
+           ISessionContext sessionContext
         ) : base(
                fileSystem,
                libraryManager,
@@ -71,14 +63,15 @@ namespace Statistics2026.Services
                sessionManager,
                httpClient,
                authenticationRepository,
-               notificationManager
+               notificationManager,
+               sessionContext
             )
         {
         }
 
         public Task<object> Get( GetTotalCollectionCount request )
         {
-            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async (timer,db) =>
+            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer, db ) =>
             {
                 StatCard groupData = await db.TotalCollectionCountAsync().ConfigureAwait( false );
                 if( groupData == null )
@@ -91,7 +84,7 @@ namespace Statistics2026.Services
 
         public Task<object> Get( GetMultiCollectionMovies request )
         {
-            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, async (timer,db) =>
+            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer, db ) =>
             {
                 StatCard groupData = await db.MultiCollectionMoviesAsync().ConfigureAwait( false );
                 if( groupData == null )

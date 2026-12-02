@@ -1,9 +1,11 @@
 ﻿define([
     'mainTabsManager',
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js')
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js'),
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_CollectionFilter.js'),
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_SearchLocations.js')
 ],
-    function (mainTabsManager, AdminHelpers, Helpers) {
+    function (mainTabsManager, AdminHelpers, Helpers, CollectionFilter, SearchLocations) {
         'use strict';
 
         function stripSuffixFromList(str, suffixes) {
@@ -16,20 +18,14 @@
         }
 
         function loadPage(view, params) {
-            ApiClient.getPluginConfiguration(Helpers.pluginId).then(
+            Helpers.getUserPluginConfig().then(
                 function (config) {
                     view.querySelector("#numDaysForMovieStreaming").value = config.movieSettings.numDaysForMovieStreaming;
                     view.querySelector("#showSearchTheMovieDB").checked = config.movieSettings.showSearchTheMovieDB;
 
-                    const searchLocations = config.movieSettings.searchLocations || [];
-                    view.querySelector("#searchLocations").value = searchLocations.join('\n');;
-
                     view.querySelector("#showFilteredMissingSummaries").checked = config.movieSettings.showFilteredMissingSummaries;
                     view.querySelector("#alwaysShowJustWatch").checked = config.movieSettings.alwaysShowJustWatch;
                     view.querySelector("#maxNumStreamingProviders").value = config.movieSettings.maxNumStreamingProviders;
-
-                    const collectionFilters = config.movieSettings.CollectionFiltersForMissingMovies || [];
-                    view.querySelector("#collectionFilterList").value = collectionFilters.join('\n');
 
                     view.querySelector("#showImages").checked = config.movieSettings.showImages;
                     view.querySelector("#numWatchedToReport").value = config.movieSettings.numWatchedToReport;
@@ -40,91 +36,27 @@
             );
         }
 
-        function debounce(func, delay) {
-            let timeout;
-            return function (...args) {
-                clearTimeout(timeout);
-                timeout = setTimeout(() => func.apply(this, args), delay);
-            };
-        }
-
         return function (view, params) {
+            let collectionFilterWidget = null;
+            let searchLocationsWidget = null;
+
             // init code here
             view.addEventListener('viewshow', async function (e) {
                 Helpers.initTabSystem(view, AdminHelpers.getTabHierarchy, Dashboard.getConfigurationPageUrl);
 
                 loadPage(view, params);
-            });
 
-            function saveConfigData() {
-                // Visual indicator: show subtle amber text during network request
-                const collectionAutosaveStatus = view.querySelector('#collectionAutosaveStatus');
-                collectionAutosaveStatus.textContent = "Saving...";
-                collectionAutosaveStatus.style.color = "#ffb703";
-                collectionAutosaveStatus.style.opacity = "1";
+                if (!collectionFilterWidget) {
+                    collectionFilterWidget = new CollectionFilter(view, '#collectionFilter');
+                }
+                collectionFilterWidget.load();
 
-                const searchLocationsAutosaveStatus = view.querySelector('#searchLocationsAutosaveStatus');
-                searchLocationsAutosaveStatus.textContent = "Saving...";
-                searchLocationsAutosaveStatus.style.color = "#ffb703";
-                searchLocationsAutosaveStatus.style.opacity = "1";
-
-                const searchLocations = view.querySelector('#searchLocations');
-                const searchUrls = searchLocations.value
-                    .split('\n')
-                    .map(line => line.trim())
-                    .filter(line => line.length > 0);
-
-                const filterList = view.querySelector('#collectionFilterList');
-
-                const missingMovieFilters = filterList.value
-                    .split('\n')
-                    .map(line => line.trim())
-                    .filter(line => line.length > 0);
-
-                ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
-                    config.movieSettings.searchLocations = searchUrls;
-                    config.movieSettings.CollectionFiltersForMissingMovies = missingMovieFilters;
-
-                    ApiClient.updatePluginConfiguration(Helpers.pluginId, config).then(function (result) {
-                        // Visual indicator: show green confirmation text
-                        collectionAutosaveStatus.textContent = "Saved";
-                        collectionAutosaveStatus.style.color = "#52b788";
-
-                        searchLocationsAutosaveStatus.textContent = "Saved";
-                        searchLocationsAutosaveStatus.style.color = "#52b788";
-
-                        // Fade the "Saved" text away after 2 seconds
-                        setTimeout(() => {
-                            collectionAutosaveStatus.style.opacity = "0";
-                            searchLocationsAutosaveStatus.style.opacity = "0";
-                        }, 2000);
-
-                        Dashboard.processPluginConfigurationUpdateResult(result);
+                if (!searchLocationsWidget) {
+                    searchLocationsWidget = new SearchLocations(view, '#searchLocationsContainer', {
+                        settingsKey: 'movieSettings'
                     });
-                });
-            }
-
-            const debouncedSave = debounce(saveConfigData, 1000);
-
-            view.querySelector('#searchLocations').addEventListener('input', function () {
-                const autosaveStatus = view.querySelector('#searchLocationsAutosaveStatus');
-                autosaveStatus.textContent = "Unsaved Changes...";
-                autosaveStatus.style.color = "#e63946";
-                autosaveStatus.style.opacity = "1";
-
-                debouncedSave();
-            });
-
-            view.querySelector('#searchLocations').addEventListener('blur', function () {
-                saveConfigData();
-            });
-            view.querySelector("#searchLocationsHelp").addEventListener("click",
-                function () {
-                    Helpers.showInfo("Search Locations for Missing Videos", "URLs to the search location for missing videos ie \"https://www.google.com/search?q=\"");
-                });
-
-            view.querySelector('#collectionFilterList').addEventListener('blur', function () {
-                saveConfigData();
+                }
+                searchLocationsWidget.load();
             });
 
             view.addEventListener('viewhide', function (e) {
@@ -132,14 +64,21 @@
             });
 
             view.addEventListener('viewdestroy', function (e) {
-
+                if (collectionFilterWidget) {
+                    collectionFilterWidget.destroy();
+                    collectionFilterWidget = null;
+                }
+                if (searchLocationsWidget) {
+                    searchLocationsWidget.destroy();
+                    searchLocationsWidget = null;
+                }
             });
 
             view.querySelector("#numDaysForMovieStreaming").addEventListener("input",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.movieSettings.numDaysForMovieStreaming = view.querySelector("#numDaysForMovieStreaming").value;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -150,9 +89,9 @@
                 });
             view.querySelector("#showSearchTheMovieDB").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.movieSettings.showSearchTheMovieDB = view.querySelector("#showSearchTheMovieDB").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -163,9 +102,9 @@
 
             view.querySelector("#showFilteredMissingSummaries").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.movieSettings.showFilteredMissingSummaries = view.querySelector("#showFilteredMissingSummaries").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -176,9 +115,9 @@
 
             view.querySelector("#alwaysShowJustWatch").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.movieSettings.alwaysShowJustWatch = view.querySelector("#alwaysShowJustWatch").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -189,12 +128,12 @@
 
             view.querySelector("#maxNumStreamingProviders").addEventListener("input",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         const parsed = parseInt(view.querySelector("#maxNumStreamingProviders").value);
                         const value = Number.isNaN(parsed) ? 3 : parsed;
 
                         config.movieSettings.maxNumStreamingProviders = value;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -203,25 +142,11 @@
                     Helpers.showInfo("Number of Streaming Providers", "How many Streaming Providers to show when listing media");
                 });
 
-            view.querySelector('#collectionFilterList').addEventListener('input', function () {
-                const autosaveStatus = view.querySelector('#collectionAutosaveStatus');
-                autosaveStatus.textContent = "Unsaved Changes...";
-                autosaveStatus.style.color = "#e63946";
-                autosaveStatus.style.opacity = "1";
-
-                debouncedSave();
-            });
-            view.querySelector("#collectionFilterHelp").addEventListener("click",
-                function () {
-                    Helpers.showInfo("Collection Filter", "Regular expressions or strings, that when matched remove the matches from the missing report.");
-                });
-
-
             view.querySelector("#showImages").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.movieSettings.showImages = view.querySelector("#showImages").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -230,15 +155,14 @@
                     Helpers.showInfo("Show Images", "In reports and summaries, show the images along with the titles");
                 });
 
-
             view.querySelector("#numWatchedToReport").addEventListener("input",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         const parsed = parseInt(view.querySelector("#numWatchedToReport").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.movieSettings.numWatchedToReport = value;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -249,12 +173,12 @@
 
             view.querySelector("#numTiedToReport").addEventListener("input",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         const parsed = parseInt(view.querySelector("#numTiedToReport").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.movieSettings.numTiedToReport = value;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -265,12 +189,12 @@
 
             view.querySelector("#numGenresToReport").addEventListener("input",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         const parsed = parseInt(view.querySelector("#numGenresToReport").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.movieSettings.numGenresToReport = value;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -281,12 +205,12 @@
 
             view.querySelector("#numActorsToReport").addEventListener("input",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         const parsed = parseInt(view.querySelector("#numActorsToReport").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.movieSettings.numActorsToReport = value;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );

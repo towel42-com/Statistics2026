@@ -7,6 +7,7 @@
 using MediaBrowser.Common.Extensions;
 using MediaBrowser.Common.Net;
 using MediaBrowser.Model.Logging;
+using MediaBrowser.Model.Services;
 using ServiceStack;
 using Statistics2026.Data;
 using System.Collections.Concurrent;
@@ -660,7 +661,7 @@ namespace Statistics2026.Utilities
                 }
 
                 embyInterfaces.Logger().Debug( $"System currently NOT running" );
-                Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( embyInterfaces, "CheckForOOD" ).ConfigureAwait( false );
+                Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( embyInterfaces, null, "CheckForOOD" ).ConfigureAwait( false );
                 await using( db.ConfigureAwait( false ) )
                 {
                     await db.InitializeAsync( null, null, null, false ).ConfigureAwait( false );
@@ -691,12 +692,12 @@ namespace Statistics2026.Utilities
             }
         }
 
-        public static async Task<T> HandleRequestAsync<T>( string requestName, EmbyInterfaces embyInterfaces, Func<AutoTimer, Statistics2026DB, Task<T>> requestFunc )
+        public static async Task<T> HandleRequestAsync<T>( string requestName, EmbyInterfaces embyInterfaces, IRequest? request, Func<AutoTimer, Statistics2026DB, Task<T>> requestFunc )
         {
             using( Statistics2026DB.EnterHighPriorityScope() )
             using( var timer = new AutoTimer( $"Request: {requestName}", embyInterfaces.Logger() ) )
             {
-                Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( embyInterfaces, requestName ).ConfigureAwait( false );
+                Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( embyInterfaces, request, requestName ).ConfigureAwait( false );
                 await using( db.ConfigureAwait( false ) )
                 {
                     return await requestFunc( timer, db ).ConfigureAwait( false );

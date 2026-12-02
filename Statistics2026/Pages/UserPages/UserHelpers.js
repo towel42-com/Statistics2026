@@ -33,9 +33,9 @@ define(function () {
             {
                 id: 'settings',
                 name: 'Settings',
-                href: getTabPageUrl('Statistics2026_Pages_UserPages_UserReportSettings'),
+                href: getTabPageUrl('Statistics2026_Pages_UserPages_UserSettings'),
                 subTabs: [
-                    { page: 'Statistics2026_Pages_UserPages_UserReportSettings', name: 'Settings' }
+                    { page: 'Statistics2026_Pages_UserPages_UserSettings', name: 'Settings' }
                 ]
             }
         ];

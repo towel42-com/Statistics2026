@@ -3,41 +3,48 @@
     'appRouter',
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js'),
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_MediaStatusFilter.js'),
     'emby-linkbutton'
 ],
-    function (mainTabsManager, appRouter, AdminHelpers, Helpers) {
+    function (mainTabsManager, appRouter, AdminHelpers, Helpers, MediaStatusFilter) {
         'use strict';
 
         const baseId = 'movie_results';
         const filterId = 'movieDisplay';
-        const baseUrl = "Statistics2026/movie_list";
+        const baseUrl = "Statistics2026/movie_table";
         const lastRunArray = ["MediaAnalysis", "MissingMoviesAnalysis"];
         let showStreaming = true;
 
         return function (view, params) {
             let table = null;
+            let mediaStatusFilterWidget = null;
 
-            view.addEventListener('viewshow', function (e) {
+            function ensureMediaStatusFilter() {
+                if (!mediaStatusFilterWidget) {
+                    mediaStatusFilterWidget = new MediaStatusFilter(view, '#mediaStatusFilter', {
+                        baseId: baseId,
+                        filterId: filterId,
+                        mediaLabel: 'Movies',
+                        onChange: function () {
+                            view.setAttribute('data-initialized', 'false');
+                            loadTableData();
+                        }
+                    });
+                }
+                return mediaStatusFilterWidget;
+            }
+
+            view.addEventListener('viewshow', function (event) {
                 Helpers.initTabSystem(view, AdminHelpers.getTabHierarchy, Dashboard.getConfigurationPageUrl);
 
+                const statusFilter = ensureMediaStatusFilter();
+
                 if (view.getAttribute('data-initialized') === 'true') {
-                    return; // Exit and prevent reload
+                    return;
                 }
 
                 Helpers.getUserPluginConfig().then(function (config) {
-                    let found = false;
-                    config.TableSortEntries.forEach(entry => {
-                        if (entry.TableId == baseId) {
-                            if (entry.ExtraFilter != null && entry.ExtraFilter != "") {
-                                view.querySelector(`input[name="${filterId}"][value="${entry.ExtraFilter}"]`).checked = true;
-                                found = true;
-                            }
-                        }
-                    });
-
-                    if (!found) {
-                        view.querySelector(`input[name="${filterId}"][value="All"]`).checked = true;
-                    }
+                    statusFilter.applyConfig(config);
 
                     Helpers.insertGetLastRunInfo(view, lastRunArray, "lastRunInfo");
                     showStreaming = config.maxNumStreamingProviders != 0;
@@ -53,30 +60,22 @@
                     table.destroy();
                     table = null;
                 }
+                if (mediaStatusFilterWidget) {
+                    mediaStatusFilterWidget.destroy();
+                    mediaStatusFilterWidget = null;
+                }
             });
 
-            function getFilterFlags() {
-                const showAll = view.querySelector(`input[name="${filterId}"][value="All"]`).checked;
-                const showOnServer = showAll || view.querySelector(`input[name="${filterId}"][value="OnServer"]`).checked;
-                const showMissing = showAll || view.querySelector(`input[name="${filterId}"][value="Missing"]`).checked;
-                return { showAll, showOnServer, showMissing };
-            }
-
             function getTabulatorColumns() {
-                const flags = getFilterFlags();
+                const statusFilter = ensureMediaStatusFilter();
+                const flags = statusFilter.getFilterFlags();
+
                 return Helpers.getMediaTabulatorColumns("Collection", flags.showOnServer, flags.showMissing, showStreaming);
             }
 
             function getExtraQueryParams() {
-                const flags = getFilterFlags();
-                const queryParams = {};
-                if (flags.showOnServer) {
-                    queryParams.ShowOnServer = true;
-                }
-                if (flags.showMissing) {
-                    queryParams.ShowMissing = true;
-                }
-                return queryParams;
+                const statusFilter = ensureMediaStatusFilter();
+                return statusFilter.getExtraQueryParams();
             }
 
             async function loadTableData() {
@@ -106,35 +105,6 @@
 
                 view.setAttribute('data-initialized', 'true');
             }
-
-            const radioGroup = view.querySelectorAll(`input[name="${filterId}"]`);
-
-            radioGroup.forEach(function (radio) {
-                radio.addEventListener("change", function () {
-                    view.setAttribute('data-initialized', 'false');
-
-                    Helpers.getUserPluginConfig().then(function (config) {
-                        let found = false;
-
-                        config.TableSortEntries.forEach(entry => {
-                            if (entry.TableId == baseId) {
-                                entry.ExtraFilter = radio.value;
-                                found = true;
-                            }
-                        });
-
-                        if (!found) {
-                            config.TableSortEntries.push({
-                                TableId: baseId,
-                                ExtraFilter: radio.value
-                            });
-                        }
-                        Helpers.updateUserPluginConfiguration(config);
-                    });
-
-                    loadTableData();
-                });
-            });
         };
     }
 );

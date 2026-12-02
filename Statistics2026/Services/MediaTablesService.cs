@@ -29,31 +29,31 @@ using static Statistics2026.Data.Statistics2026DB;
 
 namespace Statistics2026.Services
 {
-    [Route( "/Statistics2026/episode_list", "GET", Summary = "Gets Episodes" )]
+    [Route( "/Statistics2026/episode_table", "GET", Summary = "Gets Episodes" )]
     [Authenticated]
-    public class GetEpisodeList : TabulatorTableOptions, IReturn<QueryResult<MediaItemResponse>>
+    public class GetEpisodeTable : TabulatorTableOptions, IReturn<QueryResult<MediaItemResponse>>
     {
         public bool ShowOnServer { get; set; } = false;
         public bool ShowMissing { get; set; } = false;
     }
 
-    [Route( "/Statistics2026/movie_list", "GET", Summary = "Gets Movies" )]
+    [Route( "/Statistics2026/movie_table", "GET", Summary = "Gets Movies" )]
     [Authenticated]
-    public class GetMovieList : TabulatorTableOptions, IReturn<QueryResult<MediaItemResponse>>
+    public class GetMovieTable : TabulatorTableOptions, IReturn<QueryResult<MediaItemResponse>>
     {
         public bool ShowOnServer { get; set; } = false;
         public bool ShowMissing { get; set; } = false;
     }
 
-    [Route( "/Statistics2026/series_list", "GET", Summary = "Gets Series" )]
+    [Route( "/Statistics2026/series_table", "GET", Summary = "Gets Series" )]
     [Authenticated]
-    public class GetSeriesList : TabulatorTableOptions, IReturn<QueryResult<MediaItemResponse>>
+    public class GetSeriesTable : TabulatorTableOptions, IReturn<QueryResult<MediaItemResponse>>
     {
     }
 
-    [Route( "/Statistics2026/collection_list", "GET", Summary = "Gets Collections" )]
+    [Route( "/Statistics2026/collection_table", "GET", Summary = "Gets Collections" )]
     [Authenticated]
-    public class GetCollectionList : TabulatorTableOptions, IReturn<QueryResult<MediaItemResponse>>
+    public class GetCollectionTable : TabulatorTableOptions, IReturn<QueryResult<MediaItemResponse>>
     {
     }
 
@@ -74,7 +74,8 @@ namespace Statistics2026.Services
                    ISessionManager sessionManager,
                    IHttpClient httpClient,
                    IAuthenticationRepository authenticationRepository,
-                   INotificationManager notificationManager
+                   INotificationManager notificationManager,
+                   ISessionContext sessionContext
                 ) : base(
                        fileSystem,
                        libraryManager,
@@ -90,33 +91,34 @@ namespace Statistics2026.Services
                        sessionManager,
                        httpClient,
                        authenticationRepository,
-                       notificationManager
+                       notificationManager,
+                       sessionContext
                     )
         {
         }
 
-        public Task<object> Get( GetSeriesList request )
+        public Task<object> Get( GetSeriesTable request )
         {
-            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, async (timer, db) =>
+            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, _CurrRequest, async (timer, db) =>
             {
-                return await db.GetSeriesTableResponseAsync( null, request ).ConfigureAwait( false );
+                return await db.GetSeriesTableResponseAsync( request ).ConfigureAwait( false );
             } );
         }
 
-        public Task<object> Get( GetCollectionList request )
+        public Task<object> Get( GetCollectionTable request )
         {
-            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, async (timer, db) =>
+            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, _CurrRequest, async (timer, db) =>
             {
                 int startIndex = Math.Max( 0, request.StartIndex );
                 int limit = ( request.Limit > 0 ) ? request.Limit : 50;
 
-                return await db.GetCollectionTableResponseAsync( null, request ).ConfigureAwait( false );
+                return await db.GetCollectionTableResponseAsync( request ).ConfigureAwait( false );
             } );
         }
 
-        public Task<object> Get( GetEpisodeList request )
+        public Task<object> Get( GetEpisodeTable request )
         {
-            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, async (timer, db) =>
+            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, _CurrRequest, async (timer, db) =>
             {
                 bool showOnServer = request.ShowOnServer;
                 bool showMissing = request.ShowMissing;
@@ -136,17 +138,13 @@ namespace Statistics2026.Services
                 int startIndex = Math.Max( 0, request.StartIndex );
                 int limit = ( request.Limit > 0 ) ? request.Limit : 50;
 
-                return await db.GetMediaTableResponseAsync(
-                    null,
-                    whichMedia,
-                    request
-                ).ConfigureAwait( false );
+                return await db.GetMediaTableResponseAsync( whichMedia, request ).ConfigureAwait( false );
             } );
         }
 
-        public Task<object> Get( GetMovieList request )
+        public Task<object> Get( GetMovieTable request )
         {
-            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, async (timer, db) =>
+            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, _CurrRequest, async (timer, db) =>
             {
                 bool showOnServer = request.ShowOnServer;
                 bool showMissing = request.ShowMissing;
@@ -166,11 +164,7 @@ namespace Statistics2026.Services
                 int startIndex = Math.Max( 0, request.StartIndex );
                 int limit = ( request.Limit > 0 ) ? request.Limit : 50;
 
-                return await db.GetMediaTableResponseAsync(
-                    null, 
-                    whichMedia,
-                    request
-                ).ConfigureAwait( false );
+                return await db.GetMediaTableResponseAsync( whichMedia, request ).ConfigureAwait( false );
             } );
         }
 
