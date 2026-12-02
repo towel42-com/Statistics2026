@@ -342,13 +342,17 @@ namespace Statistics2026.Utilities
 
         public async Task<bool> TableNeedsRebuildAsync( Statistics2026DB db )
         {
+            bool tableMissing = !( await HelperFuncs.TableExistsAsync( db, Name ).ConfigureAwait( false ) );
+            if( tableMissing )
+                return false;
+
             bool tableNeedsRebuilding = false;
             foreach( TableColDef currCol in Columns )
             {
                 if( currCol.DeprecatedColumn )
                     continue;
 
-                (bool exists, bool isPK) = await db.ColumnExistsAsync( Name, currCol.Name ).ConfigureAwait( false );
+                (bool exists, bool isPK) = await HelperFuncs.ColumnExistsAsync( db, Name, currCol.Name ).ConfigureAwait( false );
                 tableNeedsRebuilding = tableNeedsRebuilding || ( isPK != currCol.IsPrimaryIndex );
                 if( tableNeedsRebuilding )
                     break;
