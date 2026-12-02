@@ -1,9 +1,5 @@
 ﻿using MediaBrowser.Controller.Entities;
-using MediaBrowser.Model.Querying;
 using Statistics2026.Utilities;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace Statistics2026.Data
 {
@@ -13,12 +9,28 @@ namespace Statistics2026.Data
         private bool _IsComputingDBState { get; set; } = false;
         public bool StartComputingDBState()
         {
-            lock( _padlock )
+            bool lockTaken = false;
+            try
             {
-                if( _IsComputingDBState )
+                Monitor.TryEnter( _padlock, ref lockTaken );
+                if( lockTaken )
+                {
+                    if( _IsComputingDBState )
+                        return false;
+                    _IsComputingDBState = true;
+                    return true;
+                }
+                else
+                {
                     return false;
-                _IsComputingDBState = true;
-                return true;
+                }
+            }
+            finally
+            {
+                if( lockTaken )
+                {
+                    Monitor.Exit( _padlock );
+                }
             }
         }
 
