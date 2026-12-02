@@ -172,6 +172,7 @@ namespace Statistics2026
         } // set when a embyInterfaces is constructed
 
         public override string Name => StaticName;
+        public override string ConfigurationFileName => "Statistics2026.xml";
 
         public override string Description => "Get the statistics for your media collection";
 
