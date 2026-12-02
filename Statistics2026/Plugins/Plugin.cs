@@ -158,7 +158,7 @@ namespace Statistics2026
 
         private string? _serverId { get; set; } = null;
 
-        private static readonly object _padlock = new();
+        private static readonly object _pluginPadlock = new();
 
         public string? ServerId
         {

@@ -3,10 +3,6 @@ using MediaBrowser.Model.Plugins;
 using ServiceStack;
 using Statistics2026.Configuration;
 using Statistics2026.Data;
-using Statistics2026.Utilities;
-using System;
-using System.Collections.Generic;
-using System.Net.NetworkInformation;
 
 namespace Statistics2026
 {
@@ -156,21 +152,21 @@ namespace Statistics2026
 
         public bool DBStateInitialized()
         {
-            return DBState != null;
+            return DBState is not null and not EDBState.eEmpty;
         }
 
         private EDBState? DBState
         {
             get
             {
-                lock( _padlock )
+                lock( _pluginPadlock )
                 {
                     return field;
                 }
             }
             set
             {
-                lock( _padlock )
+                lock( _pluginPadlock )
                 {
                     field = value;
                 }
