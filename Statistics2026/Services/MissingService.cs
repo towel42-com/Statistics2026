@@ -35,13 +35,11 @@ namespace Statistics2026.Services
     }
 
     [Route( "/Statistics2026/series_filters", "GET", Summary = "Gets Series Filter" )]
-    [Authenticated( Roles = "admin" )]
     public class GetSeriesFilter : TabulatorTableOptions, IReturn<QueryResult<SeriesFilterResponse>>
     {
     }
 
     [Route( "/Statistics2026/set_series_filter", "POST", Summary = "Sets a Series Filter" )]
-    [Authenticated( Roles = "admin" )]
     public class SetSeriesFilter : IReturn<object>
     {
         public string series_id { get; set; } = string.Empty;
