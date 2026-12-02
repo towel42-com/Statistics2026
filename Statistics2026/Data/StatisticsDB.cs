@@ -362,7 +362,7 @@ namespace Statistics2026.Data
         {
             _currentTask = runningTask;
             SetCancellationToken( cancellationToken, progress );
-            return TableDefs().CreateTablesAsync( reset ? TableDef.EAction.eRecreate : TableDef.EAction.eCreate, this, cancellationToken, value => { progress?.Report( value ); } );
+            return TableDefs().CreateTablesAsync( reset ? TableDef.EAction.eRecreate : TableDef.EAction.eCreate, this, cancellationToken, value => { progress?.Report( value ); return progress != null;  } );
         }
 
         public void ResetCancellationToken()
@@ -439,9 +439,10 @@ namespace Statistics2026.Data
             return ExecuteCommandsAsync( cmds, true, onStatement, useTransaction, locked );
         }
 
-        private void SetProgress( double value )
+        private bool SetProgress( double value )
         {
             Progress?.Report( value );
+            return Progress != null;    
         }
 
         [SuppressMessage( "Style", "IDE1006:Naming Styles", Justification = "Internal function, used to be inside a function" )]
@@ -507,7 +508,10 @@ namespace Statistics2026.Data
                     if( useProgress && ( totalCount > 1 ) )
                     {
                         double value = 80 + ( 20.0 * globalIdx / totalCount );
-                        SetProgress( value );
+                        if( !SetProgress( value ) )
+                        {
+                            Logger().Debug( $"Executing Database commands {globalIdx} of {totalCount}" );
+                        }
                     }
                 }
 
