@@ -1,4 +1,5 @@
 ﻿using MediaBrowser.Controller.Entities;
+using MediaBrowser.Model.Logging;
 using Statistics2026.Utilities;
 
 namespace Statistics2026.Data
@@ -7,6 +8,7 @@ namespace Statistics2026.Data
     {
         private static readonly SemaphoreSlim _dbStateSemaphore = new SemaphoreSlim( 1, 1 );
         private static readonly AsyncLocal<bool> _inComputeDBState = new AsyncLocal<bool>();
+        private static bool _hasRunOnce = false;
 
         private async Task<bool?> ComputeDBStateAsync()
         {
@@ -15,7 +17,7 @@ namespace Statistics2026.Data
                 if( _inComputeDBState.Value )
                 {
                     throw new InvalidOperationException(
-                        $"Re-entrant deadlock in ComputeDBStateAsync!\nCall stack:\n{Environment.StackTrace}" );
+                        $"Re-entrant deadlock in ComputeDBStateAsync!\nCall stack:\n{(HelperFuncs.getStackTrace().ToString())}" );
                 }
 
                 CheckIsValid( ECheckLevel.eInit );
@@ -32,6 +34,8 @@ namespace Statistics2026.Data
                         return null;
 
                     Plugin.Instance.ResetDBState();
+                    bool isFirstTime = !_hasRunOnce;
+                    _hasRunOnce = true;
 
                     List<string> tableNames = TableDefs().tableNames();
 
@@ -49,18 +53,24 @@ namespace Statistics2026.Data
                         {
                             Plugin.Instance.SetDBState( EDBState.eSystemTablesCreated, !createTableNeeded );
                             Plugin.Instance.SetDBState( EDBState.eSystemDataInitialized, !initDataNeeded );
-                        }
+                        },
+                        isFirstTime
                     ).ConfigureAwait( false );
 
-                    await ComputeUserDataDBStateAsync().ConfigureAwait( false );
+                    if( Plugin.Instance!.DBStateInitialized() )
+                    {
+                        await ComputeUserDataDBStateAsync( isFirstTime ).ConfigureAwait( false );
+                    }
 
                     Plugin.Instance!.Configuration.systemSettings.resetDBState = false;
                     Statistics2026.Plugin.Instance.UpdateConfiguration( Plugin.Instance!.Configuration );
                     return true;
                 }
-                catch
+                catch( Exception ex )
                 {
                     Plugin.Instance.ResetDBState();
+                    _embyInterfaces.Logger().LogMultiline( "Exception during Table Analysis", LogSeverity.Error, HelperFuncs.getStackTrace() );
+                    _embyInterfaces.Logger().ErrorException( "Exception during Table Analysis", ex );
                     return false;
                 }
                 finally
@@ -71,8 +81,7 @@ namespace Statistics2026.Data
             }
         }
 
-
-        private async Task ComputeUserDataDBStateAsync()
+        private async Task ComputeUserDataDBStateAsync( bool firstTimeThrough )
         {
             CheckIsValid( ECheckLevel.eInit );
 
@@ -114,7 +123,8 @@ namespace Statistics2026.Data
                 {
                     Plugin.Instance.SetDBState( EDBState.eUserTablesCreated, !createTableNeeded );
                     Plugin.Instance.SetDBState( EDBState.eUserDataInitialized, !initDataNeeded );
-                }
+                },
+                !firstTimeThrough
             ).ConfigureAwait( false );
 
             if( missing != null && missing.Count > 0 )

@@ -12,7 +12,6 @@ using ServiceStack;
 using SQLitePCL.pretty;
 using Statistics2026.Utilities;
 using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
 using System.Text;
 
 namespace Statistics2026.Data
@@ -42,11 +41,8 @@ namespace Statistics2026.Data
 
         private class DBInitiator
         {
-            public async Task<Statistics2026DB> InitAsync( EmbyInterfaces? embyInterfaces, IRequest? request, string instanceLocation )
+            public async Task<Statistics2026DB> InitAsync( EmbyInterfaces embyInterfaces, IRequest? request, string instanceLocation )
             {
-                if( embyInterfaces == null )
-                    throw new ArgumentNullException( "EmbyInterfaces is null." );
-
                 Statistics2026DB? retVal = null;
                 SQLCmdDef.setWarningLogger( ( msg ) => { embyInterfaces.Logger().Warn( msg ); } );
 
@@ -66,7 +62,7 @@ namespace Statistics2026.Data
                     throw new Exception( "Problem getting db instance" );
 
                 bool? stateComputed = await retVal.ComputeDBStateAsync().ConfigureAwait( false );
-                while ( stateComputed != null && stateComputed.Value == false )
+                while( stateComputed != null && stateComputed.Value == false )
                 {
                     await Task.Delay( 5000 ).ConfigureAwait( false ); // 5,000 milliseconds = 5 seconds
                     stateComputed = await retVal.ComputeDBStateAsync().ConfigureAwait( false );
@@ -126,7 +122,7 @@ namespace Statistics2026.Data
             {
                 _ = db.CheckIsValid( ECheckLevel.eLogger | ECheckLevel.eThrowOnFailure );
 
-                db.Logger().Debug( $"CreateConnection - ThreadID: {Environment.CurrentManagedThreadId}" );
+                db.Logger().LogMultiline( $"CreateConnection - ThreadID: {Environment.CurrentManagedThreadId}", LogSeverity.Debug, HelperFuncs.getStackTrace() );
                 ConnectionFlags connectionFlags;
 
                 //_embyInterfaces!.Logger().Debug("Opening write _connection");
@@ -167,6 +163,11 @@ namespace Statistics2026.Data
 
         public async static Task<Statistics2026DB> GetInstanceAsync( EmbyInterfaces? embyInterfaces, IRequest? request, string instanceLocation )
         {
+            if( embyInterfaces == null )
+                throw new ArgumentNullException( "EmbyInterfaces is null." );
+
+            embyInterfaces.Logger().LogMultiline( $"GetInstanceAsync - ThreadID: {Environment.CurrentManagedThreadId}", LogSeverity.Debug, HelperFuncs.getStackTrace() );
+
             DBInitiator dbInit = new();
             Statistics2026DB retVal = await dbInit.InitAsync( embyInterfaces, request, instanceLocation ).ConfigureAwait( false );
             return retVal;
@@ -250,7 +251,8 @@ namespace Statistics2026.Data
                     msgs = new();
                 else
                     msgs.AppendLine( "======================================" );
-                msgs.Append( HelperFuncs.getStackTrace( [ "Statistics2026DB.dbStatusMessage", "Statistics2026DB..ctor", "Statistics2026DB.GetInstance", "Statistics2026DB.dbLog", "Statistics2026DB.dbLogMultiLine" ] ) );
+
+                msgs.Append( HelperFuncs.getStackTrace( ignoreCallList:[ "Statistics2026DB.dbStatusMessage", "Statistics2026DB..ctor", "Statistics2026DB.GetInstance", "Statistics2026DB.dbLog", "Statistics2026DB.dbLogMultiLine" ] ) );
                 msgs.AppendLine( "======================================" );
             }
             _DBConnLogger?.LogMultiline( $"{getDBLogPrefix()}: {title}", LogSeverity.Info, msgs! );
@@ -519,10 +521,10 @@ namespace Statistics2026.Data
                 if( withTransaction )
                 {
                     try
-                    { 
+                    {
                         connection.Execute( "ROLLBACK;" );
                     }
-                    catch 
+                    catch
                     {
                     }
                 }
@@ -547,65 +549,22 @@ namespace Statistics2026.Data
             return ExecuteCommandAsync( new SQLCmdDef( cmd ), null, false );
         }
 
-        public async Task<(bool exists, bool isPrimaryKey)> ColumnExistsAsync( string tableName, string columnName )
-        {
-            string sql = $"SELECT 1, pk FROM pragma_table_info(@TableName) WHERE name=@ColumnName";
-            List<(string name, object? value)> parameters =
-                [
-                    ("@TableName", tableName),
-                    ("@ColumnName", columnName)
-                ];
-
-            bool exists = false;
-            bool isPK = false;
-
-            await ExecuteCommandAsync( new SQLCmdDef( sql, parameters ), statement =>
-            {
-                IResultSet row = statement.Current;
-
-                long value = row.GetInt64( 0 );
-                exists = value != 0;
-
-                value = row.GetInt64( 1 );
-                isPK = value != 0;
-
-                return Task.FromResult( true );
-            } ).ConfigureAwait( false );
-
-            return (exists, isPK);
-        }
-
-        public async Task<bool> TableExistsAsync( string tableName )
-        {
-            string sql = $"SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=@TableName";
-            List<(string name, object? value)> parameters = [ ("@TableName", tableName) ];
-
-            bool exists = false;
-
-            await ExecuteCommandAsync( new SQLCmdDef( sql, parameters ), statement =>
-            {
-                IResultSet row = statement.Current;
-                long value = row.GetInt64( 0 );
-                exists = value != 0;
-                return Task.FromResult( true );
-            } ).ConfigureAwait( false );
-
-            return exists;
-        }
-
         public static string FormatTicks( long ticks )
         {
             var runtime = new RunTime( ticks );
             return runtime.ToLongString();
         }
 
-        public async Task ValidateTablesAsync( List<string> tables, Func<string, List<TableColDef>> getColumnsFunc, Func<string, bool> validationRequiresDataFunc, Func<string, bool>? additionalNeedsDataFunc, Action<bool, bool> updateDBState )
+        public async Task ValidateTablesAsync( List<string> tables, Func<string, List<TableColDef>> getColumnsFunc, Func<string, bool> validationRequiresDataFunc, Func<string, bool>? additionalNeedsDataFunc, Action<bool, bool> updateDBState, bool verbose )
         {
             if( tables.IsNullOrEmpty() )
             {
                 updateDBState( true, true );
                 return;
             }
+
+            _embyInterfaces.Logger().LogMultiline( "ValidateTablesAsync - ThreadID: " + Environment.CurrentManagedThreadId, LogSeverity.Debug, HelperFuncs.getStackTrace() );
+
 
             bool aTableMissing = false;
             bool aColumnMissing = false;
@@ -615,7 +574,7 @@ namespace Statistics2026.Data
             {
                 await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
 
-                bool tableMissing = !( await TableExistsAsync( tableName ).ConfigureAwait( false ) );
+                bool tableMissing = !( await HelperFuncs.TableExistsAsync( this, tableName ).ConfigureAwait( false ) );
                 bool columnMissing = false;
                 bool tableNeedsData = false;
                 bool tableNeedsRebuild = false;
@@ -630,23 +589,27 @@ namespace Statistics2026.Data
 
                 if( tableMissing )
                 {
-                    _embyInterfaces?.Logger().Info( $"Table '{tableName}' does not exist." );
+                    _embyInterfaces?.Logger().Info( $"Table '{tableName}' does not exist - ThreadID: {Environment.CurrentManagedThreadId}" );
+                }
+                else
+                {
+                    if( columnMissing )
+                    {
+                        _embyInterfaces?.Logger().Info( $"Table '{tableName}' is missing a column." );
+                    }
+
+                    if( tableNeedsData )
+                    {
+                        _embyInterfaces?.Logger().Info( $"Table '{tableName}' is missing data." );
+                    }
                 }
 
-                if( columnMissing )
-                {
-                    _embyInterfaces?.Logger().Info( $"Table '{tableName}' is missing a column." );
-                }
-
-                if( tableNeedsData )
-                {
-                    _embyInterfaces?.Logger().Info( $"Table '{tableName}' is missing data." );
-                }
                 aTableMissing = aTableMissing || tableMissing;
                 aColumnMissing = aColumnMissing || columnMissing;
                 aTableNeedsData = aTableNeedsData || tableNeedsData;
                 aTableNeedsRebuild = aTableNeedsRebuild || tableNeedsRebuild;
-                if( aTableMissing && aTableNeedsData && aColumnMissing )
+
+                if( !verbose && ( aTableMissing || aColumnMissing || aTableNeedsRebuild ) && aTableNeedsData )
                     break;
             }
 
@@ -662,7 +625,7 @@ namespace Statistics2026.Data
                 if( currCol.DeprecatedColumn )
                     continue;
 
-                (bool exists, bool isPK) = await ColumnExistsAsync( tableName, currCol.Name ).ConfigureAwait( false );
+                (bool exists, bool isPK) = await HelperFuncs.ColumnExistsAsync( this, tableName, currCol.Name ).ConfigureAwait( false );
                 columnMissing = columnMissing || !exists;
                 tableNeedsRebuilding = tableNeedsRebuilding || ( isPK != currCol.IsPrimaryIndex );
             }
