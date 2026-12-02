@@ -16,7 +16,7 @@
         }
 
         function loadPage(view, params) {
-            ApiClient.getPluginConfiguration(Helpers.pluginId).then(
+            Helpers.getUserPluginConfig().then(
                 function (config) {
                     view.querySelector("#showDebugInfo").checked = config.systemSettings.showDebugInfo;
                     view.querySelector("#showDiagnosticInfo").checked = config.systemSettings.showDiagnosticInfo;
@@ -53,10 +53,10 @@
 
             view.querySelector("#showDebugInfo").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(
+                    Helpers.getUserPluginConfig().then(
                         async function (config) {
                             config.systemSettings.showDebugInfo = view.querySelector("#showDebugInfo").checked;
-                            ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                            Helpers.updateUserPluginConfiguration(config);
                         }
                     );
                     view.querySelector("#showDiagnosticInfo").disabled = !view.querySelector("#showDebugInfo").checked;
@@ -69,9 +69,9 @@
 
             view.querySelector("#showDiagnosticInfo").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.systemSettings.showDiagnosticInfo = view.querySelector("#showDiagnosticInfo").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -82,9 +82,9 @@
 
             view.querySelector("#resetPlayCount").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.systemSettings.resetPlayCount = view.querySelector("#resetPlayCount").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -95,9 +95,9 @@
 
             view.querySelector("#showLastRunInfo").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.systemSettings.showLastRunInfo = view.querySelector("#showLastRunInfo").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -108,9 +108,9 @@
 
             view.querySelector("#resetDBState").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.systemSettings.resetDBState = view.querySelector("#resetDBState").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -120,12 +120,12 @@
                 });
             view.querySelector("#numMostActive").addEventListener("input",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         const parsed = parseInt(view.querySelector("#numMostActive").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.userReportSettings.numMostActiveUsers = value;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -136,9 +136,9 @@
 
             view.querySelector("#showUnknownDVProfiles").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.systemSettings.showUnknownDVProfiles = view.querySelector("#showUnknownDVProfiles").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -149,9 +149,9 @@
 
             view.querySelector("#showAllResolutions").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.systemSettings.showAllResolutions = view.querySelector("#showAllResolutions").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );

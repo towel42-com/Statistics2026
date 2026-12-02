@@ -17,7 +17,7 @@
         }
 
         function loadPage(view, params) {
-            ApiClient.getPluginConfiguration(Helpers.pluginId).then(
+            Helpers.getUserPluginConfig().then(
                 function (config) {
                     view.querySelector("#numDaysFutureForMissing").value = config.tvSettings.numDaysFutureForMissing;
                     view.querySelector("#showSearchTheMovieDB").checked = config.tvSettings.showSearchTheMovieDB;
@@ -83,10 +83,10 @@
                     .map(line => line.trim())
                     .filter(line => line.length > 0);
 
-                ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                Helpers.getUserPluginConfig().then(function (config) {
                     config.tvSettings.searchLocations = searchUrls;
 
-                    ApiClient.updatePluginConfiguration(Helpers.pluginId, config).then(function (result) {
+                    Helpers.updateUserPluginConfiguration(config).then(function (result) {
                         searchLocationsAutosaveStatus.textContent = "Saved";
                         searchLocationsAutosaveStatus.style.color = "#52b788";
 
@@ -125,9 +125,9 @@
 
             view.querySelector("#numDaysFutureForMissing").addEventListener("input",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.tvSettings.numDaysFutureForMissing = view.querySelector("#numDaysFutureForMissing").value;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -138,9 +138,9 @@
 
             view.querySelector("#showSearchTheMovieDB").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.tvSettings.showSearchTheMovieDB = view.querySelector("#showSearchTheMovieDB").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -151,9 +151,9 @@
 
             view.querySelector("#showFilteredMissingSummaries").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.tvSettings.showFilteredMissingSummaries = view.querySelector("#showFilteredMissingSummaries").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -164,9 +164,9 @@
 
             view.querySelector("#reportOnMissingSpecials").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.tvSettings.reportOnMissingSpecials = view.querySelector("#reportOnMissingSpecials").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -177,9 +177,9 @@
 
             view.querySelector("#alwaysShowJustWatch").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.tvSettings.alwaysShowJustWatch = view.querySelector("#alwaysShowJustWatch").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -190,12 +190,12 @@
 
             view.querySelector("#maxNumStreamingProviders").addEventListener("input",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         const parsed = parseInt(view.querySelector("#maxNumStreamingProviders").value);
                         const value = Number.isNaN(parsed) ? 3 : parsed;
 
                         config.tvSettings.maxNumStreamingProviders = value;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -206,12 +206,12 @@
 
             view.querySelector("#numWatchedToReport").addEventListener("input",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         const parsed = parseInt(view.querySelector("#numWatchedToReport").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.tvSettings.numWatchedToReport = value;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -222,9 +222,9 @@
 
             view.querySelector("#showImages").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         config.tvSettings.showImages = view.querySelector("#showImages").checked;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -235,12 +235,12 @@
 
             view.querySelector("#numTiedToReport").addEventListener("input",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         const parsed = parseInt(view.querySelector("#numTiedToReport").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.tvSettings.numTiedToReport = value;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -251,12 +251,12 @@
 
             view.querySelector("#numGenresToReport").addEventListener("input",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         const parsed = parseInt(view.querySelector("#numGenresToReport").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.tvSettings.numGenresToReport = value;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
@@ -267,12 +267,12 @@
 
             view.querySelector("#numActorsToReport").addEventListener("input",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         const parsed = parseInt(view.querySelector("#numActorsToReport").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.tvSettings.numActorsToReport = value;
-                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
