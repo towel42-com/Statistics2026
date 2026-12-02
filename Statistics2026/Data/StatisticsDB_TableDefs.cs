@@ -266,7 +266,7 @@ namespace Statistics2026.Data
             return _userMediaTemplate!.Columns;
         }
 
-        public async Task CreateTablesAsync( TableDef.EAction action, Statistics2026DB db, CancellationToken? cancellationToken, Action<double> setProgress )
+        public async Task CreateTablesAsync( TableDef.EAction action, Statistics2026DB db, CancellationToken? cancellationToken, Func<double, bool> setProgress )
         {
             CheckIsValid();
             if( action != TableDef.EAction.eRecreate && action != TableDef.EAction.eCreate )
@@ -277,29 +277,45 @@ namespace Statistics2026.Data
 
             if( !Plugin.Instance.IsDBStateSet( EDBState.eSystemTablesCreated ) )
             {
-                List<SQLCmdDef> sqlCmds = [];
-                foreach( TableDef tableDef in _tableList )
+                using( _ = new AutoTimer( $"Creating System Databases", _embyInterfaces.Logger() ) )
                 {
-                    if( ( await tableDef.TableNeedsRebuildAsync( db ).ConfigureAwait( false ) ) )
+                    List<SQLCmdDef> sqlCmds = [];
+                    setProgress( 0 );
+
+                    for( int ii = 0; ii < _tableList.Count; ii++ )
                     {
-                        sqlCmds.AddRange( tableDef.RebuildTable() );
+                        TableDef tableDef = _tableList[ ii ];
+                        string tableCmd = "Rebuilt";
+                        if( ( await tableDef.TableNeedsRebuildAsync( db ).ConfigureAwait( false ) ) )
+                        {
+                            sqlCmds.AddRange( tableDef.RebuildTable() );
+                        }
+                        else
+                        {
+                            tableCmd = "Created";
+                            sqlCmds.AddRange( tableDef.GetSQLCommands( action ) );
+                        }
+                        if( !setProgress( 80.0 * ( (double)( ii + 1 ) / _tableList.Count ) ) )
+                        {
+                            _embyInterfaces.Logger().Info( $"Creating System Table - {ii+1} of {_tableList.Count} - {tableDef.Name} {tableCmd}" );
+                        }
                     }
-                    else
+                    setProgress( 80 );
+
+                    PluginConfiguration config = Statistics2026.Plugin.Instance!.Configuration;
+                    if( config.systemSettings.resetPlayCount && action == TableDef.EAction.eRecreate && _userMediaTemplate != null )
                     {
-                        sqlCmds.AddRange( tableDef.GetSQLCommands( action ) );
+                        sqlCmds.AddRange( await DropAllUserMediaCmdsAsync().ConfigureAwait( false ) );
+                        Plugin.Instance.RemoveDBState( EDBState.eUserTablesCreated | EDBState.eUserDataInitialized );
                     }
+
+                    using( _ = new AutoTimer( $"Executing Create System Tables commands", _embyInterfaces.Logger() ) )
+                    {
+                        await _db.ExecuteCommandsAsync( sqlCmds, progressPrefix: "Creating System Tables" ).ConfigureAwait( false );
+                    }
+
+                    Plugin.Instance.AddDBState( EDBState.eSystemTablesCreated );
                 }
-
-                PluginConfiguration config = Statistics2026.Plugin.Instance!.Configuration;
-                if( config.systemSettings.resetPlayCount && action == TableDef.EAction.eRecreate && _userMediaTemplate != null )
-                {
-                    sqlCmds.AddRange( await DropAllUserMediaCmdsAsync().ConfigureAwait( false ) );
-                    Plugin.Instance.RemoveDBState( EDBState.eUserTablesCreated | EDBState.eUserDataInitialized );
-                }
-
-                await _db.ExecuteCommandsAsync( sqlCmds ).ConfigureAwait( false );
-
-                Plugin.Instance.AddDBState( EDBState.eSystemTablesCreated );
             }
 
             await InitWatchedMediaTablesAsync( cancellationToken, setProgress ).ConfigureAwait( false );
@@ -455,7 +471,7 @@ namespace Statistics2026.Data
             return $"{sUserMediaTablePrefix}{userId}";
         }
 
-        public async Task InitWatchedMediaTablesAsync( CancellationToken? cancellationToken, Action<double> setProgress )
+        public async Task InitWatchedMediaTablesAsync( CancellationToken? cancellationToken, Func<double, bool> setProgress )
         {
             CheckIsValid();
 
@@ -464,44 +480,42 @@ namespace Statistics2026.Data
 
             if( !Plugin.Instance.IsDBStateSet( EDBState.eUserTablesCreated ) )
             {
-                setProgress( 0 );
-                List<User> users = EmbyHelperFuncs.GetAllUsers( _embyInterfaces );
-                if( users == null )
+                using( _ = new AutoTimer( $"Creating User Tables", _embyInterfaces.Logger() ) )
                 {
-                    setProgress( 100 );
-                    return;
-                }
-
-                setProgress( 100 );
-
-                var sqlCmds = new List<SQLCmdDef>();
-                double curr = 0.0;
-                double count = users.Count;
-
-                using( var timer = new AutoTimer( $"    Analyze User Watch Data - Getting Init Table Commands", _embyInterfaces.Logger() ) )
-                {
-                    curr = 0;
-                    foreach( User user in users )
+                    List<User> users = EmbyHelperFuncs.GetAllUsers( _embyInterfaces );
+                    if( users == null )
                     {
-                        setProgress( 80.0 * ( ++curr ) / count );
-                        using( var userTimer = new AutoTimer( $"    Processed User ({curr} of {count}) - {user.Name}", _embyInterfaces.Logger() ) )
-                        {
-                            sqlCmds.AddRange( GetInitWatchedMediaTableCommands( user ) );
-                            cancellationToken?.ThrowIfCancellationRequested();
-                        }
+                        return;
                     }
 
-                    cancellationToken?.ThrowIfCancellationRequested();
-                }
+                    var sqlCmds = new List<SQLCmdDef>();
+                    double curr = 0.0;
+                    double count = users.Count;
 
-                using( var timer = new AutoTimer( $"    Analyze User Watch Data - Executing Init Table Commands", _embyInterfaces.Logger() ) )
-                {
-                    setProgress( 80 );
-                    await _db.ExecuteCommandsAsync( sqlCmds ).ConfigureAwait( false );
-                    setProgress( 100 );
-                }
+                    using( _ = new AutoTimer( $"    Analyze User Watch Data - Getting Init Table Commands", _embyInterfaces.Logger() ) )
+                    {
+                        curr = 0;
+                        foreach( User user in users )
+                        {
+                            using( _ = new AutoTimer( $"    Processed User ({curr} of {count}) - {user.Name}", _embyInterfaces.Logger() ) )
+                            {
+                                sqlCmds.AddRange( GetInitWatchedMediaTableCommands( user ) );
+                                cancellationToken?.ThrowIfCancellationRequested();
+                            }
+                        }
 
-                Plugin.Instance.AddDBState( EDBState.eUserTablesCreated );
+                        cancellationToken?.ThrowIfCancellationRequested();
+                    }
+
+                    using( _ = new AutoTimer( $"    Analyze User Watch Data - Executing Init Table Commands", _embyInterfaces.Logger() ) )
+                    {
+                        setProgress( 80 );
+                        await _db.ExecuteCommandsAsync( sqlCmds, progressPrefix: "Creating User Tables" ).ConfigureAwait( false );
+                        setProgress( 100 );
+                    }
+
+                    Plugin.Instance.AddDBState( EDBState.eUserTablesCreated );
+                }
             }
         }
 
