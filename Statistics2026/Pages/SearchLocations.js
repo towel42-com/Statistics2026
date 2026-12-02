@@ -16,7 +16,7 @@ define([
             }
 
             this.options = Object.assign({
-                settingsKey: 'movieSettings',
+                settingsKey: 'mediaSettings',
                 isUserConfig: false,
                 label: 'URLS to search for missing Media (One per line):',
                 description: 'Enter each url on a line, end with an = as the search key will be added.',
