@@ -5,61 +5,36 @@ namespace Statistics2026.Data
 {
     public sealed partial class Statistics2026DB
     {
-        private static readonly object _padlock = new();
-        private bool _IsComputingDBState { get; set; } = false;
-        public bool StartComputingDBState()
-        {
-            bool lockTaken = false;
-            try
-            {
-                Monitor.TryEnter( _padlock, ref lockTaken );
-                if( lockTaken )
-                {
-                    if( _IsComputingDBState )
-                        return false;
-                    _IsComputingDBState = true;
-                    return true;
-                }
-                else
-                {
-                    return false;
-                }
-            }
-            finally
-            {
-                if( lockTaken )
-                {
-                    Monitor.Exit( _padlock );
-                }
-            }
-        }
-
-        public void EndComputingDBState()
-        {
-            lock( _padlock )
-            {
-                _IsComputingDBState = false;
-            }
-        }
+        private static readonly SemaphoreSlim _dbStateSemaphore = new SemaphoreSlim( 1, 1 );
+        private static readonly AsyncLocal<bool> _inComputeDBState = new AsyncLocal<bool>();
 
         private async Task<bool?> ComputeDBStateAsync()
         {
-            if( !StartComputingDBState() )
-                return false;
-
-            try
+            using( PauseHighPriorityScope() )
             {
+                if( _inComputeDBState.Value )
+                {
+                    throw new InvalidOperationException(
+                        $"Re-entrant deadlock in ComputeDBStateAsync!\nCall stack:\n{Environment.StackTrace}" );
+                }
+
                 CheckIsValid( ECheckLevel.eInit );
 
                 if( !Plugin.Instance!.Configuration.systemSettings.resetDBState && Plugin.Instance!.DBStateInitialized() )
                     return null;
 
-                Plugin.Instance.ResetDBState();
-
-                List<string> tableNames = TableDefs().tableNames();
+                await _dbStateSemaphore.WaitAsync().ConfigureAwait( false );
+                _inComputeDBState.Value = true;
 
                 try
                 {
+                    if( !Plugin.Instance!.Configuration.systemSettings.resetDBState && Plugin.Instance!.DBStateInitialized() )
+                        return null;
+
+                    Plugin.Instance.ResetDBState();
+
+                    List<string> tableNames = TableDefs().tableNames();
+
                     await ValidateTablesAsync( tableNames,
                         tableName =>
                         {
@@ -85,14 +60,17 @@ namespace Statistics2026.Data
                 }
                 catch
                 {
-                    throw;
+                    Plugin.Instance.ResetDBState();
+                    return false;
+                }
+                finally
+                {
+                    _inComputeDBState.Value = false;
+                    _dbStateSemaphore.Release();
                 }
             }
-            finally
-            {
-                EndComputingDBState();
-            }
         }
+
 
         private async Task ComputeUserDataDBStateAsync()
         {
