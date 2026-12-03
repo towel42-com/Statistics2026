@@ -18,6 +18,7 @@ namespace Statistics2026.Responses
         public string ResolutionDetail { get; set; } = string.Empty;
         public string Codec { get; set; } = string.Empty;
         public string DolbyVisionProfile { get; set; } = string.Empty;
+        public string SubtitleCodec { get; set; } = string.Empty;
 
         public SortByText StudioNames { get; set; } = new();
         public SortByText StreamingProviders { get; set; } = new();
@@ -353,6 +354,7 @@ namespace Statistics2026.Responses
             string resolutionDetail = row.GetString( col++ ); // blank for missing
             string codec = row.GetString( col++ ); // blank for missing
             string dolbyVisionProfile = row.GetString( col++ ); // blank for missing
+            string subtitleCodec = row.GetString( col++ ); // blank for missing
             string serverLocation = row.GetString( col++ ); // blank for missing
             string itemId = row.GetString( col++ ); // blank for missing
             string itemImageUrl = row.GetString( col++ ); // blank for missing
@@ -363,6 +365,7 @@ namespace Statistics2026.Responses
             retVal.StudioNames = new SortByText( studioNames );
 
             retVal.ResolutionDetail = resolutionDetail;
+            retVal.SubtitleCodec = subtitleCodec;
             retVal.Codec = codec;
             retVal.DolbyVisionProfile = dolbyVisionProfile;
             if( retVal.Codec.IsNullOrEmpty() || ( retVal.Codec != "hevc" && retVal.Codec != "av1" ) )

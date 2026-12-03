@@ -120,6 +120,8 @@ namespace Statistics2026.Data
                     ", ResolutionHeight\n" +
                     ", Codec\n" +
                     ", DolbyVisionProfile\n" +
+                    ", SubtitleCodec\n" +
+                    ", SubtitleCodecBinary\n" +
                     ", StudioNames \n" +
                     ", Genres \n" +
                     ", ActorIds \n" +
@@ -150,6 +152,8 @@ namespace Statistics2026.Data
                     ", @ResolutionHeight\n" +
                     ", @Codec\n" +
                     ", @DolbyVisionProfile\n" +
+                    ", @SubtitleCodec\n" +
+                    ", @SubtitleCodecBinary\n" +
                     ", @StudioNames \n" +
                     ", @Genres \n" +
                     ", @ActorIds \n" +
@@ -180,6 +184,8 @@ namespace Statistics2026.Data
                     ", ResolutionHeight=@ResolutionHeight\n" +
                     ", Codec=@Codec\n" +
                     ", DolbyVisionProfile=@DolbyVisionProfile\n" +
+                    ", SubtitleCodec=@SubtitleCodec\n" +
+                    ", SubtitleCodecBinary=@SubtitleCodecBinary\n" +
                     ", StudioNames=@StudioNames \n" +
                     ", Genres=@Genres \n" +
                     ", ActorIds=@ActorIds \n" +
@@ -211,6 +217,8 @@ namespace Statistics2026.Data
                 ("@ResolutionHeight", mediaInfo.ResolutionHeight),
                 ("@Codec", mediaInfo.Codec),
                 ("@DolbyVisionProfile", mediaInfo.DolbyVisionProfile),
+                ("@SubtitleCodec", mediaInfo.SubtitleCodec),
+                ("@SubtitleCodecBinary", mediaInfo.SubtitleCodecBinary),
                 ("@StudioNames", JsonSerializer.Serialize(mediaInfo.StudioNames)),
                 ("@Genres", JsonSerializer.Serialize(mediaInfo.Genres)),
                 ("@ActorIds", JsonSerializer.Serialize(mediaInfo.ActorIds)),

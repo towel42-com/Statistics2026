@@ -119,6 +119,10 @@ namespace Statistics2026.Utilities
             retVal.SecondaryName = secondaryName;
             retVal.SortName = video.SortName;
             retVal.IsEpisode = video is Episode;
+            if( primaryName.Contains( "All" ) || secondaryName.Contains( "All" ) )
+            {
+                int xyz = 0;
+            }
             retVal.NumEpisodes = numEpisodes( video );
             retVal.IsTVSpecial = isTVSpecial( video );
             retVal.SeriesId = seriesId( video );
@@ -191,11 +195,16 @@ namespace Statistics2026.Utilities
             string codec = videoStream?.Codec ?? "Unknown";
             string dvProfile = GetDolbyVisionProfile( videoStream );
 
+            MediaStream? subtitleStream = mediaStreams.FirstOrDefault( s => s != null && s.Type == MediaStreamType.Subtitle );
+            (string subtitleCodec, bool subtitleCodecBinary) = GetSubtitleCodec( subtitleStream );
+
             retVal.StartYear = video.ProductionYear?.ToString() ?? "Unknown";
             retVal.Season = video.ParentIndexNumber ?? -1;
             retVal.Episode = video.IndexNumber ?? -1;
             retVal.Codec = codec;
             retVal.DolbyVisionProfile = dvProfile;
+            retVal.SubtitleCodec = subtitleCodec;
+            retVal.SubtitleCodecBinary = subtitleCodecBinary;
             retVal.StudioNames = studioNames( video );
             retVal.Genres = genres( video );
             retVal.ActorIds = actorIds( video, libManager );
@@ -404,11 +413,26 @@ namespace Statistics2026.Utilities
                 return Constants.UnknownDolbyProfile;
 
             string codec = mediaStream.Codec.ToUpper();
+            if( codec.IsNullOrEmpty() || codec.IsWhiteSpace() )
+                return Constants.MissingVideoStream;
+
             if( codec != Constants.HEVC && codec != Constants.AV1 )
                 return Constants.NonDolbyVisionCompatibleCodec;
 
             string dvProfile = mediaStream.ExtendedVideoSubTypeDescription;
             return dvProfile.ToLower() == "none" ? Constants.NoDolbyProfile : dvProfile;
+        }
+
+        private static (string codec, bool binary) GetSubtitleCodec( MediaStream? mediaStream )
+        {
+            if( mediaStream == null )
+                return (Constants.MissingSubtitleStream, false);
+
+            string codec = mediaStream.Codec.ToUpper();
+            if( codec.IsNullOrEmpty() || codec.IsWhiteSpace() )
+                return (Constants.MissingSubtitleStream, false);
+
+            return (codec, !mediaStream.IsTextSubtitleStream);
         }
 
         public int? PlayCount { get; set; }
@@ -437,6 +461,8 @@ namespace Statistics2026.Utilities
         public int ResolutionWidth { get; set; } = 0;// just SD/HD/4k/8k etc
         public string Codec { get; set; } = string.Empty;
         public string DolbyVisionProfile { get; set; } = string.Empty;
+        public string SubtitleCodec { get; set; } = string.Empty;
+        public bool SubtitleCodecBinary { get; set; } = false;
         public string[] StudioNames { get; set; } = { };
         public string[] Genres { get; set; } = { };
         public string[] ActorIds { get; set; } = { };

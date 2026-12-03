@@ -497,6 +497,18 @@ define([
                         formatter: function (cell) {
                             return cell.getRow().getData().DolbyVisionProfile || "";
                         }
+                    },
+                    {
+                        title: "Subtitle Codec",
+                        field: "SubtitleCodec",
+                        sorter: "string",
+                        headerFilter: "input",
+                        headerFilterPlaceholder: `Filter subtitle codec...`,
+                        hozAlign: "left",
+                        tooltip: createTextTooltip("SubtitleCodec"),
+                        formatter: function (cell) {
+                            return cell.getRow().getData().SubtitleCodec || "";
+                        }
                     }
                 );
             }

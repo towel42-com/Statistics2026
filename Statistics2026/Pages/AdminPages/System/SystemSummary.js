@@ -33,6 +33,7 @@
             mediaInfo += Helpers.getSummaryInfo(view, "codec_summary");
             mediaInfo += Helpers.getSummaryInfo(view, "resolution_summary", { promises: pendingPromises });
             mediaInfo += Helpers.getSummaryInfo(view, "dvprofile_summary", { promises: pendingPromises });
+            mediaInfo += Helpers.getSummaryInfo(view, "subtitlecodec_summary", { promises: pendingPromises });
             view.querySelector("#mediaInfo").innerHTML = mediaInfo;
 
             Promise.allSettled(pendingPromises).finally(() => {
