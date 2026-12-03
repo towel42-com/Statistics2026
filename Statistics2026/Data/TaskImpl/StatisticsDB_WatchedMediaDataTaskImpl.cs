@@ -178,6 +178,7 @@ namespace Statistics2026.Data
             {
                 if( ( index % 25 ) == 0 )
                     await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+                _CancellationToken?.ThrowIfCancellationRequested();
 
                 Video video = allVideosForUser[ index ];
                 if( video == null )
