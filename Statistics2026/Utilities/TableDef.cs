@@ -1,4 +1,5 @@
-﻿using ServiceStack;
+﻿using MediaBrowser.Controller.Configuration;
+using ServiceStack;
 using Statistics2026.Data;
 
 namespace Statistics2026.Utilities
@@ -360,7 +361,22 @@ namespace Statistics2026.Utilities
             return tableNeedsRebuilding;
         }
 
-        public List<SQLCmdDef> RebuildTable()
+        public async Task<List<(TableColDef colDef, bool exists, bool isPrimaryKey)>> GetColumnStateAsync( Statistics2026DB db )
+        {
+            List<(TableColDef colDef, bool exists, bool isPrimaryKey)> retVal = [];
+            foreach( TableColDef colDef in Columns )
+            {
+                if( colDef.DeprecatedColumn )
+                    continue;
+                (TableColDef colDef, bool exists, bool isPrimaryKey) curr = (colDef, false, false);
+                (curr.exists, curr.isPrimaryKey) = await HelperFuncs.ColumnExistsAsync( db, Name, colDef.Name ).ConfigureAwait( false );
+                retVal.Add( curr );
+            }
+            return retVal;
+
+        }
+
+        public async Task<List<SQLCmdDef>> RebuildTableAsync( Statistics2026DB db )
         {
             List<SQLCmdDef> cmds = [];
             cmds.Add( new SQLCmdDef( $"ALTER TABLE {Name} RENAME TO {Name}_old" ) );
@@ -377,17 +393,30 @@ namespace Statistics2026.Utilities
                 cmds.Add( cmd );
             }
 
-            List<TableColDef> columnDefs = Columns;
-            List<string> columnNames = [];
-            foreach( TableColDef colDef in columnDefs )
-            {
-                if( colDef.DeprecatedColumn )
-                    continue;
-                columnNames.Add( colDef.Name );
-            }
-            string allColumns = columnNames.Join( ", " );
+            List<string> targetColumns = [];
+            List<string> sourceColumns = [];
+            List<(TableColDef colDef, bool exists, bool isPrimaryKey)> columnState = await GetColumnStateAsync( db ).ConfigureAwait( false );
 
-            cmds.Insert( indexPos, new SQLCmdDef( $"INSERT INTO {Name} ({allColumns}) SELECT {allColumns} from {Name}_old" ) );
+            foreach( (TableColDef colDef, bool exists, bool isPrimaryKey) column in columnState )
+            {
+                if( column.colDef.DeprecatedColumn )
+                    continue;
+
+                targetColumns.Add( column.colDef.Name );
+                if( column.exists )
+                {
+                    sourceColumns.Add( column.colDef.Name );
+                }
+                else
+                {
+                    sourceColumns.Add( $"''" );
+                }
+            }
+
+            string allTargetColumns = targetColumns.Join( ", " );
+            string allSourceColumns = sourceColumns.Join( ", " );
+
+            cmds.Insert( indexPos, new SQLCmdDef( $"INSERT INTO {Name} ({allTargetColumns}) SELECT {allSourceColumns} from {Name}_old" ) );
             cmds.Insert( indexPos + 1, new SQLCmdDef( $"DROP TABLE {Name}_old" ) );
 
             return cmds;

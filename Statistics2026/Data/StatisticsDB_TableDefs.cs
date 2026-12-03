@@ -285,19 +285,23 @@ namespace Statistics2026.Data
                     for( int ii = 0; ii < _tableList.Count; ii++ )
                     {
                         TableDef tableDef = _tableList[ ii ];
-                        string tableCmd = "Rebuilt";
+                        string? tableCmd = null;
                         if( ( await tableDef.TableNeedsRebuildAsync( db ).ConfigureAwait( false ) ) )
                         {
-                            sqlCmds.AddRange( tableDef.RebuildTable() );
+                            tableCmd = "Rebuilding";
+                            sqlCmds.AddRange( await tableDef.RebuildTableAsync( db ).ConfigureAwait( false ) );
                         }
                         else
                         {
-                            tableCmd = "Created";
+                            if( tableDef.DeprecatedTable )
+                                tableCmd = "Deprecating";
+                            else
+                                tableCmd = ( await HelperFuncs.TableExistsAsync( db, tableDef.Name ).ConfigureAwait( false ) ) ? "Confirming" : "Creating";
                             sqlCmds.AddRange( tableDef.GetSQLCommands( action ) );
                         }
                         if( !setProgress( 80.0 * ( (double)( ii + 1 ) / _tableList.Count ) ) )
                         {
-                            _embyInterfaces.Logger().Info( $"Creating System Table - {ii+1} of {_tableList.Count} - {tableDef.Name} {tableCmd}" );
+                            _embyInterfaces.Logger().Info( $"{tableCmd} System Table - {ii + 1} of {_tableList.Count} - {tableDef.Name}" );
                         }
                     }
                     setProgress( 80 );
@@ -311,7 +315,7 @@ namespace Statistics2026.Data
 
                     using( _ = new AutoTimer( $"Executing Create System Tables commands", _embyInterfaces.Logger() ) )
                     {
-                        await _db.ExecuteCommandsAsync( sqlCmds, progressPrefix: "Creating System Tables" ).ConfigureAwait( false );
+                        await _db.ExecuteCommandsAsync( sqlCmds, progressPrefix: "Creating System Tables", paginateCommands: false ).ConfigureAwait( false );
                     }
 
                     Plugin.Instance.AddDBState( EDBState.eSystemTablesCreated );

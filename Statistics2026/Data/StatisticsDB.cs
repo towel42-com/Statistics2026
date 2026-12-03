@@ -446,7 +446,7 @@ namespace Statistics2026.Data
         }
 
         [SuppressMessage( "Style", "IDE1006:Naming Styles", Justification = "Internal function, used to be inside a function" )]
-        public async Task ExecuteCommandsAsync( List<SQLCmdDef> cmds, Func<IStatement, Task<bool>>? onStatement = null, bool useTransaction = true, bool locked = false, string? progressPrefix = null )
+        public async Task ExecuteCommandsAsync( List<SQLCmdDef> cmds, Func<IStatement, Task<bool>>? onStatement = null, bool useTransaction = true, bool locked = false, string? progressPrefix = null, bool paginateCommands = true )
         {
             _ = CheckIsValid( ECheckLevel.eConnection | ECheckLevel.eThrowOnFailure );
 
@@ -470,7 +470,7 @@ namespace Statistics2026.Data
             }
 
             // Chunked transactions: commit & release LockDBAsync every 50 commands so high-priority requests never block
-            const int batchSize = 50;
+            int batchSize = paginateCommands ? 50 : cmds.Count;
             for( int offset = 0; offset < cmds.Count; offset += batchSize )
             {
                 _CancellationToken?.ThrowIfCancellationRequested();
@@ -592,13 +592,13 @@ namespace Statistics2026.Data
                 bool columnMissing = false;
                 bool tableNeedsData = false;
                 bool tableNeedsRebuild = false;
-                if( !tableMissing )
+                if( tableMissing )
                 {
-                    (columnMissing, tableNeedsData, tableNeedsRebuild) = await ValidateTableAsync( tableName, getColumnsFunc( tableName ), validationRequiresDataFunc, additionalNeedsDataFunc ).ConfigureAwait( false );
+                    tableNeedsData = columnMissing = true;
                 }
                 else
                 {
-                    tableNeedsData = columnMissing = true;
+                    (columnMissing, tableNeedsData, tableNeedsRebuild) = await ValidateTableAsync( tableName, getColumnsFunc( tableName ), validationRequiresDataFunc, additionalNeedsDataFunc ).ConfigureAwait( false );
                 }
 
                 if( tableMissing )
@@ -615,6 +615,11 @@ namespace Statistics2026.Data
                     if( tableNeedsData )
                     {
                         _embyInterfaces?.Logger().Info( $"Table '{tableName}' is missing data." );
+                    }
+
+                    if ( tableNeedsRebuild )
+                    {
+                        _embyInterfaces?.Logger().Info( $"Table '{tableName}' needs rebuild." );
                     }
                 }
 
