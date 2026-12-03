@@ -309,7 +309,7 @@ namespace Statistics2026.Data
             int safeOffset = Math.Max( 0, tableOptions.StartIndex );
             pagedSql += $"\nLIMIT {tableOptions.Limit} OFFSET {safeOffset}";
 
-            string isoCode = HelperFuncs.GetCountryCode( _embyInterfaces!.HttpClient(), CancellationToken );
+            string isoCode = HelperFuncs.GetCountryCode( _embyInterfaces!.HttpClient(), _CancellationToken );
 
             List<MediaItemResponse> retVal = [];
             await ExecuteCommandAsync( new SQLCmdDef( pagedSql, filterParams ), async ( statement ) =>
@@ -408,7 +408,7 @@ namespace Statistics2026.Data
             int safeOffset = Math.Max( 0, tableOptions.StartIndex );
             pagedSql += $"\nLIMIT {tableOptions.Limit} OFFSET {safeOffset}";
 
-            string isoCode = HelperFuncs.GetCountryCode( _embyInterfaces!.HttpClient(), CancellationToken );
+            string isoCode = HelperFuncs.GetCountryCode( _embyInterfaces!.HttpClient(), _CancellationToken );
 
             List<MediaItemResponse> retVal = [];
             await ExecuteCommandAsync( new SQLCmdDef( pagedSql, filterParams ), async ( statement ) =>
@@ -684,7 +684,7 @@ namespace Statistics2026.Data
             pagedSql += $"\nLIMIT {tableOptions.Limit} OFFSET {safeOffset}";
 
             bool episodes = ( whichMedia & EWhichMediaList.eEpisodes ) != 0;
-            string isoCode = HelperFuncs.GetCountryCode( _embyInterfaces!.HttpClient(), CancellationToken );
+            string isoCode = HelperFuncs.GetCountryCode( _embyInterfaces!.HttpClient(), _CancellationToken );
 
             List<MediaItemResponse> retVal = [];
             await ExecuteCommandAsync( new SQLCmdDef( pagedSql, filterParams ), async ( statement ) =>

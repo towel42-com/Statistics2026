@@ -1465,6 +1465,84 @@ define([
             return table;
         }
 
+        async function checkTaskStatus(view, taskKeys, uiTargets) {
+            try {
+                const tasks = await ApiClient.getJSON(ApiClient.getUrl('ScheduledTasks'));
+
+                // Find all matching tasks from the provided taskKeys list
+                const matchedTasks = tasks.filter(
+                    task => taskKeys.includes(task.Key) || taskKeys.includes(task.Name)
+                );
+
+                // Check if any of the matched tasks are actively running or cancelling
+                let activeTask = null;
+                for (let ii = 0; ii < taskKeys.length; ii++) {
+                    const key = taskKeys[ii];
+                    const match = tasks.find(
+                        task => (task.Key === key || task.Name === key) &&
+                            (task.State === 'Running' || task.State === 'Cancelling')
+                    );
+
+                    if (match) {
+                        activeTask = match;
+                        break; // Stop checking once the first running task is found
+                    }
+                }
+
+                const isRunning = Boolean(activeTask);
+
+                updateTaskUI(view, isRunning, activeTask, uiTargets);
+                return isRunning;
+            } catch (err) {
+                console.error('Error polling scheduled task statuses:', err);
+                return false;
+            }
+        }
+
+        function updateTaskUI(view, isRunning, activeTask, uiTargets = []) {
+            uiTargets.forEach(function (target) {
+                const actionBtn = target.buttonId ? view.querySelector(`#${target.buttonId}`) : null;
+                const statusText = target.statusId ? view.querySelector(`#${target.statusId}`) : null;
+
+                if (actionBtn) {
+                    actionBtn.disabled = isRunning;
+                }
+
+                if (statusText) {
+                    if (isRunning) {
+                        const progress = activeTask && activeTask.CurrentProgressPercentage != null
+                            ? ` (${Math.round(activeTask.CurrentProgressPercentage)}%)`
+                            : '';
+                        statusText.textContent = `Task '${activeTask.Name}' is running${progress}...`;
+                    } else {
+                        statusText.textContent = '';
+                    }
+                }
+            });
+        }
+        let taskPollTimer = null;
+        function startTaskPolling(view, options) {
+            const {
+                taskKeys = [],
+                uiTargets = [],
+                pollIntervalMs = 5000
+            } = options || {};
+
+            stopTaskPolling();
+            checkTaskStatus(taskKeys, uiTargets);
+            taskPollTimer = setInterval(
+                () => checkTaskStatus(view, taskKeys, uiTargets),
+                pollIntervalMs
+            );
+        }
+        function stopTaskPolling() {
+            if (taskPollTimer) {
+                clearInterval(taskPollTimer);
+                taskPollTimer = null;
+            }
+        }
+
+
         return {
             pluginId,
             CheckForValidConfig,
@@ -1489,7 +1567,11 @@ define([
             loadTabulatorTable,
             getMediaTabulatorColumns,
             createTextTooltip,
-            formatHtmlWithImages
+            formatHtmlWithImages,
+            checkTaskStatus,
+            updateTaskUI,
+            startTaskPolling,
+            stopTaskPolling
         };
     }
 )

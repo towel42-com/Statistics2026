@@ -61,6 +61,8 @@ namespace Statistics2026.ScheduledTasks
             };
             this.Name = TaskDef.GetTaskName( this.GetType() );
             this.Description = TaskDef.GetTaskDescription( this.GetType() );
+
+            _embyInterfaces.TaskManager().TaskCompleted += OnTaskCompleted;
         }
 
         public string Name { get; private set; } = "";
@@ -73,9 +75,45 @@ namespace Statistics2026.ScheduledTasks
 
         string IScheduledTask.Category => "Statistics 2026";
 
+        private bool InStopAllTasks { get; set; } = false;
+        private void OnTaskCompleted( object sender, TaskCompletionEventArgs eventArgs )
+        {
+            if( eventArgs.Result.Status == TaskCompletionStatus.Cancelled )
+            {
+                StopAllTasks();
+            }
+        }
+
+        private void StopAllTasks()
+        {
+            if( InStopAllTasks )
+            {
+                return;
+            }
+            InStopAllTasks = true;
+            List<TaskDef>? tasks = TaskDef.GetKnownTasks( ETaskGroups.eAll );
+            foreach( TaskDef task in ( tasks ?? [] ) )
+            {
+                if( task == null )
+                    continue;
+
+                IScheduledTaskWorker taskToRun = _embyInterfaces.TaskManager().ScheduledTasks.FirstOrDefault( currTask => currTask.ScheduledTask.GetType() == task.TaskType );
+                if( taskToRun != null && taskToRun.State == TaskState.Running )
+                {
+                    _embyInterfaces.TaskManager().Cancel( taskToRun );
+                }
+            }
+            InStopAllTasks = false;
+        }
+
         async Task IScheduledTask.Execute( CancellationToken cancellationToken, IProgress<double> progress )
         {
-            HelperFuncs.MemoryUsage memoryReport = await HelperFuncs.RunAndReportMemoryAsync( true, async () =>
+            using( cancellationToken.Register( () =>
+            {
+                StopAllTasks();
+            } ) )
+            {
+                HelperFuncs.MemoryUsage memoryReport = await HelperFuncs.RunAndReportMemoryAsync( true, async () =>
             {
                 if( TaskDef.IsStatistics2026TaskRunning( _embyInterfaces, GetType(), false ) )
                 {
@@ -150,8 +188,10 @@ namespace Statistics2026.ScheduledTasks
                     TmdbInterface.ClearCache();
                 }
             } ).ConfigureAwait( false );
-            memoryReport.Report( _embyInterfaces.Logger(), GetType().Name, LogSeverity.Info );
+                memoryReport.Report( _embyInterfaces.Logger(), GetType().Name, LogSeverity.Info );
+            }
         }
+
 
         IEnumerable<TaskTriggerInfo> IScheduledTask.GetDefaultTriggers()
         {

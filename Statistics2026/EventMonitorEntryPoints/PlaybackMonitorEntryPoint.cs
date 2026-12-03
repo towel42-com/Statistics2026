@@ -26,7 +26,7 @@ namespace Statistics2026.EventMonitorEntryPoints
     {
         public EmbyInterfaces _embyInterfaces { get; }
 
-        private readonly TrackingSemaphoreSlim synclock = new TrackingSemaphoreSlim( 1, 1 );
+        private readonly TrackingSemaphoreSlim _padlockPlaybackMonitor = new TrackingSemaphoreSlim( 1, 1 );
 
         public PlaybackMonitorEntryPoint(
             IFileSystem fileSystem,
@@ -161,7 +161,7 @@ namespace Statistics2026.EventMonitorEntryPoints
 
         private async Task ProcessSessionsAsync()
         {
-            await synclock.WaitAsync().ConfigureAwait( false );
+            await _padlockPlaybackMonitor.WaitAsync().ConfigureAwait( false );
             try
             {
                 CheckIsValid();
@@ -215,7 +215,7 @@ namespace Statistics2026.EventMonitorEntryPoints
             }
             finally
             {
-                synclock.Release();
+                _padlockPlaybackMonitor.Release();
             }
         }
     }

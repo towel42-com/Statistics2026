@@ -22,66 +22,76 @@ namespace Statistics2026.Data
             List<BoxSet> collections = EmbyHelperFuncs.GetAllBoxSets( null, LibraryManager() );
             SetProgress( 100 );
 
-            double count = collections.Count();
-            int completedCount = 0;
+            if( collections == null )
+            {
+                return;
+            }
 
+            CancellationToken token = _CancellationToken.GetValueOrDefault();
+            token.ThrowIfCancellationRequested();
+
+            double count = collections.Count;
+            int completedCount = 0;
 
             SetProgress( 0 );
 
-            TmdbInterface reader = await TmdbInterface.CreateAsync( _embyInterfaces, CancellationToken ).ConfigureAwait( false );
+            TmdbInterface reader = await TmdbInterface.CreateAsync( _embyInterfaces, token ).ConfigureAwait( false );
+            token.ThrowIfCancellationRequested();
 
-            var sqlCmds = new List<SQLCmdDef>();
-            sqlCmds.Add( GetDeleteAllInvalidCmd( collections.ConvertAll( item => (BaseItem)item ), "Collections", "ItemId" ) );
-            sqlCmds.Add( GetDeleteAllInvalidCmd( collections.ConvertAll( item => (BaseItem)item ), "CollectionMembership", "CollectionId" ) );
-            
-            var emptyCollections = new ConcurrentBag<string>();
-            using( var listTimer = new AutoTimer( $"    Analyze Collection - Getting Commands", Logger() ) )
+            List<BaseItem> baseItems = collections.ConvertAll( item => (BaseItem)item );
+            var sqlCmds = new List<SQLCmdDef>
             {
-                using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim( true );
-                var pool = collections.Select( ( collection, index ) => Task.Run( async () =>
+                GetDeleteAllInvalidCmd( baseItems, "Collections", "ItemId" ),
+                GetDeleteAllInvalidCmd( baseItems, "CollectionMembership", "CollectionId" )
+            };
+
+            var emptyCollections = new ConcurrentBag<string>();
+
+            if( collections.Count != 0 )
+            {
+                using( _ = new AutoTimer( $"    Analyze Collection - Getting Commands", Logger() ) )
                 {
-                    await gatekeeper.WaitAsync( CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
-                    try
+                    var results = new ConcurrentBag<(int index, List<SQLCmdDef> cmds)>();
+
+                    await HelperFuncs.ForEachAsync( Enumerable.Range( 0, collections.Count ), HelperFuncs.maxWorkers( true ), token, async ( index, ct ) =>
                     {
-                        await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+                        await YieldIfHighPriorityActiveAsync( ct ).ConfigureAwait( false );
+                        ct.ThrowIfCancellationRequested();
+
+                        BoxSet collection = collections[ index ];
+                        if( collection == null )
+                            return;
+
                         List<SQLCmdDef> currCmds = [];
                         long runTimeMS = 0;
 
-                        await Task.Yield();
                         using( var currTimer = new AutoTimer( $"    Processed Collection {collection.Name}", Logger() ) )
                         {
                             currTimer.Restart();
                             bool isEmptyCollection = false;
-                            ( currCmds, isEmptyCollection ) = await AddCollectionAsync( collection, reader).ConfigureAwait( false );
+                            (currCmds, isEmptyCollection) = await AddCollectionAsync( collection, reader ).ConfigureAwait( false );
                             if( isEmptyCollection )
                                 emptyCollections.Add( collection.Id.ToString() );
                             runTimeMS = currTimer.ElapsedMilliseconds();
                         }
 
-                        CancellationToken?.ThrowIfCancellationRequested();
+                        ct.ThrowIfCancellationRequested();
+                        results.Add( (index, currCmds) );
+
                         int currProgress = Interlocked.Increment( ref completedCount );
-                        SetProgress( 80.0 * ( 1.0 * currProgress ) / count );
+                        SetProgress( 80.0 * currProgress / count );
                         Logger().Info( $"Processed Collection {collection.Name} - {runTimeMS} ms" );
+                    } ).ConfigureAwait( false );
 
-                        return (index: index, item: collection, cmds: currCmds);
-                    }
-                    finally
-                    {
-                        gatekeeper.Release();
-                    }
-                } ) ).ToList();
-
-                (int index, BoxSet item, List<SQLCmdDef> cmds)[] unsortedResults = await Task.WhenAll( pool ).ConfigureAwait( false );
-                sqlCmds.AddRange( unsortedResults
-                            .Where( item => item.cmds != null )
-                            .OrderBy( item => item.index )
-                            .SelectMany( item => item.cmds! )
-                            .Where( subItem => subItem != null )
-                            .Select( subItem => subItem! )
-                            .ToList() );
+                    sqlCmds.AddRange( results
+                        .OrderBy( item => item.index )
+                        .Where( item => item.cmds != null )
+                        .SelectMany( item => item.cmds )
+                        .Where( subItem => subItem != null ) );
+                }
             }
 
-            CancellationToken?.ThrowIfCancellationRequested();
+            token.ThrowIfCancellationRequested();
 
             if( emptyCollections.Count != 0 )
             {
@@ -90,7 +100,7 @@ namespace Statistics2026.Data
                 sqlCmds.Insert( 1, SQLCmdDef.CreateSQLCmdDef( $"DELETE FROM CollectionMembership WHERE CollectionId IN (<KEYLIST>)", "<KEYLIST>", idList ) );
             }
 
-            using( var timer = new AutoTimer( $"    Analyze Collection - Executing Commands", Logger() ) )
+            using( _ = new AutoTimer( $"    Analyze Collection - Executing Commands", Logger() ) )
             {
                 SetProgress( 80 );
                 await ExecuteCommandsAsync( sqlCmds ).ConfigureAwait( false );
@@ -153,7 +163,7 @@ namespace Statistics2026.Data
             {
                 List<SQLCmdDef> childCmds = AddChildToCollection( video, collection );
                 sqlCmds.AddRange( childCmds );
-                CancellationToken?.ThrowIfCancellationRequested();
+                _CancellationToken?.ThrowIfCancellationRequested();
             }
             Logger().Debug( $"AddCollectionMembers -     Finished Adding {collectionMembers.Count} members of Collection {collection.Name} " );
             return sqlCmds;
