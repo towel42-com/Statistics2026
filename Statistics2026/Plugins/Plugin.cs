@@ -8,6 +8,7 @@ using MediaBrowser.Common.Net;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Configuration;
+using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Notifications;
 using MediaBrowser.Controller.Providers;
@@ -21,10 +22,8 @@ using MediaBrowser.Model.Serialization;
 using MediaBrowser.Model.Tasks;
 using Statistics2026.Configuration;
 using Statistics2026.Data;
-using Statistics2026.Features;
 using Statistics2026.ScheduledTasks;
 using Statistics2026.Utilities;
-using System.Runtime.InteropServices.ComTypes;
 
 namespace Statistics2026
 {
@@ -186,42 +185,79 @@ namespace Statistics2026
 
         public override void UpdateConfiguration( BasePluginConfiguration configuration )
         {
-            MovieSettings prevMovieSettings = Configuration.movieSettings;
-            TVSettings prevTVSettings = Configuration.tvSettings;
-
+            PluginConfiguration currConfig = Configuration;
             base.UpdateConfiguration( configuration );
-
-            bool movieSettingsChanged = ( !Configuration.movieSettings.AnalysisEquals( prevMovieSettings ) );
-            bool tvSettingsChanged = ( !Configuration.tvSettings.AnalysisEquals( prevTVSettings ) );
-
-            bool needsRun = tvSettingsChanged || movieSettingsChanged;
-            if( configuration != null && needsRun )
-            {
-                if( _embyInterfaces == null )
-                    return;
-
-                Debouncer debouncer = new Debouncer();
-                debouncer.RunLater( 5000, async ( cancellationToken ) =>
-                {
-                    if( TaskDef.IsStatistics2026TaskRunning( _embyInterfaces, false ) )
-                        return true;
-
-                    List<Type> taskTypes = [];
-                    if( tvSettingsChanged )
-                    {
-                        taskTypes.Add( typeof( AnalyzeMissingEpisodesTask ) );
-                    }
-
-                    if( movieSettingsChanged )
-                    {
-                        taskTypes.Add( typeof( AnalyzeMissingMoviesTask ) );
-                    }
-
-                    await TaskDef.ExecuteSubTasksAsync( _embyInterfaces, taskTypes, [ "ConfigUpdated" ], cancellationToken, false ).ConfigureAwait( false );
-                    return false;
-                } );
-            }
+            _ = UpdateConfigurationAsync( currConfig, configuration as PluginConfiguration );
         }
 
+        private static readonly SemaphoreSlim _updateConfigSemaphore = new SemaphoreSlim( 1, 1 );
+        private async Task UpdateConfigurationAsync( PluginConfiguration oldConfig, PluginConfiguration? newConfig )
+        {
+            if( newConfig == null )
+                return;
+
+            if( _embyInterfaces == null )
+                return;
+
+            await _updateConfigSemaphore.WaitAsync().ConfigureAwait( false );
+            try
+            {
+                MovieSettings prevMovieSettings = oldConfig.movieSettings;
+                TVSettings prevTVSettings = oldConfig.tvSettings;
+
+                bool movieSettingsChanged = ( !newConfig.movieSettings.AnalysisEquals( prevMovieSettings ) );
+                bool tvSettingsChanged = ( !newConfig.tvSettings.AnalysisEquals( prevTVSettings ) );
+                bool resetPlayCount = oldConfig.systemSettings.resetPlayCount;
+                bool resetDBState = oldConfig.systemSettings.resetDBState != newConfig.systemSettings.resetDBState;
+
+                bool needsRun = tvSettingsChanged || movieSettingsChanged || resetPlayCount;
+
+                if( !needsRun && resetDBState )
+                {
+                    Debouncer debouncer = new Debouncer();
+                    debouncer.RunLater( 500, async ( cancellationToken ) =>
+                            {
+                                Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( _embyInterfaces, null, "ResetDBState" ).ConfigureAwait( false );
+                                Configuration.systemSettings.resetDBState = false;
+                                Plugin.Instance?.UpdateConfiguration( Configuration );
+                                return false;
+                            } );
+                    return;
+                }
+
+                if( needsRun )
+                {
+                    Debouncer debouncer = new Debouncer();
+                    debouncer.RunLater( 500, async ( cancellationToken ) =>
+                    {
+                        List<Type> taskTypes = [];
+                        if( tvSettingsChanged )
+                        {
+                            taskTypes.Add( typeof( AnalyzeMissingEpisodesTask ) );
+                        }
+
+                        if( movieSettingsChanged )
+                        {
+                            taskTypes.Add( typeof( AnalyzeMissingMoviesTask ) );
+                        }
+
+                        if( resetPlayCount )
+                        {
+                            taskTypes.Add( typeof( AnalyzeWatchedMediaDataTask ) );
+                        }
+
+                        if( TaskDef.IsStatistics2026TaskRunning( _embyInterfaces, false ) )
+                            return true;
+
+                        await TaskDef.ExecuteSubTasksAsync( _embyInterfaces, taskTypes, [ "ConfigUpdated" ], cancellationToken, false ).ConfigureAwait( false );
+                        return false;
+                    } );
+                }
+            }
+            finally
+            {
+                _updateConfigSemaphore.Release();
+            }
+        }
     }
 }
