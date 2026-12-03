@@ -18,6 +18,10 @@ define([
             }
 
             this.options = Object.assign({
+                allowSystemDefaultsOption: false,
+                systemDefaultsLabel: 'Use system defaults',
+                useSystemDefaults: false,
+                onSystemDefaultsChanged: null,
                 baseId: 'seriesFilter',
                 baseUrl: 'Statistics2026/series_filters',
                 saveUrl: 'Statistics2026/set_series_filter',
@@ -30,16 +34,33 @@ define([
                 }
             }, options);
 
+            this.useSystemDefaults = !!this.options.useSystemDefaults;
             this.table = null;
             this.onItemChanged = this.onItemChanged.bind(this);
+            this.handleSystemDefaultsChange = this.handleSystemDefaultsChange.bind(this);
 
             this.render();
+            this.cacheElements();
+            this.bindEvents();
+            this.updateDisabledState();
         }
 
         render() {
+            const systemDefaultsHtml = this.options.allowSystemDefaultsOption
+                ? `
+                    <div class="checkboxContainer checkboxContainer-withDescription" style="margin-top: 2em; margin-bottom: 0.5em;">
+                        <label class="emby-checkbox-label">
+                            <input is="emby-checkbox" type="checkbox" class="seriesfilter-systemdefaults" ${this.useSystemDefaults ? 'checked' : ''} />
+                            <span>${this.options.systemDefaultsLabel}</span>
+                        </label>
+                    </div>
+                `
+                : '';
+
             this.container.innerHTML = `
-                <div class="inputContainer">
-                    <div class="sectionTitle" style="margin-top: 2em; margin-bottom: 0.5em;">${this.options.title}</div>
+                ${systemDefaultsHtml}
+                <div class="inputContainer seriesfilter-body">
+                    <div class="sectionTitle" style="margin-top: ${this.options.allowSystemDefaultsOption ? '0.5em' : '2em'}; margin-bottom: 0.5em;">${this.options.title}</div>
                     <p class="fieldDescription" style="margin-top: 0; margin-bottom: 1.5em;">
                         ${this.options.description}
                     </p>
@@ -47,6 +68,59 @@ define([
                     <div id="${this.options.baseId}_table" style="width:95%; margin-bottom: 100px;"></div>
                 </div>
             `;
+        }
+
+        cacheElements() {
+            this.systemDefaultsCheckbox = this.container.querySelector('.seriesfilter-systemdefaults');
+            this.bodyEl = this.container.querySelector('.seriesfilter-body');
+        }
+
+        bindEvents() {
+            if (this.systemDefaultsCheckbox) {
+                this.systemDefaultsCheckbox.addEventListener('change', this.handleSystemDefaultsChange);
+            }
+        }
+
+        setUseSystemDefaults(value) {
+            this.useSystemDefaults = !!value;
+            if (this.systemDefaultsCheckbox) {
+                this.systemDefaultsCheckbox.checked = this.useSystemDefaults;
+            }
+            this.updateDisabledState();
+        }
+
+        updateDisabledState() {
+            const isDisabled = this.options.allowSystemDefaultsOption && this.useSystemDefaults;
+
+            if (this.bodyEl) {
+                this.bodyEl.style.opacity = isDisabled ? '0.5' : '1';
+                this.bodyEl.style.pointerEvents = isDisabled ? 'none' : '';
+
+                const controls = this.bodyEl.querySelectorAll('input, select, button');
+                for (let ii = 0; ii < controls.length; ii++) {
+                    controls[ii].disabled = isDisabled;
+                }
+            }
+        }
+
+        handleSystemDefaultsChange() {
+            const checked = !!(this.systemDefaultsCheckbox && this.systemDefaultsCheckbox.checked);
+            this.setUseSystemDefaults(checked);
+
+            if (typeof this.options.onSystemDefaultsChanged === 'function') {
+                this.options.onSystemDefaultsChanged(this.useSystemDefaults);
+            }
+
+            Helpers.getUserPluginConfig().then((config) => {
+                config.userReportSettings = config.userReportSettings || {};
+                config.userReportSettings.useServerSeriesFilterDefaults = this.useSystemDefaults;
+                return Helpers.updateUserPluginConfiguration(config);
+            }).then(() => {
+                toast('Settings saved');
+            }).catch((error) => {
+                console.error('Failed to save system defaults setting:', error);
+                toast('Failed to save settings');
+            });
         }
 
         saveSeriesFilterItem(filterItem) {
@@ -78,6 +152,7 @@ define([
 
         getSeriesFilterTabulatorColumns() {
             const onItemChanged = this.onItemChanged;
+            const isDisabled = () => this.options.allowSystemDefaultsOption && this.useSystemDefaults;
 
             return [
                 {
@@ -119,7 +194,7 @@ define([
                         const label = document.createElement('label');
                         label.className = 'emby-checkbox-label';
                         label.innerHTML = `
-                            <input is="emby-checkbox" type="checkbox" class="seriesfilter-trackseries" ${item.TrackSeries ? 'checked' : ''} />
+                            <input is="emby-checkbox" type="checkbox" class="seriesfilter-trackseries" ${item.TrackSeries ? 'checked' : ''} ${isDisabled() ? 'disabled' : ''} />
                             <span class="checkboxLabel">${item.TrackSeries ? 'Yes' : 'No'}</span>
                         `;
 
@@ -148,7 +223,7 @@ define([
                         const label = document.createElement('label');
                         label.className = 'emby-checkbox-label';
                         label.innerHTML = `
-                            <input is="emby-checkbox" type="checkbox" class="seriesfilter-trackspecials" ${item.TrackSpecials ? 'checked' : ''} />
+                            <input is="emby-checkbox" type="checkbox" class="seriesfilter-trackspecials" ${item.TrackSpecials ? 'checked' : ''} ${isDisabled() ? 'disabled' : ''} />
                             <span class="checkboxLabel">${item.TrackSpecials ? 'Yes' : 'No'}</span>
                         `;
 
@@ -177,7 +252,7 @@ define([
 
                         const wrapper = document.createElement('div');
                         wrapper.style.width = '100%';
-                        wrapper.innerHTML = `<input is="emby-input" type="number" class="seriesfilter-minseason" min="1" ${maxAttr} ${valAttr} style="width: 100%; margin: 0;" placeholder="Min Season" />`;
+                        wrapper.innerHTML = `<input is="emby-input" type="number" class="seriesfilter-minseason" min="1" ${maxAttr} ${valAttr} ${isDisabled() ? 'disabled' : ''} style="width: 100%; margin: 0;" placeholder="Min Season" />`;
 
                         const input = wrapper.querySelector('input');
                         input.addEventListener('change', function () {
@@ -202,7 +277,7 @@ define([
 
                         const wrapper = document.createElement('div');
                         wrapper.style.width = '100%';
-                        wrapper.innerHTML = `<input is="emby-input" type="number" class="seriesfilter-maxseason" min="1" ${maxAttr} ${valAttr} style="width: 100%; margin: 0;" placeholder="Max Season" />`;
+                        wrapper.innerHTML = `<input is="emby-input" type="number" class="seriesfilter-maxseason" min="1" ${maxAttr} ${valAttr} ${isDisabled() ? 'disabled' : ''} style="width: 100%; margin: 0;" placeholder="Max Season" />`;
 
                         const input = wrapper.querySelector('input');
                         input.addEventListener('change', function () {
@@ -222,24 +297,43 @@ define([
         }
 
         load() {
-            const columns = this.getSeriesFilterTabulatorColumns();
+            const loadTable = () => {
+                const columns = this.getSeriesFilterTabulatorColumns();
 
-            if (!this.table) {
-                this.table = Helpers.loadTabulatorTable(
-                    this.view,
-                    this.options.baseId,
-                    this.options.baseUrl,
-                    columns,
-                    null,
-                    this.options.tableOptions
-                );
+                if (!this.table) {
+                    this.table = Helpers.loadTabulatorTable(
+                        this.view,
+                        this.options.baseId,
+                        this.options.baseUrl,
+                        columns,
+                        null,
+                        this.options.tableOptions
+                    );
+                } else {
+                    this.table.setColumns(columns);
+                    this.table.setData();
+                }
+
+                this.updateDisabledState();
+            };
+
+            if (this.options.allowSystemDefaultsOption) {
+                Helpers.getUserPluginConfig().then((config) => {
+                    const userReportSettings = (config && config.userReportSettings) || {};
+                    this.setUseSystemDefaults(!!userReportSettings.useServerSeriesFilterDefaults);
+                    loadTable();
+                }).catch(() => {
+                    loadTable();
+                });
             } else {
-                this.table.setColumns(columns);
-                this.table.setData();
+                loadTable();
             }
         }
 
         destroy() {
+            if (this.systemDefaultsCheckbox) {
+                this.systemDefaultsCheckbox.removeEventListener('change', this.handleSystemDefaultsChange);
+            }
             if (this.table) {
                 this.table.destroy();
                 this.table = null;

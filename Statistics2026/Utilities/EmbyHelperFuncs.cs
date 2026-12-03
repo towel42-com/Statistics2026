@@ -8,7 +8,6 @@ using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
-using MediaBrowser.Controller.Net;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Plugins;
@@ -1033,7 +1032,7 @@ namespace Statistics2026.Utilities
 
         public static User? GetCurrentUser( IRequest? request, EmbyInterfaces embyInterfaces )
         {
-            if( request == null )
+            if( request == null || embyInterfaces == null )
             {
                 return null;
             }

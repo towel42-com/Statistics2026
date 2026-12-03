@@ -312,6 +312,8 @@ namespace Statistics2026.Configuration
         public int numWatchedToReport { get; set; } = 5;
         public int numTiedToReport { get; set; } = 5;
 
+        public bool useServerSeriesFilterDefaults { get; set; } = true;
+        public bool useServerCollectionFilterDefaults { get; set; } = true;
 
         public void CopyData( UserReportSettings dataSource )
         {
