@@ -36,6 +36,12 @@ namespace Statistics2026.Services
     public class GetDVProfileSummary : IReturn<object>
     {
     }
+    
+    [ Route( "/Statistics2026/subtitlecodec_summary", "GET", Summary = "Gets Subtitle Codec Summary for Library" ) ]
+    [ Authenticated( Roles = "admin" ) ]
+    public class GetSubtitleCodecSummary : IReturn<object>
+    {
+    }
 
     [Route( "/Statistics2026/total_movie_count/{User}", "GET", Summary = "Get the total Movie Count" )]
     [Authenticated]
@@ -230,6 +236,20 @@ namespace Statistics2026.Services
             return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer, db ) =>
             {
                 StatCard groupData = await db.MediaCodecsAsync().ConfigureAwait( false );
+                if( groupData == null )
+                    return new StatCardResponse();
+                groupData.SortByKey = true;
+
+                object vgReponse = groupData.createStat();
+                return vgReponse;
+            } );
+        }
+
+        public Task<object> Get( GetSubtitleCodecSummary request )
+        {
+            return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer, db ) =>
+            {
+                StatCard groupData = await db.SubtitleCodecInfoAsync().ConfigureAwait( false );
                 if( groupData == null )
                     return new StatCardResponse();
                 groupData.SortByKey = true;

@@ -70,6 +70,8 @@ namespace Statistics2026.Data
                         new TableColDef( "ResolutionDetail", "TEXT", true ){DeprecatedColumn=true},
                         new TableColDef( "Codec", "TEXT", true ),
                         new TableColDef( "DolbyVisionProfile", "TEXT", true ),
+                        new TableColDef( "SubtitleCodec", "TEXT", true ),
+                        new TableColDef( "SubtitleCodecBinary", "BOOLEAN", true ),
                         new TableColDef( "StudioNames", "TEXT", true ),  // json array of text
                         new TableColDef( "Genres", "TEXT", true ), // json array of text
                         new TableColDef( "StreamingProviders", "TEXT", true ){FormerColumnName="StreamingServices"}, // json array of text

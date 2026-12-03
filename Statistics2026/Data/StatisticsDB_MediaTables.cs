@@ -52,6 +52,7 @@ namespace Statistics2026.Data
             eResolutionDetail,
             eCodec,
             eDolbyVisionProfile,
+            eSubtitleCodec,
             eServerLocation,
             eItemId,
             eItemImageUrl,
@@ -79,6 +80,7 @@ namespace Statistics2026.Data
             columns.Add( "'' AS ResolutionDetail" );
             columns.Add( "'' AS Codec" );
             columns.Add( "'' AS DolbyVisionProfile" );
+            columns.Add( "'' AS SubtitleCodec" );
             columns.Add( "'' AS ServerLocation" );
             columns.Add( "'' AS ItemId" );
             columns.Add( "'' AS ImageURL" );
@@ -146,6 +148,7 @@ namespace Statistics2026.Data
             columns.Add( "CONCAT(Media.ResolutionBase, ' (', ResolutionWidth, 'x', ResolutionHeight, ')') AS ResolutionDetail" );
             columns.Add( "Media.Codec AS Codec" );
             columns.Add( "Media.DolbyVisionProfile AS DolbyVisionProfile" );
+            columns.Add( "CONCAT(Media.SubtitleCodec, ' (', IIF(Media.SubtitleCodecBinary, 'Binary', 'Text'), ')') AS SubtitleCodec" );
             columns.Add( "Media.ServerLocation AS ServerLocation" );
             columns.Add( "Media.ItemId AS ItemId" );
             columns.Add( "Media.ImageUrl AS ImageUrl" );
@@ -204,6 +207,7 @@ namespace Statistics2026.Data
             columns.Add( "'' AS ResolutionDetail" );
             columns.Add( "'' AS Codec" );
             columns.Add( "'' AS DolbyVisionProfile" );
+            columns.Add( "'' AS SubtitleCodec" );
             columns.Add( "ServerLocation AS ServerLocation" );
             columns.Add( "Series.ItemId AS ItemId" );
             columns.Add( "Series.ImageUrl AS ImageUrl" );
@@ -242,6 +246,8 @@ namespace Statistics2026.Data
             columns.Add( "'' AS ResolutionDetail" );
             columns.Add( "'' AS Codec" );
             columns.Add( "'' AS DolbyVisionProfile" );
+            columns.Add( "'' AS DolbyVisionProfile" );
+            columns.Add( "'' AS SubtitleCodec" );
             columns.Add( "'' AS ServerLocation" );
             columns.Add( "Collections.ItemId AS ItemId" );
             columns.Add( "Collections.ImageUrl AS ImageUrl" );
@@ -496,6 +502,7 @@ namespace Statistics2026.Data
                 "resolution" => $"ResolutionWidth {direction}, ResolutionHeight {direction}",
                 "codec" => "Codec",
                 "dolbyvisionprofile" => "DolbyVisionProfile",
+                "subtitlecodec" => "SubtitleCodec",
                 "streamingproviders.sortby" => "StreamingProviders.SortBy",
                 //"searchlocation.sortby" => "SearchLocation",
                 "serverlocation.sortby" => "ServerLocation",
@@ -517,6 +524,7 @@ namespace Statistics2026.Data
             [ "Resolution" ] = "ResolutionDetail",
             [ "Codec" ] = "Codec",
             [ "DolbyVisionProfile" ] = "DolbyVisionProfile",
+            [ "SubtitleCodec" ] = "SubtitleCodec",
             [ "ServerLocation" ] = "ServerLocation"
         };
 

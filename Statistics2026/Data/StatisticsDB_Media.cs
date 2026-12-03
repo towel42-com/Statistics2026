@@ -75,6 +75,36 @@ namespace Statistics2026.Data
             return retVal;
         }
 
+        public async Task<StatCard> SubtitleCodecInfoAsync()
+        {
+            CheckIsValid( ECheckLevel.eReport );
+
+            string sql =
+                "SELECT \n" +
+                "CONCAT(Media.SubtitleCodec, ' (', IIF(Media.SubtitleCodecBinary, 'Binary', 'Text'), ')') AS SubtitleCodec, \n" +
+                "sum(IsEpisode) AS Episodes, \n" +
+                "sum(NOT IsEpisode) AS Movies \n" +
+                "FROM Media ";
+
+            sql += "GROUP BY SubtitleCodec \n" +
+                   "ORDER BY SubtitleCodec ASC"
+                   ;
+
+            var retVal = new TableBasedStatCard( Constants.SubtitleCodecs, Constants.HelpSubtitleCodecs, [ "Movies", "Episodes" ] );
+
+            await ExecuteCommandAsync( new SQLCmdDef( sql ), statement =>
+            {
+                IResultSet row = statement.Current;
+                string subtitleCodec = row.GetString( 0 );
+                int episodeCount = row.GetInt( 1 );
+                int movieCount = row.GetInt( 2 );
+                retVal.addRow( subtitleCodec, [ movieCount, episodeCount ] );
+                return Task.FromResult( true );
+            } ).ConfigureAwait( false );
+
+            return retVal;
+        }
+
         public async Task<StatCard> DVProfileInfoAsync()
         {
             CheckIsValid( ECheckLevel.eReport );
