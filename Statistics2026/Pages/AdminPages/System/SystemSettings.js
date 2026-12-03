@@ -1,9 +1,10 @@
 ﻿define([
     'mainTabsManager',
+    'toast',
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js')
 ],
-    function (mainTabsManager, AdminHelpers, Helpers) {
+    function (mainTabsManager, toast, AdminHelpers, Helpers) {
         'use strict';
 
         function stripSuffixFromList(str, suffixes) {
@@ -21,8 +22,6 @@
                     view.querySelector("#showDebugInfo").checked = config.systemSettings.showDebugInfo;
                     view.querySelector("#showDiagnosticInfo").checked = config.systemSettings.showDiagnosticInfo;
                     view.querySelector("#showLastRunInfo").checked = config.systemSettings.showLastRunInfo;
-                    view.querySelector("#resetPlayCount").checked = config.systemSettings.resetPlayCount;
-                    view.querySelector("#resetDBState").checked = config.systemSettings.resetDBState;
                     view.querySelector("#numMostActive").value = config.systemSettings.numMostActiveUsers;
                     view.querySelector("#showUnknownDVProfiles").checked = config.systemSettings.showUnknownDVProfiles;
                     view.querySelector("#showAllResolutions").checked = config.systemSettings.showAllResolutions;
@@ -41,10 +40,34 @@
                 view.querySelector("#showDebugInfo").disabled = !isDebugLoggingEnabled;
                 view.querySelector("#showDiagnosticInfo").disabled = !isDebugLoggingEnabled;
 
+                let taskKeys =
+                    [
+                        'Statistics2026CalculateStatsTask',   // This is the main task that runs all the other tasks
+                        'Statistics2026_Pages_CollectionsTask',
+                        'Statistics2026_Pages_MediaTask',
+                        'Statistics2026_Pages_MissingEpisodesTask',
+                        'Statistics2026_Pages_MissingMoviesTask',
+                        'Statistics2026_Pages_PeopleTask',
+                        'Statistics2026_Pages_SeriesTask',
+                        'Statistics2026_Pages_StreamingProvidersTask',
+                        'Statistics2026_Pages_UsersTask',
+                        'Statistics2026_Pages_UserWatchedDataTask'
+                    ];
+
+                Helpers.startTaskPolling(view,
+                    {
+                        taskKeys: taskKeys,
+                        uiTargets: [
+                            { buttonId: 'resetPlayCount', statusId: 'resetPlayCountStatus' },
+                            { buttonId: 'resetDBState', statusId: 'resetDBStateStatus' }
+                        ],
+                        pollIntervalMs: 5000
+                    }
+                );
             });
 
-            view.addEventListener('viewhide', function (e) {
-
+            view.addEventListener('viewhide', function () {
+                Helpers.stopTaskPolling();
             });
 
             view.addEventListener('viewdestroy', function (e) {
@@ -53,10 +76,10 @@
 
             view.querySelector("#showDebugInfo").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then( function (config) {
-                            config.systemSettings.showDebugInfo = view.querySelector("#showDebugInfo").checked;
-                            ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
-                        });
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                        config.systemSettings.showDebugInfo = view.querySelector("#showDebugInfo").checked;
+                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                    });
                     view.querySelector("#showDiagnosticInfo").disabled = !view.querySelector("#showDebugInfo").checked;
                 });
             view.querySelector("#showDebugInfoHelp").addEventListener("click",
@@ -66,7 +89,7 @@
 
             view.querySelector("#showDiagnosticInfo").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then( function (config) {
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
                         config.systemSettings.showDiagnosticInfo = view.querySelector("#showDiagnosticInfo").checked;
                         ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
                     });
@@ -78,11 +101,18 @@
 
             view.querySelector("#resetPlayCount").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then( async function (config) {
-                        config.systemSettings.resetPlayCount = view.querySelector("#resetPlayCount").checked;
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(async function (config) {
+                        config.systemSettings.resetPlayCount = true;
+                        view.querySelector("#resetPlayCount").disabled = true;
+                        view.querySelector("#resetDBState").disabled = true;
                         await ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
                         loadPage(view, params);
+                        view.querySelector("#resetPlayCount").disabled = false;
+                        view.querySelector("#resetDBState").disabled = false;
                     });
+                    Dashboard.hideLoadingMsg();
+                    toast('Play count reset');
                 });
 
             view.querySelector("#resetPlayCountHelp").addEventListener("click",
@@ -92,10 +122,9 @@
 
             view.querySelector("#showLastRunInfo").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then( async function (config) {
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(async function (config) {
                         config.systemSettings.showLastRunInfo = view.querySelector("#showLastRunInfo").checked;
-                        await ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
-                        loadPage(view, params);
+                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
                     });
                 });
             view.querySelector("#showLastRunInfoHelp").addEventListener("click",
@@ -105,11 +134,18 @@
 
             view.querySelector("#resetDBState").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then( function (config) {
-                        config.systemSettings.resetDBState = view.querySelector("#resetDBState").checked;
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(async function (config) {
+                        config.systemSettings.resetDBState = true
+                        view.querySelector("#resetPlayCount").disabled = true;
+                        view.querySelector("#resetDBState").disabled = true;
                         await ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        view.querySelector("#resetPlayCount").disabled = false;
+                        view.querySelector("#resetDBState").disabled = false;
                         loadPage(view, params);
                     });
+                    Dashboard.hideLoadingMsg();
+                    toast('Database State reset');
                 })
             view.querySelector("#resetDBStateHelp").addEventListener("click",
                 function () {
@@ -118,7 +154,7 @@
 
             view.querySelector("#numMostActive").addEventListener("input",
                 function () {
-                    Helpers.getUserPluginConfig().then( function (config) {
+                    Helpers.getUserPluginConfig().then(function (config) {
                         const parsed = parseInt(view.querySelector("#numMostActive").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
@@ -134,7 +170,7 @@
 
             view.querySelector("#showUnknownDVProfiles").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then( function (config) {
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
                         config.systemSettings.showUnknownDVProfiles = view.querySelector("#showUnknownDVProfiles").checked;
                         ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
                     });
@@ -147,7 +183,7 @@
 
             view.querySelector("#showAllResolutions").addEventListener("click",
                 function () {
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then( function (config) {
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
                         config.systemSettings.showAllResolutions = view.querySelector("#showAllResolutions").checked;
                         ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
                     });
