@@ -1,5 +1,6 @@
 ﻿using MediaBrowser.Controller.Entities;
 using ServiceStack;
+using ServiceStack.Text;
 using SQLitePCL.pretty;
 using Statistics2026.Configuration;
 using Statistics2026.Data;
@@ -87,7 +88,7 @@ namespace Statistics2026.Responses
                 string displayText = name;
 
                 string urlName = name;
-                string currParentUrl = GetItemImageUrl.ItemHtmlFromItemId( id, url, text: urlName, showImage: Plugin.Instance!.Configuration.ShowImages( user, ( isEpisode ?? true ) ? EReportType.eTVReport : EReportType.eMovieReport ) ) ?? string.Empty;
+                string currParentUrl = GetItemImageUrl.ItemHtmlFromItemId( id, url, text: urlName, showImage: await Plugin.Instance!.Configuration.ShowImagesAsync( user, ( isEpisode ?? true ) ? EReportType.eTVReport : EReportType.eMovieReport ).ConfigureAwait( false ) ) ?? string.Empty;
 
                 if( currParentUrl.IsNullOrEmpty() )
                 {
@@ -325,7 +326,7 @@ namespace Statistics2026.Responses
                     "<a is=\"emby-linkbutton\" target=\"_blank\" referrerpolicy=\"no-referrer\" rel=\"noopener noreferrer\" href=\"<TARGET_URL>\" class=\"emby-button emby-button-focusscale\">" +
                     "   <TARGET_TEXT>" +
                     "</a>";
-                (string? imageUrl, string? itemText, string? itemUrl) = provider.ImageUrl( targetUrl: providerUrl, targetHtml: htmlTemplate, imageHeight: "45px", showImage: Plugin.Instance!.Configuration.ShowImages( user, ( isEpisode ?? true ) ? EReportType.eTVReport : EReportType.eMovieReport ) );
+                (string? imageUrl, string? itemText, string? itemUrl) = provider.ImageUrl( targetUrl: providerUrl, targetHtml: htmlTemplate, imageHeight: "45px", showImage: await Plugin.Instance!.Configuration.ShowImagesAsync( user, ( isEpisode ?? true ) ? EReportType.eTVReport : EReportType.eMovieReport ).ConfigureAwait( false ) );
                 html += HelperFuncs.addToHtml( depth++, "<li>" );
                 html += HelperFuncs.addToHtml( depth, itemUrl );
                 html += HelperFuncs.addToHtml( --depth, "</li>" );
@@ -373,7 +374,7 @@ namespace Statistics2026.Responses
             retVal.ServerLocation = new SortByText( serverLocation );
             retVal.ItemId = itemId;
             if( itemId != null && !itemId.IsEmpty() )
-                retVal.ItemUrl = GetItemImageUrl.ItemHtmlFromItemId( itemId, itemImageUrl, text: title, showImage: Plugin.Instance!.Configuration.ShowImages( user, ( isEpisode ?? true ) ? EReportType.eTVReport : EReportType.eMovieReport ) );
+                retVal.ItemUrl = GetItemImageUrl.ItemHtmlFromItemId( itemId, itemImageUrl, text: title, showImage: await Plugin.Instance!.Configuration.ShowImagesAsync( user, ( isEpisode ?? true ) ? EReportType.eTVReport : EReportType.eMovieReport ).ConfigureAwait( false ) );
 
 
             string parentInfoJSON = row.GetString( col++ );

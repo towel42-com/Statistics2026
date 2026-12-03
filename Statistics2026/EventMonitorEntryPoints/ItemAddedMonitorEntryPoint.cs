@@ -87,12 +87,14 @@ namespace Statistics2026.EventMonitorEntryPoints
         {
             _embyInterfaces.LibraryManager().ItemAdded += OnItemAdded;
             _embyInterfaces.UserManager().UserCreated += OnUserCreated;
+            _embyInterfaces.UserManager().UserDeleted += OnUserDeleted;
         }
 
         public void Dispose()
         {
             _embyInterfaces.LibraryManager().ItemAdded -= OnItemAdded;
             _embyInterfaces.UserManager().UserCreated -= OnUserCreated;
+            _embyInterfaces.UserManager().UserDeleted -= OnUserDeleted;
             _debounceTimer.Dispose();
         }
 
@@ -120,6 +122,20 @@ namespace Statistics2026.EventMonitorEntryPoints
         }
 
         [SuppressMessage( "Style", "IDE1006:Naming Styles", Justification = "Event handler cannot return Task" )]
+        private async void OnUserDeleted( object sender, GenericEventArgs<User> e )
+        {
+            if( e.Argument == null || Plugin.Instance is null )
+                return;
+
+            string enabledStr = _debounceTimer.Enabled ? "Enabled" : "NOT Enabled";
+            _embyInterfaces.Logger().Debug( $"Notification of user deleted: Timer currently {enabledStr}" );
+            await Plugin.Instance!.DeleteConfigForUserAsync( e.Argument ).ConfigureAwait( false );
+            Reasons.Add( "User Deleted" );
+            _debounceTimer.Stop();
+            _debounceTimer.Start();
+        }
+        
+        [ SuppressMessage( "Style", "IDE1006:Naming Styles", Justification = "Event handler cannot return Task" )]
         private async void OnTimerElapsed( object sender, ElapsedEventArgs e )
         {
             _embyInterfaces.Logger().Debug( $"Timer Expired" );

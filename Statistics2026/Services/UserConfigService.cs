@@ -74,21 +74,18 @@ namespace Statistics2026.Services
         {
         }
 
-        public object Get( GetUserConfig _ )
+        public async Task<object> Get( GetUserConfig _ )
         {
             User? user = EmbyHelperFuncs.GetCurrentUser( _CurrRequest, _embyInterfaces );
             if( user == null )
             {
                 return new object();
             }
-            PluginConfiguration config = Plugin.Instance!.Configuration;
-
-            UserConfig userConfig = config.ConfigForUser( user! );
-
-            return userConfig ?? new object();
+            UserConfig config = await Plugin.Instance!.ConfigForUserAsync( user! ).ConfigureAwait( false );
+            return config;
         }
 
-        public void Post( SetUserConfig request )
+        public async Task Post( SetUserConfig request )
         {
             User? user = EmbyHelperFuncs.GetCurrentUser( _CurrRequest, _embyInterfaces );
             if( user == null )
@@ -96,14 +93,7 @@ namespace Statistics2026.Services
                 return;
             }
 
-            PluginConfiguration config = Plugin.Instance!.Configuration;
-
-            UserConfig targetConfig = config.ConfigForUser( user );
-            targetConfig.CopyData( request );
-
-            config.SetConfigForUser( user, targetConfig );
-
-            Plugin.Instance.SaveConfiguration();
+            await Plugin.Instance!.SetConfigForUserAsync( user, request ).ConfigureAwait( false );
         }
     }
 }

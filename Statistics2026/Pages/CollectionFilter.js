@@ -172,7 +172,7 @@ define([
 
             return Helpers.getUserPluginConfig().then((config) => {
                 const movieSettings = (config && config.movieSettings) || {};
-                const userReportSettings = (config && config.userReportSettings) || {};
+                const reportSettings = (config && config.reportSettings) || {};
                 const collectionFilters = movieSettings.CollectionFiltersForMissingMovies || [];
 
                 const inputEl = targetView.querySelector('#collectionFilterList');
@@ -181,7 +181,7 @@ define([
                 }
 
                 if (this.options.allowSystemDefaultsOption) {
-                    this.setUseSystemDefaults(!!userReportSettings.useServerCollectionFilterDefaults);
+                    this.setUseSystemDefaults(!!reportSettings.useServerCollectionFilterDefaults);
                 }
             });
         }
@@ -219,8 +219,8 @@ define([
                 config.movieSettings.CollectionFiltersForMissingMovies = missingMovieFilters;
 
                 if (this.options.allowSystemDefaultsOption) {
-                    config.userReportSettings = config.userReportSettings || {};
-                    config.userReportSettings.useServerCollectionFilterDefaults = this.useSystemDefaults;
+                    config.reportSettings = config.reportSettings || {};
+                    config.reportSettings.useServerCollectionFilterDefaults = this.useSystemDefaults;
                 }
 
                 return Helpers.updateUserPluginConfiguration(config);

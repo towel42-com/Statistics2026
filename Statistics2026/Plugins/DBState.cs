@@ -41,7 +41,7 @@ namespace Statistics2026
         }
     }
 
-    public partial class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages, IHasThumbImage
+    public partial class Plugin
     {
         public async Task<string> DBStateMessageAsync()
         {

@@ -18,15 +18,15 @@
         function loadPage(view, params) {
             Helpers.getUserPluginConfig().then(
                 function (config) {
-                    view.querySelector("#excludeAdmin").checked = config.userReportSettings.excludeAdmin;
-                    view.querySelector("#hasConnectUserID").checked = config.userReportSettings.hasConnectUserID;
-                    view.querySelector("#showImages").checked = config.userReportSettings.showImages;
+                    view.querySelector("#excludeAdmin").checked = config.reportSettings.excludeAdmin;
+                    view.querySelector("#hasConnectUserID").checked = config.reportSettings.hasConnectUserID;
+                    view.querySelector("#showImages").checked = config.reportSettings.showImages;
 
-                    view.querySelector("#numFavoriteYears").value = config.userReportSettings.numFavoriteYears;
-                    view.querySelector("#numGenresToReport").value = config.userReportSettings.numGenresToReport;
-                    view.querySelector("#numLastSeenToReport").value = config.userReportSettings.numLastSeenToReport;
-                    view.querySelector("#numWatchedToReport").value = config.userReportSettings.numWatchedToReport;
-                    view.querySelector("#numTiedToReport").value = config.userReportSettings.numTiedToReport;
+                    view.querySelector("#numFavoriteYears").value = config.reportSettings.numFavoriteYears;
+                    view.querySelector("#numGenresToReport").value = config.reportSettings.numGenresToReport;
+                    view.querySelector("#numLastSeenToReport").value = config.reportSettings.numLastSeenToReport;
+                    view.querySelector("#numWatchedToReport").value = config.reportSettings.numWatchedToReport;
+                    view.querySelector("#numTiedToReport").value = config.reportSettings.numTiedToReport;
                 }
             );
         }
@@ -50,7 +50,7 @@
             view.querySelector("#excludeAdmin").addEventListener("click",
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        config.userReportSettings.excludeAdmin = view.querySelector("#excludeAdmin").checked;
+                        config.reportSettings.excludeAdmin = view.querySelector("#excludeAdmin").checked;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
@@ -63,7 +63,7 @@
             view.querySelector("#hasConnectUserID").addEventListener("click",
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        config.userReportSettings.hasConnectUserID = view.querySelector("#hasConnectUserID").checked;
+                        config.reportSettings.hasConnectUserID = view.querySelector("#hasConnectUserID").checked;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
@@ -76,7 +76,7 @@
             view.querySelector("#showImages").addEventListener("click",
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        config.userReportSettings.showImages = view.querySelector("#showImages").checked;
+                        config.reportSettings.showImages = view.querySelector("#showImages").checked;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
@@ -92,7 +92,7 @@
                         const parsed = parseInt(view.querySelector("#numFavoriteYears").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
-                        config.userReportSettings.numFavoriteYears = value;
+                        config.reportSettings.numFavoriteYears = value;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
@@ -108,7 +108,7 @@
                         const parsed = parseInt(view.querySelector("#numGenresToReport").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
-                        config.userReportSettings.numGenresToReport = value;
+                        config.reportSettings.numGenresToReport = value;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
@@ -124,7 +124,7 @@
                         const parsed = parseInt(view.querySelector("#numLastSeenToReport").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
-                        config.userReportSettings.numLastSeenToReport = value;
+                        config.reportSettings.numLastSeenToReport = value;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
@@ -140,7 +140,7 @@
                         const parsed = parseInt(view.querySelector("#numWatchedToReport").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
-                        config.userReportSettings.numWatchedToReport = value;
+                        config.reportSettings.numWatchedToReport = value;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
@@ -156,7 +156,7 @@
                         const parsed = parseInt(view.querySelector("#numTiedToReport").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
-                        config.userReportSettings.numTiedToReport = value;
+                        config.reportSettings.numTiedToReport = value;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }

@@ -114,7 +114,7 @@ namespace Statistics2026.Data
                 else
                     clauses.Add( $"NOT {tableName}.IsEpisode" );
 
-                bool excludeAdmin = Statistics2026.Plugin.Instance!.Configuration.userReportSettings.excludeAdmin;
+                bool excludeAdmin = Statistics2026.Plugin.Instance!.Configuration.reportSettings.excludeAdmin;
                 if( ( user == null ) && excludeAdmin )
                 {
                     clauses.Add( "NOT Users.IsAdministrator" );
@@ -130,7 +130,7 @@ namespace Statistics2026.Data
 
             CheckIsValid( ECheckLevel.eReport );
 
-            bool excludeAdmin = Statistics2026.Plugin.Instance!.Configuration.userReportSettings.excludeAdmin;
+            bool excludeAdmin = Statistics2026.Plugin.Instance!.Configuration.reportSettings.excludeAdmin;
             long numUsers = ( user == null ) ? ( await NumUsersAsync( false, excludeAdmin ).ConfigureAwait( false ) ) : 1;
 
             var tableNames = new List<string>();
@@ -220,8 +220,8 @@ namespace Statistics2026.Data
             var sortedMapping = new SortedDictionary<long, List<WatchedMediaValue>>();
 
             EReportType reportType = ( user != null ) ? EReportType.eUserReport : ( ( mediaType == EMediaType.eMovie ) ? EReportType.eMovieReport : EReportType.eTVReport );
-            int numResultsToGet = Statistics2026.Plugin.Instance!.Configuration.NumWatchedToReport( user, reportType );
-            int maxPerGroup = Statistics2026.Plugin.Instance!.Configuration.NumTiedToReport( user, reportType );
+            int numResultsToGet = await Statistics2026.Plugin.Instance!.Configuration.NumWatchedToReportAsync( user, reportType ).ConfigureAwait( false );
+            int maxPerGroup = await Statistics2026.Plugin.Instance!.Configuration.NumTiedToReportAsync( user, reportType ).ConfigureAwait( false );
 
             foreach( (string id, string name, long playCount, long denominator, double playCountPerUser) curr in playMap.Values )
             {
@@ -315,7 +315,7 @@ namespace Statistics2026.Data
             };
 
             EReportType reportType = ( user != null ) ? EReportType.eUserReport : ( isForTV ? EReportType.eTVReport : EReportType.eMovieReport );
-            bool showImages = Plugin.Instance!.Configuration.ShowImages( user, reportType );
+            bool showImages = await Plugin.Instance!.Configuration.ShowImagesAsync( user, reportType ).ConfigureAwait( false );
             foreach( List<WatchedMediaValue> currList in watchedMedia )
             {
                 foreach( WatchedMediaValue curr in currList )
@@ -428,7 +428,7 @@ namespace Statistics2026.Data
                 sql += "NOT";
             sql += $" {tableName}.IsEpisode " +
                $"ORDER BY {tableName}.LastPlayedDate DESC " +
-               $"LIMIT {Plugin.Instance!.Configuration.GetNumLastSeenToReport(user)} "
+               $"LIMIT {await Plugin.Instance!.Configuration.GetNumLastSeenToReportAsync(user).ConfigureAwait( false )} "
                ;
 
             var sqlCmd = new SQLCmdDef( sql,
@@ -485,7 +485,7 @@ namespace Statistics2026.Data
 
             foreach( (string name, string itemId, string url, DateTimeOffset lastPlayed) in values )
             {
-                string text = GetItemImageUrl.ItemHtmlFromItemId( itemId, url, $"{name} - {lastPlayed:d}", Plugin.Instance!.Configuration.ShowImages( user, EReportType.eUserReport ), "50px" );
+                string text = GetItemImageUrl.ItemHtmlFromItemId( itemId, url, $"{name} - {lastPlayed:d}", await Plugin.Instance!.Configuration.ShowImagesAsync( user, EReportType.eUserReport ).ConfigureAwait( false ), "50px" );
                 retVal.AddLine( text, false );
             }
 

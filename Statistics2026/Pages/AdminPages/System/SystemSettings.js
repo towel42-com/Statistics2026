@@ -158,7 +158,7 @@
                         const parsed = parseInt(view.querySelector("#numMostActive").value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
-                        config.userReportSettings.numMostActiveUsers = value;
+                        config.reportSettings.numMostActiveUsers = value;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }

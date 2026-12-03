@@ -52,7 +52,7 @@ namespace Statistics2026.Data
                     else
                         text = $"{person.Name}: {curr.Value.total} Episode{( ( curr.Value.total == 1 ) ? "" : "s" )}";
 
-                    text = GetItemImageUrl.ItemHtmlFromItem( person, text: text, Plugin.Instance!.Configuration.ShowImages( user, movies ? EReportType.eMovieReport : EReportType.eTVReport ) );
+                    text = GetItemImageUrl.ItemHtmlFromItem( person, text: text, await Plugin.Instance!.Configuration.ShowImagesAsync( user, movies ? EReportType.eMovieReport : EReportType.eTVReport ).ConfigureAwait( false ) );
                     retVal.AddLine( person.Name, text, false );
                 }
                 catch( Exception )

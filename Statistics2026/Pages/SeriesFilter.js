@@ -112,8 +112,8 @@ define([
             }
 
             Helpers.getUserPluginConfig().then((config) => {
-                config.userReportSettings = config.userReportSettings || {};
-                config.userReportSettings.useServerSeriesFilterDefaults = this.useSystemDefaults;
+                config.reportSettings = config.reportSettings || {};
+                config.reportSettings.useServerSeriesFilterDefaults = this.useSystemDefaults;
                 return Helpers.updateUserPluginConfiguration(config);
             }).then(() => {
                 toast('Settings saved');
@@ -319,8 +319,8 @@ define([
 
             if (this.options.allowSystemDefaultsOption) {
                 Helpers.getUserPluginConfig().then((config) => {
-                    const userReportSettings = (config && config.userReportSettings) || {};
-                    this.setUseSystemDefaults(!!userReportSettings.useServerSeriesFilterDefaults);
+                    const reportSettings = (config && config.reportSettings) || {};
+                    this.setUseSystemDefaults(!!reportSettings.useServerSeriesFilterDefaults);
                     loadTable();
                 }).catch(() => {
                     loadTable();

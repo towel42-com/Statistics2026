@@ -1,5 +1,4 @@
-﻿using Emby.Media.Common.Extensions;
-using MediaBrowser.Controller.Entities;
+﻿using MediaBrowser.Controller.Entities;
 using MediaBrowser.Model.Plugins;
 using ServiceStack;
 using ServiceStack.Text;
@@ -301,7 +300,7 @@ namespace Statistics2026.Configuration
             numActorsToReport = dataSource.numActorsToReport;
         }
     }
-    public class UserReportSettings
+    public class ReportSettings
     {
         public bool excludeAdmin { get; set; } = true;
         public bool hasConnectUserID { get; set; } = false;
@@ -312,10 +311,10 @@ namespace Statistics2026.Configuration
         public int numWatchedToReport { get; set; } = 5;
         public int numTiedToReport { get; set; } = 5;
 
-        public bool useServerSeriesFilterDefaults { get; set; } = true;
+        public bool useServerSeriesFilterDefaults { get; set; } = true; // not used by the global settings
         public bool useServerCollectionFilterDefaults { get; set; } = true;
 
-        public void CopyData( UserReportSettings dataSource )
+        public void CopyData( ReportSettings dataSource )
         {
             hasConnectUserID = dataSource.hasConnectUserID;
             excludeAdmin = dataSource.excludeAdmin;
@@ -332,7 +331,7 @@ namespace Statistics2026.Configuration
     {
         MovieSettings movieSettings { get; set; }
         TVSettings tvSettings { get; set; }
-        UserReportSettings userReportSettings { get; set; }
+        ReportSettings reportSettings { get; set; }
     }
 
     public enum EReportType
@@ -344,29 +343,29 @@ namespace Statistics2026.Configuration
 
     public static class DataForConfigExtensions
     {
-        public static int GetNumLastSeenToReport( this IDataForConfig target, User? user )
+        public async static Task<int> GetNumLastSeenToReportAsync( this IDataForConfig target, User? user )
         {
             if( user != null )
             {
-                target = Plugin.Instance!.Configuration.ConfigForUser( user );
+                target = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
             }
-            return target.userReportSettings.numLastSeenToReport;
+            return target.reportSettings.numLastSeenToReport;
         }
 
-        public static int GetNumFavoriteYears( this IDataForConfig target, User? user )
+        public async static Task<int> GetNumFavoriteYearsAsync( this IDataForConfig target, User? user )
         {
             if( user != null )
             {
-                target = Plugin.Instance!.Configuration.ConfigForUser( user );
+                target = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
             }
-            return target.userReportSettings.numFavoriteYears;
+            return target.reportSettings.numFavoriteYears;
         }
 
-        public static bool ShowImages( this IDataForConfig target, User? user, EReportType reportType )
+        public async static Task<bool> ShowImagesAsync( this IDataForConfig target, User? user, EReportType reportType )
         {
             if( user != null )
             {
-                target = Plugin.Instance!.Configuration.ConfigForUser( user );
+                target = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
             }
             switch( reportType )
             {
@@ -375,7 +374,7 @@ namespace Statistics2026.Configuration
                 case EReportType.eMovieReport:
                     return target.movieSettings.showImages;
                 case EReportType.eUserReport:
-                    return target.userReportSettings.showImages;
+                    return target.reportSettings.showImages;
             }
             return true;
         }
@@ -439,11 +438,11 @@ namespace Statistics2026.Configuration
             return 0;
         }
 
-        public static int NumGenresToReport( this IDataForConfig target, User? user, EReportType reportType )
+        public static async Task<int> NumGenresToReportAsync( this IDataForConfig target, User? user, EReportType reportType )
         {
             if( user != null )
             {
-                target = Plugin.Instance!.Configuration.ConfigForUser( user );
+                target = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
             }
 
             switch( reportType )
@@ -453,7 +452,7 @@ namespace Statistics2026.Configuration
                 case EReportType.eMovieReport:
                     return target.movieSettings.numGenresToReport;
                 case EReportType.eUserReport:
-                    return target.userReportSettings.numGenresToReport;
+                    return target.reportSettings.numGenresToReport;
             }
             return 0;
         }
@@ -470,11 +469,11 @@ namespace Statistics2026.Configuration
             return 0;
         }
 
-        public static int NumWatchedToReport( this IDataForConfig target, User? user, EReportType reportType )
+        public static async Task<int> NumWatchedToReportAsync( this IDataForConfig target, User? user, EReportType reportType )
         {
             if( user != null )
             {
-                target = Plugin.Instance!.Configuration.ConfigForUser( user );
+                target = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
             }
 
             switch( reportType )
@@ -484,16 +483,16 @@ namespace Statistics2026.Configuration
                 case EReportType.eMovieReport:
                     return target.movieSettings.numWatchedToReport;
                 case EReportType.eUserReport:
-                    return target.userReportSettings.numWatchedToReport;
+                    return target.reportSettings.numWatchedToReport;
             }
             return 0;
         }
 
-        public static int NumTiedToReport( this IDataForConfig target, User? user, EReportType reportType )
+        public static async Task<int> NumTiedToReportAsync( this IDataForConfig target, User? user, EReportType reportType )
         {
             if( user != null )
             {
-                target = Plugin.Instance!.Configuration.ConfigForUser( user );
+                target = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
             }
             switch( reportType )
             {
@@ -502,7 +501,7 @@ namespace Statistics2026.Configuration
                 case EReportType.eMovieReport:
                     return target.movieSettings.numTiedToReport;
                 case EReportType.eUserReport:
-                    return target.userReportSettings.numTiedToReport;
+                    return target.reportSettings.numTiedToReport;
 
             }
             return 0;
@@ -538,20 +537,7 @@ namespace Statistics2026.Configuration
 
             target.movieSettings.CopyData( dataSource.movieSettings );
             target.tvSettings.CopyData( dataSource.tvSettings );
-            target.userReportSettings.CopyData( dataSource.userReportSettings );
-        }
-
-        public static void CopyData( this UserConfig target, UserConfig dataSource )
-        {
-            if( target == null || dataSource == null )
-            {
-                return;
-            }
-
-            ( (IDataForConfig)target ).CopyData( dataSource );
-
-            target.TableSortEntries = [];
-            target.TableSortEntries.AddRange( dataSource.TableSortEntries.Select( entry => entry.Clone() ) );
+            target.reportSettings.CopyData( dataSource.reportSettings );
         }
     }
 
@@ -583,51 +569,7 @@ namespace Statistics2026.Configuration
         public SystemSettings systemSettings { get; set; } = new();
         public MovieSettings movieSettings { get; set; } = new();
         public TVSettings tvSettings { get; set; } = new();
-        public UserReportSettings userReportSettings { get; set; } = new();
-
-        public List<UserConfig> UserConfigs { get; set; } = [];
-
-        public UserConfig ConfigForUser( User user )
-        {
-            if( user == null )
-                throw new UnauthorizedAccessException( "User likely is not authenticated." );
-
-            UserConfig retVal = UserConfigs.FirstOrDefault( u => u.UserId == user.Id.ToString() );
-            if( retVal == null )
-            {
-                retVal = new UserConfig { UserId = user.Id.ToString(), UserName = user.Name };
-                UserConfigs.Add( retVal );
-                retVal.CopyData( this );
-            }
-            else if( retVal.UserName.IsNullOrWhiteSpace() )
-            {
-                retVal.UserName = user.Name;
-            }
-
-            return retVal;
-        }
-
-        public void SetConfigForUser( User user, UserConfig config )
-        {
-            if( user == null )
-                throw new UnauthorizedAccessException( "User likely is not authenticated." );
-
-            bool found = false;
-            for( int ii = 0; ii < UserConfigs.Count; ++ii )
-            {
-                if( UserConfigs[ ii ].UserId == user.Id.ToString() )
-                {
-                    found = true;
-                    UserConfigs[ ii ] = config;
-                    break;
-                }
-            }
-
-            if( !found )
-            {
-                UserConfigs.Add( config );
-            }
-        }
+        public ReportSettings reportSettings { get; set; } = new();
 
         public bool ShowDebugInfo( EmbyInterfaces embyInterfaces )
         {
@@ -646,13 +588,23 @@ namespace Statistics2026.Configuration
         public string UserName { get; set; } = string.Empty;
         public List<SortEntry> TableSortEntries { get; set; } = [];
 
-        public string BuildDate { get; set; } = string.Empty;
-        public string Version { get; set; } = string.Empty;
-
-
         public SystemSettings systemSettings { get; set; } = new();
         public MovieSettings movieSettings { get; set; } = new();
         public TVSettings tvSettings { get; set; } = new();
-        public UserReportSettings userReportSettings { get; set; } = new();
+        public ReportSettings reportSettings { get; set; } = new();
+
+        public void CopyData( UserConfig dataSource )
+        {
+            if( dataSource == null )
+            {
+                return;
+            }
+
+            ( (IDataForConfig)this ).CopyData( dataSource );
+
+            TableSortEntries = [];
+            TableSortEntries.AddRange( dataSource.TableSortEntries.Select( entry => entry.Clone() ) );
+        }
     }
+
 }

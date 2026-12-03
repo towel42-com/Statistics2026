@@ -74,7 +74,7 @@ namespace Statistics2026.Data
             int safeOffset = Math.Max( 0, tableOptions.StartIndex );
             sql += $" LIMIT {tableOptions.Limit} OFFSET {safeOffset}";
 
-            bool showImages = Plugin.Instance!.Configuration.ShowImages( user, EReportType.eUserReport );
+            bool showImages = await Plugin.Instance!.Configuration.ShowImagesAsync( user, EReportType.eUserReport ).ConfigureAwait( false );
             List<GetTVSeriesProgressResponse> retVal = [];
 
             await ExecuteCommandAsync( new SQLCmdDef( sql, paramList ), statement =>

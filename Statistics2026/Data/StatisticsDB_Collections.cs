@@ -133,7 +133,7 @@ namespace Statistics2026.Data
             List<string> sortByNames = [];
             List<string> images = [];
 
-            await ExecuteCommandAsync( sqlCmd, statement =>
+            await ExecuteCommandAsync( sqlCmd, async statement =>
             {
                 IResultSet row = statement.Current;
                 int col = 0;
@@ -145,9 +145,9 @@ namespace Statistics2026.Data
                 {
                     string collectionId = row.GetString( col++ );
                     string collectionUrl = row.GetString( col++ );
-                    images.Add( GetItemImageUrl.ItemHtmlFromItemId( collectionId, collectionUrl, text: name, Plugin.Instance!.Configuration.ShowImages( user, EReportType.eMovieReport ) ) );
+                    images.Add( GetItemImageUrl.ItemHtmlFromItemId( collectionId, collectionUrl, text: name, await Plugin.Instance!.Configuration.ShowImagesAsync( user, EReportType.eMovieReport ).ConfigureAwait( false ) ) );
                 }
-                return Task.FromResult( true );
+                return true;
             }, false ).ConfigureAwait( false );
 
             if( names.Count == 0 || sortByNames.Count == 0 )

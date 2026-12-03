@@ -30,7 +30,7 @@ namespace Statistics2026.Data
         {
             CheckIsValid( ECheckLevel.eReport );
 
-            return NumUsersAsync( Statistics2026.Plugin.Instance!.Configuration.userReportSettings.hasConnectUserID, Statistics2026.Plugin.Instance!.Configuration.userReportSettings.excludeAdmin );
+            return NumUsersAsync( Statistics2026.Plugin.Instance!.Configuration.reportSettings.hasConnectUserID, Statistics2026.Plugin.Instance!.Configuration.reportSettings.excludeAdmin );
         }
 
         public async Task<StatCard> UserCountAsync()
@@ -55,10 +55,10 @@ namespace Statistics2026.Data
                 ;
             List<string> conditions = [];
 
-            if( Statistics2026.Plugin.Instance!.Configuration.userReportSettings.hasConnectUserID )
+            if( Statistics2026.Plugin.Instance!.Configuration.reportSettings.hasConnectUserID )
                 conditions.Add( "Users.ConnectUserId <> '' AND Users.ConnectUserId IS NOT NULL" );
 
-            if( Statistics2026.Plugin.Instance!.Configuration.userReportSettings.excludeAdmin )
+            if( Statistics2026.Plugin.Instance!.Configuration.reportSettings.excludeAdmin )
                 conditions.Add( "NOT IsAdministrator" );
 
             sqlBase += HelperFuncs.JoinWhereClauses( conditions );
