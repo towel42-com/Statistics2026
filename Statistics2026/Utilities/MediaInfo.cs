@@ -119,10 +119,6 @@ namespace Statistics2026.Utilities
             retVal.SecondaryName = secondaryName;
             retVal.SortName = video.SortName;
             retVal.IsEpisode = video is Episode;
-            if( primaryName.Contains( "All" ) || secondaryName.Contains( "All" ) )
-            {
-                int xyz = 0;
-            }
             retVal.NumEpisodes = numEpisodes( video );
             retVal.IsTVSpecial = isTVSpecial( video );
             retVal.SeriesId = seriesId( video );

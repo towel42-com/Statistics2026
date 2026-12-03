@@ -52,12 +52,16 @@
                 loadPage(view, params);
 
                 if (!seriesFilterWidget) {
-                    seriesFilterWidget = new SeriesFilter(view, '#seriesFilter');
+                    seriesFilterWidget = new SeriesFilter(view, '#seriesFilter', {
+                        allowSystemDefaultsOption: true
+                    });
                 }
                 seriesFilterWidget.load();
 
                 if (!collectionFilterWidget) {
-                    collectionFilterWidget = new CollectionFilter(view, '#collectionFilter');
+                    collectionFilterWidget = new CollectionFilter(view, '#collectionFilter', {
+                        allowSystemDefaultsOption: true
+                    });
                 }
                 collectionFilterWidget.load();
             });

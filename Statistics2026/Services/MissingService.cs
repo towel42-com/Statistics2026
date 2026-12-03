@@ -16,7 +16,6 @@ using MediaBrowser.Model.Querying;
 using MediaBrowser.Model.Serialization;
 using MediaBrowser.Model.Services;
 using MediaBrowser.Model.Tasks;
-using Statistics2026.Data;
 using Statistics2026.Responses;
 using Statistics2026.Utilities;
 
@@ -117,12 +116,16 @@ namespace Statistics2026.Services
 
         public Task<object> Get( GetSeriesFilter request )
         {
-            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, _CurrRequest, async (timer, db) =>
+            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer, db ) =>
             {
                 int startIndex = Math.Max( 0, request.StartIndex );
                 int limit = ( request.Limit > 0 ) ? request.Limit : 50;
 
-                return await db.GetSeriesFilterAsync( null, true, request ).ConfigureAwait( false );
+                User? user = EmbyHelperFuncs.GetCurrentUser( _CurrRequest, _embyInterfaces );
+                if( user == null )
+                    return new object();
+
+                return await db.GetSeriesFilterAsync( user, true, request ).ConfigureAwait( false );
             } );
         }
 
@@ -143,10 +146,10 @@ namespace Statistics2026.Services
                     return new object();
 
                 User? user = EmbyHelperFuncs.GetCurrentUser( _CurrRequest, _embyInterfaces );
-                SQLCmdDef? cmd = await db.SaveSeriesFilterAsync( user, seriesFilter, true ).ConfigureAwait( false );
-                if( cmd == null )
+                bool aOK = await db.SaveSeriesFilterAsync( user, seriesFilter ).ConfigureAwait( false );
+                if( !aOK )
                     return new object();
-                return cmd;
+                return aOK;
             } ).ConfigureAwait( false );
             return retVal;
         }

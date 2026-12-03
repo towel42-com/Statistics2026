@@ -265,9 +265,18 @@ namespace Statistics2026.Data
             return TotalMissingMediaAsync( true );
         }
 
-        public async Task<List<SeriesFilterResponse>> GetSeriesFilterAsync( User? user, bool updateIfEmpty )
+        public async Task<List<SeriesFilterResponse>> GetAllSeriesFilterAsync( User? user )
         {
-            QueryResult<SeriesFilterResponse> result = await GetSeriesFilterAsync( user, updateIfEmpty,
+            if( user == null )
+            {
+                user = EmbyHelperFuncs.GetCurrentUser( _CurrRequest, _embyInterfaces );
+            }
+            if( user == null )
+            {
+                return new List<SeriesFilterResponse>();
+            }
+            QueryResult<SeriesFilterResponse> result = await GetSeriesFilterAsync( user,
+                false,
                 new TabulatorTableOptions()
                 {
                     StartIndex = -1,
@@ -278,13 +287,9 @@ namespace Statistics2026.Data
             return result.Items.ToList();
         }
 
-        public async Task<QueryResult<SeriesFilterResponse>> GetSeriesFilterAsync( User? user, bool updateIfEmpty, TabulatorTableOptions tableOptions )
+        public async Task<QueryResult<SeriesFilterResponse>> GetSeriesFilterAsync( User user, bool updateIfEmpty, TabulatorTableOptions tableOptions )
         {
             CheckIsValid( ECheckLevel.eReport );
-            if( user == null )
-            {
-                user = EmbyHelperFuncs.GetCurrentUser( _CurrRequest, _embyInterfaces );
-            }
 
             Dictionary<string, string> filterMap = tableOptions.GetFilterMap();
             List<string> whereClauses = BuildWhereClausesFromFilterMap(
@@ -304,11 +309,8 @@ namespace Statistics2026.Data
                 filterParams.Add( ("@FilterTrackSpecials", int.Parse( trackSpecialsVal )) );
             }
 
-            if( user != null )
-            {
-                whereClauses.Add( "SeriesFilterList.UserId=@UserId" );
-                filterParams.Add( ("@UserId", user.Id.ToString()) );
-            }
+            whereClauses.Add( "SeriesFilterList.UserId=@UserId" );
+            filterParams.Add( ("@UserId", user.Id.ToString()) );
 
             string fromAndJoin =
                 " FROM SeriesFilterList" +
@@ -326,14 +328,14 @@ namespace Statistics2026.Data
                 return Task.FromResult( false );
             } ).ConfigureAwait( false );
 
-            if( totalRecordCount == 0 && whereClauses.Count == 0 && updateIfEmpty )
+            if( updateIfEmpty && ( totalRecordCount == 0 ) && ( whereClauses.Count == 0 ) )
             {
                 var cmds = ( await UpdateSeriesFilterAsync( user, true ).ConfigureAwait( false ) )
                     .Where( cmd => cmd != null )
                     .Select( cmd => cmd! )
                     .ToList();
                 await ExecuteCommandsAsync( cmds ).ConfigureAwait( false );
-                return await GetSeriesFilterAsync( null, false, tableOptions ).ConfigureAwait( false );
+                return await GetSeriesFilterAsync( user, false, tableOptions ).ConfigureAwait( false );
             }
 
             string orderByClause = BuildSeriesFilterOrderByClause( tableOptions.SortBy, tableOptions.SortOrder );
@@ -387,7 +389,7 @@ namespace Statistics2026.Data
                     .Select( cmd => cmd! )
                     .ToList();
                 await ExecuteCommandsAsync( cmds ).ConfigureAwait( false );
-                return await GetSeriesFilterAsync( null, false, tableOptions ).ConfigureAwait( false );
+                return await GetSeriesFilterAsync( user, false, tableOptions ).ConfigureAwait( false );
             }
 
             return new QueryResult<SeriesFilterResponse>
@@ -416,7 +418,7 @@ namespace Statistics2026.Data
             };
         }
 
-        public async Task<SQLCmdDef?> SaveSeriesFilterAsync( User? user, SeriesFilterResponse seriesFilter, bool andExecute )
+        public SQLCmdDef? GetSaveSeriesFilterCmd( User? user, SeriesFilterResponse seriesFilter )
         {
             if( user == null )
             {
@@ -451,7 +453,7 @@ namespace Statistics2026.Data
                 ;
 
             var cmd = new SQLCmdDef( sql,
-                         [
+                        [
                             ("@UserId", user?.Id.ToString() ?? string.Empty ),
                             ("@SeriesId", seriesFilter.SeriesId ),
                             ("@TrackSeries", seriesFilter.TrackSeries ),
@@ -459,12 +461,17 @@ namespace Statistics2026.Data
                             ("@MinSeason", seriesFilter.MinSeason ),
                             ("@MaxSeason", seriesFilter.MaxSeason ),
                         ] );
-
-            if( andExecute )
-            {
-                await ExecuteCommandAsync( cmd ).ConfigureAwait( false );
-            }
             return cmd;
+        }
+
+        public async Task<bool> SaveSeriesFilterAsync( User? user, SeriesFilterResponse seriesFilter )
+        {
+            SQLCmdDef? cmd = GetSaveSeriesFilterCmd( user, seriesFilter );
+            if( cmd == null )
+                return false;
+
+            await ExecuteCommandAsync( cmd ).ConfigureAwait( false );
+            return true;
         }
 
         private async Task<List<SQLCmdDef>> UpdateSeriesFilterAsync( User? user, bool nested )
@@ -491,7 +498,7 @@ namespace Statistics2026.Data
             if( !nested )
                 CheckIsValid( ECheckLevel.eUpdate );
 
-            List<SeriesFilterResponse> seriesFilterList = await GetSeriesFilterAsync( user, false ).ConfigureAwait( false );
+            List<SeriesFilterResponse> seriesFilterList = await GetAllSeriesFilterAsync( user ).ConfigureAwait( false );
             Dictionary<string, List<SeriesFilterResponse>> oldFilterMap = [];
             foreach( SeriesFilterResponse series in seriesFilterList )
             {
@@ -504,7 +511,7 @@ namespace Statistics2026.Data
                 list.Add( series );
             }
 
-            var currFilterMap = ( await GetSeriesFilterAsync( user, false ).ConfigureAwait( false ) ).ToDictionary( p => p.SeriesId );
+            var currFilterMap = ( await GetAllSeriesFilterAsync( user ).ConfigureAwait( false ) ).ToDictionary( p => p.SeriesId );
 
             var changedFilterMap = new List<SeriesFilterResponse>();
 
@@ -605,7 +612,7 @@ namespace Statistics2026.Data
             List<SQLCmdDef> sqlCmds = [];
             foreach( SeriesFilterResponse entry in changedFilterMap )
             {
-                SQLCmdDef? cmd = await SaveSeriesFilterAsync( user, entry, false ).ConfigureAwait( false );
+                SQLCmdDef? cmd = GetSaveSeriesFilterCmd( user, entry );
                 if( cmd != null )
                     sqlCmds.Add( cmd );
             }
