@@ -159,7 +159,7 @@ namespace Statistics2026.Utilities
                                 bool continueLoop = await onStatement( statement ).ConfigureAwait( false );
                                 if( !continueLoop )
                                     break;
-                                db.CancellationToken?.ThrowIfCancellationRequested();
+                                db._CancellationToken?.ThrowIfCancellationRequested();
                             }
                         }
                     }

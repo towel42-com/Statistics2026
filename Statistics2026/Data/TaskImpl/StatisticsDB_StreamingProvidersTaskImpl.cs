@@ -16,12 +16,15 @@ namespace Statistics2026.Data
         {
             CheckIsValid( ECheckLevel.eUpdate );
 
-            Logger().Debug( $"Starting Video Analysis" );
+            Logger().Debug( $"Starting Streaming Provider Analysis" );
 
             SetProgress( 0 );
             List<Series> seriesList = EmbyHelperFuncs.GetAllSeries( null, LibraryManager(), false );
             List<Video> videoList = EmbyHelperFuncs.GetAllEpisodesAndMovies( null, LibraryManager() );
             SetProgress( 100 );
+
+            CancellationToken token = _CancellationToken.GetValueOrDefault();
+            token.ThrowIfCancellationRequested();
 
             List<BaseItem> allItems = [];
             if( seriesList != null )
@@ -51,57 +54,56 @@ namespace Statistics2026.Data
             };
             sqlCmds.AddRange( justWatchProvider.GetAddProviderCmds() );
 
-            using( var timer = new AutoTimer( $"    Analyze Streaming Providers - Getting Commands", Logger() ) )
+            if( allItems.Count != 0 )
             {
-                using SemaphoreSlim gatekeeper = HelperFuncs.CreateSemaphoreSlim( true );
-                TmdbInterface reader = await TmdbInterface.CreateAsync( _embyInterfaces, CancellationToken ).ConfigureAwait( false );
-
-                IEnumerable<Task<(int index, BaseItem item, List<SQLCmdDef?>? cmds)>> pool = allItems.Select( ( baseItem, index ) => Task.Run( async () =>
+                using( _ = new AutoTimer( $"    Analyze Streaming Providers - Getting Commands", Logger() ) )
                 {
-                    await gatekeeper.WaitAsync( CancellationToken.GetValueOrDefault() ).ConfigureAwait( false );
-                    try
-                    {
-                        await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+                    TmdbInterface reader = await TmdbInterface.CreateAsync( _embyInterfaces, token ).ConfigureAwait( false );
+                    token.ThrowIfCancellationRequested();
 
-                        (int index, BaseItem item, List<SQLCmdDef?>? cmds) retVal = (index, baseItem, new List<SQLCmdDef?>());
+                    var results = new ConcurrentBag<(int index, List<SQLCmdDef?> cmds)>();
+
+                    await HelperFuncs.ForEachAsync( Enumerable.Range( 0, allItems.Count ), HelperFuncs.maxWorkers( true ), token, async ( index, ct ) =>
+                    {
+                        await YieldIfHighPriorityActiveAsync( ct ).ConfigureAwait( false );
+                        ct.ThrowIfCancellationRequested();
+
+                        BaseItem baseItem = allItems[ index ];
                         if( baseItem == null )
-                            return retVal;
+                            return;
 
                         if( !existing.TryAdd( baseItem.Id.ToString(), true ) )
-                            return retVal;
+                            return;
 
                         string name = Utilities.MediaInfo.GetDescName( baseItem ).descName;
-                        retVal.cmds.AddRange( await FindAllStreamingProvidersAsync( reader, baseItem ).ConfigureAwait( false ) );
-                        CancellationToken?.ThrowIfCancellationRequested();
+                        var cmds = new List<SQLCmdDef?>();
+                        cmds.AddRange( await FindAllStreamingProvidersAsync( reader, baseItem ).ConfigureAwait( false ) );
+                        ct.ThrowIfCancellationRequested();
+
+                        results.Add( (index, cmds) );
+
                         int currProgress = Interlocked.Increment( ref completedCount );
+                        SetProgress( 80.0 * currProgress / count );
 
-                        SetProgress( 80.0 * ( 1.0 * currProgress ) / count );
+                        Logger().Debug( $"    Processed Media ({currProgress} of {count}) - {name}" );
+                    } ).ConfigureAwait( false );
 
-                        Logger().Debug( $"    Processed Video ({currProgress} of {count}) - {name}" );
-                        return retVal;
-                    }
-                    finally
-                    {
-                        gatekeeper.Release();
-                    }
-                } ) );
-
-                (int index, BaseItem item, List<SQLCmdDef?>? cmds)[] unsortedResults = await Task.WhenAll( pool ).ConfigureAwait( false );
-                sqlCmds.AddRange( unsortedResults
-                            .Where( item => item.cmds != null )
-                            .OrderBy( item => item.index )
-                            .SelectMany( item => item.cmds! )
-                            .Where( subItem => subItem != null )
-                            .Select( subItem => subItem! )
-                            .ToList() );
+                    sqlCmds.AddRange( results
+                        .OrderBy( item => item.index )
+                        .SelectMany( item => item.cmds )
+                        .Where( subItem => subItem != null )
+                        .Select( subItem => subItem! ) );
+                }
             }
 
-            using( var timer = new AutoTimer( $"    Analyze Streaming Providers - Executing Commands", Logger() ) )
+            token.ThrowIfCancellationRequested();
+
+            using( _ = new AutoTimer( $"    Analyze Streaming Providers - Executing Commands", Logger() ) )
             {
                 SetProgress( 80 );
                 await ExecuteCommandsAsync( sqlCmds ).ConfigureAwait( false );
                 SetProgress( 100 );
-                Logger().Debug( $"Finished Media Analysis" );
+                Logger().Debug( $"Finished Streaming Provider Analysis" );
             }
         }
 

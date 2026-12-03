@@ -16,6 +16,9 @@ namespace Statistics2026.Data
             if( userList == null )
                 return;
 
+            CancellationToken token = _CancellationToken.GetValueOrDefault();
+            token.ThrowIfCancellationRequested();
+
             double count = userList.Count;
             int completedCount = 0;
 
@@ -23,30 +26,37 @@ namespace Statistics2026.Data
             var sqlCmds = new List<SQLCmdDef>();
             sqlCmds.Add( GetDeleteAllInvalidCmd( userList.ConvertAll( item => (BaseItem)item ), "Users", "UserId" ) );
 
-            using( var timer = new AutoTimer( $"    Analyze Users - Getting Commands", Logger() ) )
+            if( userList.Count != 0 )
             {
-                for( int ii = 0; ii < userList.Count; ++ii )
+                using( _ = new AutoTimer( $"    Analyze Users - Getting Commands", Logger() ) )
                 {
-                    if( ( ii % 25 ) == 0 )
-                        await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
+                    for( int ii = 0; ii < userList.Count; ++ii )
+                    {
+                        if( ( ii % 25 ) == 0 )
+                        {
+                            await YieldIfHighPriorityActiveAsync( token ).ConfigureAwait( false );
+                            token.ThrowIfCancellationRequested();
+                        }
 
-                    User user = userList[ ii ];
-                    if( user == null )
-                        continue;
-                    SQLCmdDef? cmd = AddUser( user );
-                    if( cmd != null )
-                        sqlCmds.Add( cmd );
+                        User user = userList[ ii ];
+                        if( user == null )
+                            continue;
 
-                    CancellationToken?.ThrowIfCancellationRequested();
-                    int currProgress = Interlocked.Increment( ref completedCount );
-                    SetProgress( 80.0 * ( 1.0 * currProgress ) / count );
-                    Logger().Debug( $"    Processed User ({currProgress} of {count}) - {user.Name}" );
+                        SQLCmdDef? cmd = AddUser( user );
+                        if( cmd != null )
+                            sqlCmds.Add( cmd );
+
+                        token.ThrowIfCancellationRequested();
+                        int currProgress = ++completedCount;
+                        SetProgress( 80.0 * currProgress / count );
+                        Logger().Debug( $"    Processed User ({currProgress} of {count}) - {user.Name}" );
+                    }
                 }
             }
 
-            CancellationToken?.ThrowIfCancellationRequested();
+            token.ThrowIfCancellationRequested();
 
-            using( var timer = new AutoTimer( $"    Analyze Users - Executing Commands", Logger() ) )
+            using( _ = new AutoTimer( $"    Analyze Users - Executing Commands", Logger() ) )
             {
                 SetProgress( 80 );
                 await ExecuteCommandsAsync( sqlCmds ).ConfigureAwait( false );

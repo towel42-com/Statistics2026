@@ -261,7 +261,7 @@ namespace Statistics2026.Utilities
                 reasons = DefaultTaskReasons;
             }
 
-            using( var timer = new AutoTimer( task.Description, embyInterfaces.Logger() ) )
+            using( _ = new AutoTimer( task.Description, embyInterfaces.Logger() ) )
             {
                 IScheduledTaskWorker taskToRun = embyInterfaces.TaskManager().ScheduledTasks.FirstOrDefault( currTask => currTask.ScheduledTask.GetType() == task.TaskType );
                 if( taskToRun == null )

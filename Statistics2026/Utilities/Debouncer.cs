@@ -6,7 +6,7 @@ namespace Statistics2026.Utilities
         public CancellationTokenSource? CancellationToken = null;
         private readonly object _lock = new object();
 
-        public void RunLater( int ms, Func<CancellationToken, Task<bool>> func )
+        public void RunLater( int delayStart, Func<CancellationToken, Task<bool>> func, int delayBetween = 5000 )
         {
             lock( _lock )
             {
@@ -24,15 +24,13 @@ namespace Statistics2026.Utilities
                 {
                     try
                     {
+                        await Task.Delay( delayStart, token ).ConfigureAwait( false );
                         while( true )
                         {
-                            // Wait for 5 seconds
-                            await Task.Delay( ms, token ).ConfigureAwait( false );
-
-                            // Execute the action if not canceled
                             bool runAgain = await func( token ).ConfigureAwait( false );
                             if( !runAgain )
                                 break;
+                            await Task.Delay( delayBetween, token ).ConfigureAwait( false );
                         }
                     }
                     catch( OperationCanceledException )

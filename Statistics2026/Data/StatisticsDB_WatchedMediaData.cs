@@ -512,7 +512,7 @@ namespace Statistics2026.Data
                 new( sqlPlayed )
             ];
 
-            await ExecuteCommandsAsync( cmds, false, statement =>
+            await ExecuteCommandsAsync( cmds, statement =>
                 {
                     IResultSet row = statement.Current;
                     long value = row.GetInt64( 0 );
@@ -521,7 +521,8 @@ namespace Statistics2026.Data
                     else
                         systemPlayed = value;
                     return Task.FromResult( true );
-                }
+                },
+                progressPrefix: $"Checking user media data: {tableName}"
             ).ConfigureAwait( false );
 
             ticksPlayed ??= 0;
@@ -678,7 +679,7 @@ namespace Statistics2026.Data
 
             SortedDictionary<string, List<object>> items = [];
 
-            await ExecuteCommandsAsync( sqlCmds, true, statement =>
+            await ExecuteCommandsAsync( sqlCmds, statement =>
             {
                 IResultSet row = statement.Current;
                 int col = 0;

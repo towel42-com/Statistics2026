@@ -29,19 +29,20 @@
                     <i class="md-icon" id="showLastRunInfoHelp">info</i>
                 </label>
             </div>
-            <div class="inputContainer">
-                <label class="emby-checkbox-label">
-                    <input style="margin-top: 10px;" id="resetPlayCount" is="emby-checkbox" class="emby-checkbox" type="checkbox">
-                    <span class="checkboxLabel">Reset play count/time?</span>
-                    <i class="md-icon" id="resetPlayCountHelp">info</i>
-                </label>
+            <div class="inputContainer" style="display: flex; align-items: center; gap: 8px; margin-top: 10px;">
+                <button is="emby-button" type="button" id="resetPlayCount" class="raised button-cancel">
+                    <span>Reset play count/time?</span>
+                </button>
+                <span id="resetPlayCountStatus" class="fieldDescription" style="margin: 0;"></span>
+                <i class="md-icon" id="resetPlayCountHelp" style="cursor: pointer;">info</i>
             </div>
-            <div class="inputContainer">
-                <label class="emby-checkbox-label">
-                    <input style="margin-top: 10px;" id="resetDBState" is="emby-checkbox" class="emby-checkbox" type="checkbox">
-                    <span class="checkboxLabel">Reset database state?</span>
-                    <i class="md-icon" id="resetDBStateHelp">info</i>
-                </label>
+
+            <div class="inputContainer" style="display: flex; align-items: center; gap: 8px; margin-top: 10px;">
+                <button is="emby-button" type="button" id="resetDBState" class="raised button-cancel">
+                    <span>Reset Database State</span>
+                </button>
+                <span id="resetDBStateStatus" class="fieldDescription" style="margin: 0;"></span>
+                <i class="md-icon" id="resetDBStateHelp" style="cursor: pointer;">info</i>
             </div>
 
             <div class="inputContainer">

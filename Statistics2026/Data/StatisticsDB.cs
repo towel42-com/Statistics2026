@@ -12,7 +12,6 @@ using ServiceStack;
 using SQLitePCL.pretty;
 using Statistics2026.Utilities;
 using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
 using System.Text;
 
 namespace Statistics2026.Data
@@ -35,18 +34,15 @@ namespace Statistics2026.Data
         public bool DataExists { get; private set; } = false;
         public bool UserDataExists { get; private set; } = false;
 
-        private IDatabaseConnection? Connection { get; set; } = null;
-        public CancellationToken? CancellationToken { get; set; } = null;
-        public IProgress<double>? Progress { get; set; } = null;
+        private IDatabaseConnection? _Connection { get; set; } = null;
+        public CancellationToken? _CancellationToken { get; set; } = null;
+        public IProgress<double>? _Progress { get; set; } = null;
         private IRequest? _CurrRequest { get; set; } = null;
 
         private class DBInitiator
         {
-            public async Task<Statistics2026DB> InitAsync( EmbyInterfaces? embyInterfaces, IRequest? request, string instanceLocation )
+            public async Task<Statistics2026DB> InitAsync( EmbyInterfaces embyInterfaces, IRequest? request, string instanceLocation )
             {
-                if( embyInterfaces == null )
-                    throw new ArgumentNullException( "EmbyInterfaces is null." );
-
                 Statistics2026DB? retVal = null;
                 SQLCmdDef.setWarningLogger( ( msg ) => { embyInterfaces.Logger().Warn( msg ); } );
 
@@ -66,7 +62,7 @@ namespace Statistics2026.Data
                     throw new Exception( "Problem getting db instance" );
 
                 bool? stateComputed = await retVal.ComputeDBStateAsync().ConfigureAwait( false );
-                while ( stateComputed != null && stateComputed.Value == false )
+                while( stateComputed != null && stateComputed.Value == false )
                 {
                     await Task.Delay( 5000 ).ConfigureAwait( false ); // 5,000 milliseconds = 5 seconds
                     stateComputed = await retVal.ComputeDBStateAsync().ConfigureAwait( false );
@@ -126,7 +122,7 @@ namespace Statistics2026.Data
             {
                 _ = db.CheckIsValid( ECheckLevel.eLogger | ECheckLevel.eThrowOnFailure );
 
-                db.Logger().Debug( $"CreateConnection - ThreadID: {Environment.CurrentManagedThreadId}" );
+                db.Logger().LogMultiline( $"CreateConnection - ThreadID: {Environment.CurrentManagedThreadId}", LogSeverity.Debug, HelperFuncs.getStackTrace() );
                 ConnectionFlags connectionFlags;
 
                 //_embyInterfaces!.Logger().Debug("Opening write _connection");
@@ -138,7 +134,7 @@ namespace Statistics2026.Data
                 try
                 {
                     SQLiteDatabaseConnection sqliteDb = SQLite3.Open( db_file, connectionFlags, null, true );
-                    db.Connection = sqliteDb;
+                    db._Connection = sqliteDb;
                     db.dbStatusMessage( "DB Opened" );
 
                     List<string> queries =
@@ -152,7 +148,7 @@ namespace Statistics2026.Data
 
                     foreach( string query in queries )
                     {
-                        db.Connection.Execute( query );
+                        db._Connection.Execute( query );
                     }
                     db.dbStatusMessage( "Pragmas Set" );
                 }
@@ -167,6 +163,11 @@ namespace Statistics2026.Data
 
         public async static Task<Statistics2026DB> GetInstanceAsync( EmbyInterfaces? embyInterfaces, IRequest? request, string instanceLocation )
         {
+            if( embyInterfaces == null )
+                throw new ArgumentNullException( "EmbyInterfaces is null." );
+
+            embyInterfaces.Logger().LogMultiline( $"GetInstanceAsync - ThreadID: {Environment.CurrentManagedThreadId}", LogSeverity.Debug, HelperFuncs.getStackTrace() );
+
             DBInitiator dbInit = new();
             Statistics2026DB retVal = await dbInit.InitAsync( embyInterfaces, request, instanceLocation ).ConfigureAwait( false );
             return retVal;
@@ -212,7 +213,7 @@ namespace Statistics2026.Data
                 if( _instanceLocation == null )
                     throw new Exception( "_instanceLocation not set" );
 
-                if( Connection == null )
+                if( _Connection == null )
                     return $"0x{(long)-1:X16} - {_instanceLocation!}";
 
                 _DBLogPrefix = $"0x{GetDBHashCode():X16} - {_instanceLocation!}";
@@ -250,7 +251,8 @@ namespace Statistics2026.Data
                     msgs = new();
                 else
                     msgs.AppendLine( "======================================" );
-                msgs.Append( HelperFuncs.getStackTrace( [ "Statistics2026DB.dbStatusMessage", "Statistics2026DB..ctor", "Statistics2026DB.GetInstance", "Statistics2026DB.dbLog", "Statistics2026DB.dbLogMultiLine" ] ) );
+
+                msgs.Append( HelperFuncs.getStackTrace( ignoreCallList: [ "Statistics2026DB.dbStatusMessage", "Statistics2026DB..ctor", "Statistics2026DB.GetInstance", "Statistics2026DB.dbLog", "Statistics2026DB.dbLogMultiLine" ] ) );
                 msgs.AppendLine( "======================================" );
             }
             _DBConnLogger?.LogMultiline( $"{getDBLogPrefix()}: {title}", LogSeverity.Info, msgs! );
@@ -307,7 +309,7 @@ namespace Statistics2026.Data
 
         public int GetDBHashCode()
         {
-            return Connection?.GetHashCode() ?? 0;
+            return _Connection?.GetHashCode() ?? 0;
         }
 
         private void dbStatusMessage( string message, bool includeStack = false )
@@ -323,11 +325,11 @@ namespace Statistics2026.Data
                 try
                 {
                     dbStatusMessage( "Cleaning up" );
-                    if( Connection != null )
+                    if( _Connection != null )
                     {
-                        Connection.Close();
+                        _Connection.Close();
                         dbStatusMessage( "DB Connection Closed" );
-                        Connection = null;
+                        _Connection = null;
                     }
                 }
                 catch( Exception )
@@ -343,11 +345,11 @@ namespace Statistics2026.Data
                 try
                 {
                     dbStatusMessage( "Cleaning up" );
-                    if( Connection != null )
+                    if( _Connection != null )
                     {
-                        Connection.Close();
+                        _Connection.Close();
                         dbStatusMessage( "DB Connection Closed" );
-                        Connection = null;
+                        _Connection = null;
                     }
                 }
                 catch( Exception )
@@ -360,19 +362,19 @@ namespace Statistics2026.Data
         {
             _currentTask = runningTask;
             SetCancellationToken( cancellationToken, progress );
-            return TableDefs().CreateTablesAsync( reset ? TableDef.EAction.eRecreate : TableDef.EAction.eCreate, this, cancellationToken, value => { progress?.Report( value ); } );
+            return TableDefs().CreateTablesAsync( reset ? TableDef.EAction.eRecreate : TableDef.EAction.eCreate, this, cancellationToken, value => { progress?.Report( value ); return progress != null; } );
         }
 
         public void ResetCancellationToken()
         {
-            CancellationToken = null;
-            Progress = null;
+            _CancellationToken = null;
+            _Progress = null;
         }
 
         private void SetCancellationToken( CancellationToken? cancellationToken, IProgress<double>? progress )
         {
-            CancellationToken = cancellationToken;
-            Progress = progress;
+            _CancellationToken = cancellationToken;
+            _Progress = progress;
         }
 
         public bool TryBind<T>( IStatement statement, string name, T? value )
@@ -434,20 +436,21 @@ namespace Statistics2026.Data
         public Task ExecuteCommandAsync( SQLCmdDef cmd, Func<IStatement, Task<bool>>? onStatement = null, bool useTransaction = true, bool locked = false )
         {
             List<SQLCmdDef> cmds = [ cmd ];
-            return ExecuteCommandsAsync( cmds, true, onStatement, useTransaction, locked );
+            return ExecuteCommandsAsync( cmds, onStatement, useTransaction, locked );
         }
 
-        private void SetProgress( double value )
+        private bool SetProgress( double value )
         {
-            Progress?.Report( value );
+            _Progress?.Report( value );
+            return _Progress != null;
         }
 
         [SuppressMessage( "Style", "IDE1006:Naming Styles", Justification = "Internal function, used to be inside a function" )]
-        public async Task ExecuteCommandsAsync( List<SQLCmdDef> cmds, bool useProgress = true, Func<IStatement, Task<bool>>? onStatement = null, bool useTransaction = true, bool locked = false )
+        public async Task ExecuteCommandsAsync( List<SQLCmdDef> cmds, Func<IStatement, Task<bool>>? onStatement = null, bool useTransaction = true, bool locked = false, string? progressPrefix = null )
         {
             _ = CheckIsValid( ECheckLevel.eConnection | ECheckLevel.eThrowOnFailure );
 
-            if( Connection == null || cmds.Count == 0 )
+            if( _Connection == null || cmds.Count == 0 )
                 return;
 
             bool runInTx = useTransaction && ( cmds.Count > 1 );
@@ -457,11 +460,11 @@ namespace Statistics2026.Data
             {
                 if( !locked )
                 {
-                    await SQLCmdDef.LockDBAsync( () => runCommandsAsync( Connection, cmds, 0, cmds.Count, cmds.Count, useProgress, onStatement, locked: true, withTransaction: runInTx ) ).ConfigureAwait( false );
+                    await SQLCmdDef.LockDBAsync( () => runCommandsAsync( _Connection, cmds, 0, cmds.Count, cmds.Count, onStatement, locked: true, withTransaction: runInTx, progressPrefix: progressPrefix ) ).ConfigureAwait( false );
                 }
                 else
                 {
-                    await runCommandsAsync( Connection, cmds, 0, cmds.Count, cmds.Count, useProgress, onStatement, locked: true, withTransaction: runInTx ).ConfigureAwait( false );
+                    await runCommandsAsync( _Connection, cmds, 0, cmds.Count, cmds.Count, onStatement, locked: true, withTransaction: runInTx, progressPrefix: progressPrefix ).ConfigureAwait( false );
                 }
                 return;
             }
@@ -470,24 +473,25 @@ namespace Statistics2026.Data
             const int batchSize = 50;
             for( int offset = 0; offset < cmds.Count; offset += batchSize )
             {
-                CancellationToken?.ThrowIfCancellationRequested();
+                _CancellationToken?.ThrowIfCancellationRequested();
 
                 // Safe to yield here because LockDBAsync and SQLite transactions are NOT held
                 await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
 
                 int count = Math.Min( batchSize, cmds.Count - offset );
                 await SQLCmdDef.LockDBAsync( () =>
-                    runCommandsAsync( Connection, cmds, offset, count, cmds.Count, useProgress, onStatement, locked: true, withTransaction: true )
+                    runCommandsAsync( _Connection, cmds, offset, count, cmds.Count, onStatement, locked: true, withTransaction: true, progressPrefix: progressPrefix )
                 ).ConfigureAwait( false );
             }
         }
 
         [SuppressMessage( "Style", "IDE1006:Naming Styles", Justification = "Internal function, used to be inside a function" )]
-        private async Task runCommandsAsync( IDatabaseConnection? connection, List<SQLCmdDef> cmds, int offset, int count, int totalCount, bool useProgress, Func<IStatement, Task<bool>>? onStatement, bool locked, bool withTransaction )
+        private async Task runCommandsAsync( IDatabaseConnection? connection, List<SQLCmdDef> cmds, int offset, int count, int totalCount, Func<IStatement, Task<bool>>? onStatement, bool locked, bool withTransaction, string? progressPrefix )
         {
             if( connection == null )
                 return;
 
+            int globalIdx = 0;
             if( withTransaction )
             {
                 connection.Execute( "BEGIN TRANSACTION;" );
@@ -495,17 +499,28 @@ namespace Statistics2026.Data
 
             try
             {
+                int modNum = Math.Max( 100, totalCount / 5 );
+
                 for( int ii = 0; ii < count; ++ii )
                 {
-                    CancellationToken?.ThrowIfCancellationRequested();
+                    _CancellationToken?.ThrowIfCancellationRequested();
 
-                    int globalIdx = offset + ii;
+                    globalIdx = offset + ii;
+                    //Logger().Info( $"Executing cmd: modNum {modNum} offset: {offset} ii: {ii} globalIdx: {globalIdx}" );
                     await cmds[ globalIdx ].ExecuteAsync( connection, this, onStatement, locked ).ConfigureAwait( false );
 
-                    if( useProgress && ( totalCount > 1 ) )
+                    if( ( progressPrefix != null ) && ( totalCount > 1 ) && ( globalIdx > 0 ) && ( ( globalIdx == totalCount ) || ( ( globalIdx % modNum ) == 0 ) ) )
+                    {
+                        Logger().Info( $"{progressPrefix} - Executing Database commands {globalIdx} of {totalCount} - ThreadID: {Environment.CurrentManagedThreadId}" );
+                    }
+
+                    if( ( progressPrefix == null ) && ( totalCount > 1 ) )
                     {
                         double value = 80 + ( 20.0 * globalIdx / totalCount );
-                        SetProgress( value );
+                        if( !SetProgress( value ) )
+                        {
+                            Logger().Debug( $"Executing Database commands {globalIdx} of {totalCount}" );
+                        }
                     }
                 }
 
@@ -514,18 +529,19 @@ namespace Statistics2026.Data
                     connection.Execute( "COMMIT;" );
                 }
             }
-            catch
+            catch( Exception ex )
             {
                 if( withTransaction )
                 {
                     try
-                    { 
+                    {
                         connection.Execute( "ROLLBACK;" );
                     }
-                    catch 
+                    catch
                     {
                     }
                 }
+                Logger().ErrorException( $"Exception when executing cmd: globalIdx: {globalIdx}", ex );
                 throw;
             }
         }
@@ -535,62 +551,16 @@ namespace Statistics2026.Data
             List<SQLCmdDef> cmdDefs = [];
             foreach( string cmd in cmds )
             {
-                CancellationToken?.ThrowIfCancellationRequested();
+                _CancellationToken?.ThrowIfCancellationRequested();
                 cmdDefs.Add( new SQLCmdDef( cmd ) );
             }
 
-            return ExecuteCommandsAsync( cmdDefs, true, null, useTransaction );
+            return ExecuteCommandsAsync( cmdDefs, useTransaction: useTransaction );
         }
 
         public Task ExecuteCommandAsync( string cmd )
         {
             return ExecuteCommandAsync( new SQLCmdDef( cmd ), null, false );
-        }
-
-        public async Task<(bool exists, bool isPrimaryKey)> ColumnExistsAsync( string tableName, string columnName )
-        {
-            string sql = $"SELECT 1, pk FROM pragma_table_info(@TableName) WHERE name=@ColumnName";
-            List<(string name, object? value)> parameters =
-                [
-                    ("@TableName", tableName),
-                    ("@ColumnName", columnName)
-                ];
-
-            bool exists = false;
-            bool isPK = false;
-
-            await ExecuteCommandAsync( new SQLCmdDef( sql, parameters ), statement =>
-            {
-                IResultSet row = statement.Current;
-
-                long value = row.GetInt64( 0 );
-                exists = value != 0;
-
-                value = row.GetInt64( 1 );
-                isPK = value != 0;
-
-                return Task.FromResult( true );
-            } ).ConfigureAwait( false );
-
-            return (exists, isPK);
-        }
-
-        public async Task<bool> TableExistsAsync( string tableName )
-        {
-            string sql = $"SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=@TableName";
-            List<(string name, object? value)> parameters = [ ("@TableName", tableName) ];
-
-            bool exists = false;
-
-            await ExecuteCommandAsync( new SQLCmdDef( sql, parameters ), statement =>
-            {
-                IResultSet row = statement.Current;
-                long value = row.GetInt64( 0 );
-                exists = value != 0;
-                return Task.FromResult( true );
-            } ).ConfigureAwait( false );
-
-            return exists;
         }
 
         public static string FormatTicks( long ticks )
@@ -599,13 +569,16 @@ namespace Statistics2026.Data
             return runtime.ToLongString();
         }
 
-        public async Task ValidateTablesAsync( List<string> tables, Func<string, List<TableColDef>> getColumnsFunc, Func<string, bool> validationRequiresDataFunc, Func<string, bool>? additionalNeedsDataFunc, Action<bool, bool> updateDBState )
+        public async Task ValidateTablesAsync( List<string> tables, Func<string, List<TableColDef>> getColumnsFunc, Func<string, bool> validationRequiresDataFunc, Func<string, bool>? additionalNeedsDataFunc, Action<bool, bool> updateDBState, bool verbose )
         {
             if( tables.IsNullOrEmpty() )
             {
                 updateDBState( true, true );
                 return;
             }
+
+            _embyInterfaces.Logger().LogMultiline( "ValidateTablesAsync - ThreadID: " + Environment.CurrentManagedThreadId, LogSeverity.Debug, HelperFuncs.getStackTrace() );
+
 
             bool aTableMissing = false;
             bool aColumnMissing = false;
@@ -615,7 +588,7 @@ namespace Statistics2026.Data
             {
                 await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
 
-                bool tableMissing = !( await TableExistsAsync( tableName ).ConfigureAwait( false ) );
+                bool tableMissing = !( await HelperFuncs.TableExistsAsync( this, tableName ).ConfigureAwait( false ) );
                 bool columnMissing = false;
                 bool tableNeedsData = false;
                 bool tableNeedsRebuild = false;
@@ -630,23 +603,27 @@ namespace Statistics2026.Data
 
                 if( tableMissing )
                 {
-                    _embyInterfaces?.Logger().Info( $"Table '{tableName}' does not exist." );
+                    _embyInterfaces?.Logger().Info( $"Table '{tableName}' does not exist - ThreadID: {Environment.CurrentManagedThreadId}" );
+                }
+                else
+                {
+                    if( columnMissing )
+                    {
+                        _embyInterfaces?.Logger().Info( $"Table '{tableName}' is missing a column." );
+                    }
+
+                    if( tableNeedsData )
+                    {
+                        _embyInterfaces?.Logger().Info( $"Table '{tableName}' is missing data." );
+                    }
                 }
 
-                if( columnMissing )
-                {
-                    _embyInterfaces?.Logger().Info( $"Table '{tableName}' is missing a column." );
-                }
-
-                if( tableNeedsData )
-                {
-                    _embyInterfaces?.Logger().Info( $"Table '{tableName}' is missing data." );
-                }
                 aTableMissing = aTableMissing || tableMissing;
                 aColumnMissing = aColumnMissing || columnMissing;
                 aTableNeedsData = aTableNeedsData || tableNeedsData;
                 aTableNeedsRebuild = aTableNeedsRebuild || tableNeedsRebuild;
-                if( aTableMissing && aTableNeedsData && aColumnMissing )
+
+                if( !verbose && ( aTableMissing || aColumnMissing || aTableNeedsRebuild ) && aTableNeedsData )
                     break;
             }
 
@@ -662,7 +639,7 @@ namespace Statistics2026.Data
                 if( currCol.DeprecatedColumn )
                     continue;
 
-                (bool exists, bool isPK) = await ColumnExistsAsync( tableName, currCol.Name ).ConfigureAwait( false );
+                (bool exists, bool isPK) = await HelperFuncs.ColumnExistsAsync( this, tableName, currCol.Name ).ConfigureAwait( false );
                 columnMissing = columnMissing || !exists;
                 tableNeedsRebuilding = tableNeedsRebuilding || ( isPK != currCol.IsPrimaryIndex );
             }
@@ -721,7 +698,7 @@ namespace Statistics2026.Data
 
         public bool HasConnection()
         {
-            return Connection != null;
+            return _Connection != null;
         }
 
         private static int _activeHighPriorityRequests;
@@ -788,12 +765,42 @@ namespace Statistics2026.Data
             public void Dispose() { }
         }
 
-        private async Task YieldIfHighPriorityActiveAsync()
+        private async Task YieldIfHighPriorityActiveAsync( CancellationToken? secondToken = null )
         {
-            CancellationToken?.ThrowIfCancellationRequested();
-            while( Volatile.Read( ref _activeHighPriorityRequests ) > 0 )
+            CancellationToken primaryToken = _CancellationToken.GetValueOrDefault();
+            CancellationToken secondaryToken = secondToken.GetValueOrDefault();
+
+            primaryToken.ThrowIfCancellationRequested();
+            secondaryToken.ThrowIfCancellationRequested();
+
+            if( Volatile.Read( ref _activeHighPriorityRequests ) <= 0 )
             {
-                await Task.Delay( 25, CancellationToken ?? System.Threading.CancellationToken.None ).ConfigureAwait( false );
+                return;
+            }
+
+            CancellationTokenSource? linkedCts = null;
+            CancellationToken effectiveToken;
+
+            if( primaryToken.CanBeCanceled && secondaryToken.CanBeCanceled )
+            {
+                linkedCts = CancellationTokenSource.CreateLinkedTokenSource( primaryToken, secondaryToken );
+                effectiveToken = linkedCts.Token;
+            }
+            else
+            {
+                effectiveToken = primaryToken.CanBeCanceled ? primaryToken : secondaryToken;
+            }
+
+            try
+            {
+                while( Volatile.Read( ref _activeHighPriorityRequests ) > 0 )
+                {
+                    await Task.Delay( 25, effectiveToken ).ConfigureAwait( false );
+                }
+            }
+            finally
+            {
+                linkedCts?.Dispose();
             }
         }
     }
