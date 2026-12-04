@@ -84,18 +84,18 @@ namespace Statistics2026.Utilities
             return sql;
         }
 
-        public List<SQLCmdDef> AlterCmds( string tableName, HelperFuncs.ColumnInfo? colInfo )
+        public List<SQLCmdDef> AlterCmds( TableDef tableDef, HelperFuncs.ColumnInfo? colInfo )
         {
             var retVal = new List<SQLCmdDef>();
             if( DeprecatedColumn )
             {
-                string idxName = getIndexName( tableName );
+                string idxName = getIndexName( tableDef.Name );
                 retVal.Add( new SQLCmdDef( $"DROP INDEX IF EXISTS {idxName}", true ) );
-                retVal.Add( new SQLCmdDef( $"ALTER TABLE {tableName} DROP COLUMN {Name}", true ) );
+                retVal.Add( new SQLCmdDef( $"ALTER TABLE {tableDef.Name} DROP COLUMN {Name}", true ) );
             }
             else if( FormerColumnName != null )
             {
-                retVal.Add( new SQLCmdDef( $"ALTER TABLE {tableName} RENAME COLUMN {FormerColumnName} TO {Name}", true ) );
+                retVal.Add( new SQLCmdDef( $"ALTER TABLE {tableDef.Name} RENAME COLUMN {FormerColumnName} TO {Name}", true ) );
             }
             else
             {
@@ -103,16 +103,20 @@ namespace Statistics2026.Utilities
                 if( colInfo != null && NeedsAltering( colInfo ) )
                 {
                     if( colInfo.NotNull != NotNull )
-                        retVal.Add( new SQLCmdDef( $"ALTER TABLE {tableName} ALTER COLUMN {ToString( true )}", true ) );
+                        retVal.Add( new SQLCmdDef( $"ALTER TABLE {tableDef.Name} ALTER COLUMN {ToString( true )}", true ) );
                     
                     if( DefaultValueChanged( colInfo.DefaultValue ) )
                     {
-                        retVal.Add( new SQLCmdDef( $"ALTER TABLE {tableName} RENAME COLUMN {Name} TO {Name}_OLD", true ) );
-                        retVal.Add( new SQLCmdDef( $"ALTER TABLE {tableName} ADD COLUMN {ToString( false )}", true ) );
-                        retVal.Add( new SQLCmdDef( $"UPDATE TABLE {tableName} SET COLUMN {Name}={Name}_OLD", true ) );
-                        string idxName = getIndexName( tableName );
-                        retVal.Add( new SQLCmdDef( $"DROP INDEX IF EXISTS {idxName}", true ) );
-                        retVal.Add( new SQLCmdDef( $"ALTER TABLE {tableName} DROP COLUMN {Name}_OLD", true ) );
+                        retVal.Add( new SQLCmdDef( $"ALTER TABLE {tableDef.Name} RENAME COLUMN {Name} TO {Name}_OLD", true ) );
+                        retVal.Add( new SQLCmdDef( $"ALTER TABLE {tableDef.Name} ADD COLUMN {ToString( false )}", true ) );
+                        retVal.Add( new SQLCmdDef( $"UPDATE TABLE {tableDef.Name} SET COLUMN {Name}={Name}_OLD", true ) );
+                        retVal.Add( new SQLCmdDef( $"DROP INDEX IF EXISTS {getIndexName( tableDef.Name )}", true ) );
+                        if ( tableDef.CompositeIndex != null && tableDef.CompositeIndex.Contains( Name ) )
+                        {
+                            retVal.Add( new SQLCmdDef( $"DROP INDEX IF EXISTS {tableDef.Name}_CompositeIndex", true ) );
+                        }
+
+                        retVal.Add( new SQLCmdDef( $"ALTER TABLE {tableDef.Name} DROP COLUMN {Name}_OLD", true ) );
                     }
                 }
             }
@@ -241,7 +245,7 @@ namespace Statistics2026.Utilities
                 {
                     currentColumns.TryGetValue( column.Name, out colInfo );
                 }
-                retVal.AddRange( column.AlterCmds( Name, colInfo ) );
+                retVal.AddRange( column.AlterCmds( this, colInfo ) );
             }
             );
 
