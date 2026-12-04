@@ -203,11 +203,12 @@ namespace Statistics2026.Utilities
 
             if( includeParameters )
             {
+                builder.AppendLine();
+                builder.AppendLine( "============================" );
+                builder.AppendLine( "Parameters" );
+                builder.AppendLine( "============================" );
                 if( !HasParameters() )
-
-                    builder.AppendLine( "    No Parameters" );
-                else
-                    builder.AppendLine( "Parameters:" );
+                    builder.AppendLine( "   None" );
 
                 foreach( (string name, object? value) in ( Parameters ?? [] ) )
                 {
