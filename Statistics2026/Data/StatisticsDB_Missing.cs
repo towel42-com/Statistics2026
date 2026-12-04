@@ -68,7 +68,7 @@ namespace Statistics2026.Data
         {
             List<string>? patterns = null;
 
-            if ( !systemDefaultTable && user != null )
+            if( !systemDefaultTable && user != null )
             {
                 UserConfig? config = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
                 if( !config.reportSettings.useServerCollectionFilterDefaults )
@@ -79,7 +79,7 @@ namespace Statistics2026.Data
                     systemDefaultTable = true;
             }
 
-            if ( patterns == null && systemDefaultTable )
+            if( patterns == null && systemDefaultTable )
             {
                 patterns = Plugin.Instance!.Configuration.movieSettings.CollectionFiltersForMissingMovies ?? [];
             }
@@ -284,23 +284,15 @@ namespace Statistics2026.Data
 
         public async Task<List<SeriesFilterResponse>> GetAllSeriesFiltersAsync( User? user )
         {
-            QueryResult<SeriesFilterResponse> result = await GetSeriesFiltersAsync( user,
-                false,
-                new TabulatorTableOptions()
-                {
-                    StartIndex = -1,
-                    Limit = -1,
-                    SortBy = string.Empty,
-                    SortOrder = string.Empty
-                } ).ConfigureAwait( false );
+            QueryResult<SeriesFilterResponse> result = await GetSeriesFiltersAsync( user, false ).ConfigureAwait( false );
             return result.Items.ToList();
         }
 
-        public async Task<QueryResult<SeriesFilterResponse>> GetSeriesFiltersAsync( User? user, bool updateIfEmpty, TabulatorTableOptions tableOptions )
+        public async Task<QueryResult<SeriesFilterResponse>> GetSeriesFiltersAsync( User? user, bool updateIfEmpty, TabulatorTableOptions? tableOptions = null )
         {
             CheckIsValid( ECheckLevel.eReport );
 
-            Dictionary<string, string> filterMap = tableOptions.GetFilterMap();
+            Dictionary<string, string> filterMap = tableOptions?.GetFilterMap() ?? [];
             List<string> whereClauses = BuildWhereClausesFromFilterMap(
                 filterMap,
                 SeriesFilterTextColumnMap,
@@ -318,22 +310,15 @@ namespace Statistics2026.Data
                 filterParams.Add( ("@FilterTrackSpecials", int.Parse( trackSpecialsVal )) );
             }
 
-            if( user != null )
-            {
-                whereClauses.Add( "SeriesFilterList.UserId=@UserId" );
-                filterParams.Add( ("@UserId", user.Id.ToString() ) );
-            }
-            else
-            {
-                whereClauses.Add( "SeriesFilterList.UserId='' OR SeriesFilterList.UserId IS NULL" );
-            }
+            whereClauses.Add( "SeriesFilterList.UserId=@UserId" );
+            filterParams.Add( ("@UserId", user?.Id.ToString() ?? "<DEFAULT>") );
 
             string fromAndJoin =
                 " FROM SeriesFilterList" +
                 " JOIN Series ON Series.ItemId = SeriesFilterList.SeriesId";
 
             string whereClause = HelperFuncs.JoinWhereClauses( whereClauses );
-            if( tableOptions.Limit <= 0 )
+            if( tableOptions != null && ( tableOptions.Limit <= 0 ) )
                 tableOptions.Limit = 25;
             int totalRecordCount = 0;
 
@@ -354,7 +339,7 @@ namespace Statistics2026.Data
                 return await GetSeriesFiltersAsync( user, false, tableOptions ).ConfigureAwait( false );
             }
 
-            string orderByClause = BuildSeriesFilterOrderByClause( tableOptions.SortBy, tableOptions.SortOrder );
+            string orderByClause = ( tableOptions != null ) ? BuildSeriesFilterOrderByClause( tableOptions.SortBy, tableOptions.SortOrder ) : string.Empty;
             string sql = "SELECT" +
                 "  SeriesFilterList.SeriesId" +
                 ", SeriesFilterList.TrackSeries" +
@@ -370,8 +355,11 @@ namespace Statistics2026.Data
                 whereClause +
                 $" {orderByClause}";
 
-            int safeOffset = Math.Max( 0, tableOptions.StartIndex );
-            sql += $" LIMIT {tableOptions.Limit} OFFSET {safeOffset}";
+            if( tableOptions != null )
+            {
+                int safeOffset = Math.Max( 0, tableOptions.StartIndex );
+                sql += $" LIMIT {tableOptions.Limit} OFFSET {safeOffset}";
+            }
 
             List<SeriesFilterResponse> retVal = [];
             bool found = false;
@@ -463,7 +451,7 @@ namespace Statistics2026.Data
                 ", MaxSeason=@MaxSeason"
                 ;
 
-            string userId = user?.Id.ToString() ?? "";
+            string userId = user?.Id.ToString() ?? "<DEFAULT>";
             var cmd = new SQLCmdDef( sql,
                         [
                             ("@UserId", userId ),
@@ -520,7 +508,22 @@ namespace Statistics2026.Data
             }
 
             List<SeriesFilterResponse> seriesFilterList = await GetAllSeriesFiltersAsync( user ).ConfigureAwait( false );
-            var currFilterMap = seriesFilterList.ToDictionary( p => p.SeriesId );
+            Dictionary<string, SeriesFilterResponse> currFilterMap = [];
+            foreach( SeriesFilterResponse seriesFilter in seriesFilterList )
+            {
+                if( string.IsNullOrWhiteSpace( seriesFilter.SeriesId ) )
+                    continue;
+                if( !currFilterMap.ContainsKey( seriesFilter.SeriesId ) )
+                {
+                    currFilterMap[ seriesFilter.SeriesId ] = seriesFilter;
+                }
+            }
+
+            if ( seriesFilterList.Count != currFilterMap.Count )
+            {
+                Logger().Debug( $"Duplicate series filter entries found for user: {user?.Name ?? "System"} - using the first entry for each series" );
+                seriesFilterList = currFilterMap.Values.ToList();
+            }
 
             Dictionary<string, List<SeriesFilterResponse>> oldFilterMap = [];
             foreach( SeriesFilterResponse series in seriesFilterList )

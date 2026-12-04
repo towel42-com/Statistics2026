@@ -610,15 +610,8 @@ namespace Statistics2026.Data
             if( ( whichMedia & EWhichMediaList.eEpisodes ) != 0 && Plugin.Instance?.Configuration != null )
             {
                 List<string> filterWhereSubClauses = new List<string>() { "sfl.SeriesId = ParentId" };
-                if( systemDefaultTable )
-                {
-                    filterWhereSubClauses.Add( "sfl.UserId IS NULL OR sfl.UserId = ''" );
-                }
-                else
-                {
-                    filterWhereSubClauses.Add( $"sfl.UserId = @UserId" );
-                    filterParams.Add( ("@UserId", user!.Id.ToString()) );
-                }
+                filterWhereSubClauses.Add( $"sfl.UserId = @UserId" );
+                filterParams.Add( ("@UserId", user?.Id.ToString() ?? "<DEFAULT>") );
                 filterWhereSubClauses.Add(
                     "         ( sfl.TrackSeries = 0 ) " +
                     "      OR (SeasonNum = 0 AND sfl.TrackSpecials = 0)" +

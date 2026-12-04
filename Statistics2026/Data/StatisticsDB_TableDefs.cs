@@ -114,7 +114,7 @@ namespace Statistics2026.Data
                 new TableDef("SeriesFilterList",
                     [
                         new TableColDef( "SeriesId", "TEXT", true ),
-                        new TableColDef( "UserId", "TEXT", false ),
+                        new TableColDef( "UserId", "TEXT", true, false, "<DEFAULT>" ),
                         new TableColDef( "TrackSeries", "BOOLEAN", false ),
                         new TableColDef( "TrackSpecials", "BOOLEAN", false ),
                         new TableColDef( "MinSeason", "INT", false ),
