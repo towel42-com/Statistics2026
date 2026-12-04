@@ -18,13 +18,15 @@ define([
             }
 
             this.options = Object.assign({
-                allowSystemDefaultsOption: false,
+                isGlobalFilter: true,
                 systemDefaultsLabel: 'Use system defaults',
                 useSystemDefaults: false,
                 onSystemDefaultsChanged: null,
                 baseId: 'seriesFilter',
-                baseUrl: 'Statistics2026/series_filters',
+                loadUrl: 'Statistics2026/series_filters',
+                globalLoadUrl: 'Statistics2026/default_series_filters',
                 saveUrl: 'Statistics2026/set_series_filter',
+                globalSaveUrl: 'Statistics2026/set_default_series_filter',
                 title: 'Missing Series Filter',
                 description: 'Set the seasons to track missing episodes.  Uncheck to no longer track.  Set the minimum and/or maximum season to track.',
                 tableOptions: {
@@ -46,21 +48,20 @@ define([
         }
 
         render() {
-            const systemDefaultsHtml = this.options.allowSystemDefaultsOption
-                ? `
+            const systemDefaultsHtml = !!this.options.isGlobalFilter ? ''
+                : `
                     <div class="checkboxContainer checkboxContainer-withDescription" style="margin-top: 2em; margin-bottom: 0.5em;">
                         <label class="emby-checkbox-label">
                             <input is="emby-checkbox" type="checkbox" class="seriesfilter-systemdefaults" ${this.useSystemDefaults ? 'checked' : ''} />
                             <span>${this.options.systemDefaultsLabel}</span>
                         </label>
                     </div>
-                `
-                : '';
+                `;
 
             this.container.innerHTML = `
                 ${systemDefaultsHtml}
                 <div class="inputContainer seriesfilter-body">
-                    <div class="sectionTitle" style="margin-top: ${this.options.allowSystemDefaultsOption ? '0.5em' : '2em'}; margin-bottom: 0.5em;">${this.options.title}</div>
+                    <div class="sectionTitle" style="margin-top: ${this.options.isGlobalFilter ? '2em' : '0.5em'}; margin-bottom: 0.5em;">${this.options.title}</div>
                     <p class="fieldDescription" style="margin-top: 0; margin-bottom: 1.5em;">
                         ${this.options.description}
                     </p>
@@ -90,7 +91,7 @@ define([
         }
 
         updateDisabledState() {
-            const isDisabled = this.options.allowSystemDefaultsOption && this.useSystemDefaults;
+            const isDisabled = !this.options.isGlobalFilter && this.useSystemDefaults;
 
             if (this.bodyEl) {
                 this.bodyEl.style.opacity = isDisabled ? '0.5' : '1';
@@ -124,7 +125,7 @@ define([
         }
 
         saveSeriesFilterItem(filterItem) {
-            const baseUrl = ApiClient.getUrl(this.options.saveUrl);
+            const baseUrl = ApiClient.getUrl(this.options.isGlobalFilter ? this.options.globalSaveUrl : this.options.saveUrl);
 
             const params = {
                 series_id: filterItem.SeriesId || '',
@@ -152,7 +153,7 @@ define([
 
         getSeriesFilterTabulatorColumns() {
             const onItemChanged = this.onItemChanged;
-            const isDisabled = () => this.options.allowSystemDefaultsOption && this.useSystemDefaults;
+            const isDisabled = () => !this.options.isGlobalFilter && this.useSystemDefaults;
 
             return [
                 {
@@ -304,7 +305,7 @@ define([
                     this.table = Helpers.loadTabulatorTable(
                         this.view,
                         this.options.baseId,
-                        this.options.baseUrl,
+                        this.options.isGlobalFilter ? this.options.globalLoadUrl : this.options.loadUrl,
                         columns,
                         null,
                         this.options.tableOptions
@@ -317,7 +318,7 @@ define([
                 this.updateDisabledState();
             };
 
-            if (this.options.allowSystemDefaultsOption) {
+            if (!this.options.isGlobalFilter) {
                 Helpers.getUserPluginConfig().then((config) => {
                     const userReportSettings = (config && config.userReportSettings) || {};
                     this.setUseSystemDefaults(!!userReportSettings.useServerSeriesFilterDefaults);

@@ -52,7 +52,7 @@
                 collectionFilterWidget.load();
 
                 if (!searchLocationsWidget) {
-                    searchLocationsWidget = new SearchLocations(view, '#searchLocationsContainer', {
+                    searchLocationsWidget = new SearchLocations(view, '#searchLocations', {
                         settingsKey: 'movieSettings'
                     });
                 }

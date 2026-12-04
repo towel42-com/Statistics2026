@@ -18,7 +18,7 @@ define([
             }
 
             this.options = Object.assign({
-                allowSystemDefaultsOption: false,
+                isGlobalFilter: true,
                 systemDefaultsLabel: 'Use system defaults',
                 useSystemDefaults: false,
                 onSystemDefaultsChanged: null,
@@ -46,20 +46,19 @@ define([
         }
 
         render() {
-            const systemDefaultsHtml = this.options.allowSystemDefaultsOption
-                ? `
+            const systemDefaultsHtml = this.options.isGlobalFilter ? ''
+                : `
                     <div class="checkboxContainer checkboxContainer-withDescription" style="margin-top: 1.5em; margin-bottom: 0.5em;">
                         <label class="emby-checkbox-label">
                             <input is="emby-checkbox" type="checkbox" class="collectionfilter-systemdefaults" ${this.useSystemDefaults ? 'checked' : ''} />
                             <span>${this.options.systemDefaultsLabel}</span>
                         </label>
                     </div>
-                `
-                : '';
+                `;
 
             this.container.innerHTML = `
                 ${systemDefaultsHtml}
-                <div class="textareaContainer filterContainer collectionfilter-body" style="margin-top: ${this.options.allowSystemDefaultsOption ? '0.5em' : '2em'}; display: inline-flex; flex-direction: column; align-items: center;">
+                <div class="textareaContainer filterContainer collectionfilter-body" style="margin-top: ${this.options.isGlobalFilter ? '2em' : '0.5em'}; display: inline-flex; flex-direction: column; align-items: center;">
                     <label for="collectionFilterList" style="margin-bottom: 8px; text-align: center; width: 100%;">
                         ${this.options.label}
                         <i class="md-icon" id="collectionFilterHelp" style="vertical-align: middle; cursor: pointer;">info</i>
@@ -105,7 +104,7 @@ define([
         }
 
         updateDisabledState() {
-            const isDisabled = this.options.allowSystemDefaultsOption && this.useSystemDefaults;
+            const isDisabled = !this.options.isGlobalFilter && this.useSystemDefaults;
 
             if (this.textareaEl) {
                 this.textareaEl.disabled = isDisabled;
@@ -180,7 +179,7 @@ define([
                     inputEl.value = collectionFilters.join('\n');
                 }
 
-                if (this.options.allowSystemDefaultsOption) {
+                if (!this.options.isGlobalFilter) {
                     this.setUseSystemDefaults(!!userReportSettings.useServerCollectionFilterDefaults);
                 }
             });
@@ -214,19 +213,25 @@ define([
                 toast('Settings saved');
             };
 
-            return Helpers.getUserPluginConfig().then((config) => {
+            let configPromise = this.options.isGlobalFilter ? ApiClient.getPluginConfiguration(Helpers.pluginId) : Helpers.getUserPluginConfig();
+
+            return configPromise.then((config) => {
                 config.movieSettings = config.movieSettings || {};
                 config.movieSettings.CollectionFiltersForMissingMovies = missingMovieFilters;
 
-                if (this.options.allowSystemDefaultsOption) {
+                if (!this.options.isGlobalFilter) {
                     config.userReportSettings = config.userReportSettings || {};
                     config.userReportSettings.useServerCollectionFilterDefaults = this.useSystemDefaults;
                 }
 
-                return Helpers.updateUserPluginConfiguration(config);
+                return this.options.isGlobalFilter ? ApiClient.updatePluginConfiguration(Helpers.pluginId, config) : Helpers.updateUserPluginConfiguration(config);
             })
                 .then(onSaveComplete)
-                .catch(function (err) {
+                .catch((err) => {
+                    if (this.statusEl) {
+                        this.statusEl.textContent = 'Error saving';
+                        this.statusEl.style.color = '#e63946';
+                    }
                     toast('Error saving settings');
                     console.error(err);
                 });

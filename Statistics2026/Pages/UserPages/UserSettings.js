@@ -53,14 +53,14 @@
 
                 if (!seriesFilterWidget) {
                     seriesFilterWidget = new SeriesFilter(view, '#seriesFilter', {
-                        allowSystemDefaultsOption: true
+                        allowSystemDefaultsOption: false
                     });
                 }
                 seriesFilterWidget.load();
 
                 if (!collectionFilterWidget) {
                     collectionFilterWidget = new CollectionFilter(view, '#collectionFilter', {
-                        allowSystemDefaultsOption: true
+                        allowSystemDefaultsOption: false
                     });
                 }
                 collectionFilterWidget.load();

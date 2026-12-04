@@ -25,6 +25,7 @@
                         baseId: baseId,
                         filterId: filterId,
                         mediaLabel: 'Movies',
+                        isSystemDefault: true,
                         onChange: function () {
                             view.setAttribute('data-initialized', 'false');
                             loadTableData();
