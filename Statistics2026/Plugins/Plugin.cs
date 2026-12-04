@@ -93,9 +93,10 @@ namespace Statistics2026
                 _userManager = userManager,
                 _sessionContext = null
             };
-            _tableDefs = new TableDefs( _embyInterfaces );
 
             HelperFuncs.PreDebugRun( _embyInterfaces );
+
+            _tableDefs = new TableDefs( _embyInterfaces );
 #if !DEBUG_PLUGIN
             var debouncer = new Debouncer();
 
