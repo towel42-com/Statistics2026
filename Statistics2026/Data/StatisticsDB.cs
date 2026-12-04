@@ -12,6 +12,7 @@ using ServiceStack;
 using SQLitePCL.pretty;
 using Statistics2026.Utilities;
 using System.Diagnostics.CodeAnalysis;
+using System.Security;
 using System.Text;
 
 namespace Statistics2026.Data
@@ -362,7 +363,8 @@ namespace Statistics2026.Data
         {
             _currentTask = runningTask;
             SetCancellationToken( cancellationToken, progress );
-            return TableDefs().CreateTablesAsync( reset ? TableDef.EAction.eRecreate : TableDef.EAction.eCreate, this, cancellationToken, value => { progress?.Report( value ); return progress != null; } );
+
+            return TableDefs().CreateTablesAsync( reset ? TableDef.EAction.eRecreate : TableDef.EAction.eCreate, cancellationToken, value => { progress?.Report( value ); return progress != null; } );
         }
 
         public void ResetCancellationToken()
@@ -569,6 +571,76 @@ namespace Statistics2026.Data
             return runtime.ToLongString();
         }
 
+        public class TableValidationResults
+        {
+            public bool tableMissing { get; set; } = false;
+            public bool dataMissing { get; set; } = false;
+            public List<string> columnsPKChanged { get; set; } = [];
+            public List<string> columnsTypeChanged { get; set; } = [];
+            public List<string> columnsMissing { get; set; } = [];
+            public List<string> columnsNeedsUpdating { get; set; } = [];
+
+            public bool CreateOrAlterTableNeeded()
+            {
+                return tableMissing || columnsMissing.Count() > 0 || columnsTypeChanged.Count() > 0 || columnsPKChanged.Count() > 0 || columnsNeedsUpdating.Count() > 0;
+            }
+
+            public bool IsComplete()
+            {
+                return CreateOrAlterTableNeeded() && dataMissing;
+            }
+
+            public static TableValidationResults operator |( TableValidationResults left, TableValidationResults right )
+            {
+                return new TableValidationResults
+                {
+                    tableMissing = left.tableMissing || right.tableMissing,
+                    dataMissing = left.dataMissing || right.dataMissing,
+                    columnsTypeChanged = left.columnsTypeChanged.Concat( right.columnsTypeChanged ).ToList(),
+                    columnsPKChanged = left.columnsPKChanged.Concat( right.columnsPKChanged ).ToList(),
+                    columnsMissing = left.columnsMissing.Concat( right.columnsMissing ).ToList(),
+                    columnsNeedsUpdating = left.columnsNeedsUpdating.Concat( right.columnsNeedsUpdating ).ToList()
+                };
+            }
+
+            public void GetMessages( string tableName, ref StringBuilder? msgs )
+            {
+                if( tableMissing )
+                {
+                    msgs ??= new();
+                    msgs.AppendLine( $"Table '{tableName}' does not exist" );
+                }
+                else
+                {
+                    if( columnsPKChanged.Count() > 0 )
+                    {
+                        msgs ??= new();
+                        msgs.AppendLine( $"Table '{tableName}' has primary key changes in columns: {string.Join( ", ", columnsPKChanged )}" );
+                    }
+                    if( columnsTypeChanged.Count() > 0 )
+                    {
+                        msgs ??= new();
+                        msgs.AppendLine( $"Table '{tableName}' has type changes in columns: {string.Join( ", ", columnsTypeChanged )}" );
+                    }
+                    if( columnsMissing.Count() > 0 )
+                    {
+                        msgs ??= new();
+                        msgs.AppendLine( $"Table '{tableName}' is missing columns: {string.Join( ", ", columnsMissing )}" );
+                    }
+                    if( columnsNeedsUpdating.Count() > 0 )
+                    {
+                        msgs ??= new();
+                        msgs.AppendLine( $"Table '{tableName}' has columns that need updating: {string.Join( ", ", columnsNeedsUpdating )}" );
+                    }
+                    if( dataMissing )
+                    {
+                        msgs ??= new();
+                        msgs.AppendLine( $"Table '{tableName}' is missing data." );
+                    }
+                }
+            }
+        }
+
         public async Task ValidateTablesAsync( List<string> tables, Func<string, List<TableColDef>> getColumnsFunc, Func<string, bool> validationRequiresDataFunc, Func<string, bool>? additionalNeedsDataFunc, Action<bool, bool> updateDBState, bool verbose )
         {
             if( tables.IsNullOrEmpty() )
@@ -580,94 +652,77 @@ namespace Statistics2026.Data
             _embyInterfaces.Logger().LogMultiline( "ValidateTablesAsync - ThreadID: " + Environment.CurrentManagedThreadId, LogSeverity.Debug, HelperFuncs.getStackTrace() );
 
 
-            bool aTableMissing = false;
-            bool aColumnMissing = false;
-            bool aTableNeedsData = false;
-            bool aTableNeedsRebuild = false;
+            TableValidationResults overAllResults = new();
+
+            StringBuilder? msgs = null;
             foreach( string tableName in tables )
             {
                 await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
 
                 bool tableMissing = !( await HelperFuncs.TableExistsAsync( this, tableName ).ConfigureAwait( false ) );
-                bool columnMissing = false;
-                bool tableNeedsData = false;
-                bool tableNeedsRebuild = false;
-                if( tableMissing )
-                {
-                    tableNeedsData = columnMissing = true;
-                }
-                else
-                {
-                    (columnMissing, tableNeedsData, tableNeedsRebuild) = await ValidateTableAsync( tableName, getColumnsFunc( tableName ), validationRequiresDataFunc, additionalNeedsDataFunc ).ConfigureAwait( false );
-                }
+                TableValidationResults currResults = tableMissing ? new() { tableMissing = true } : await ValidateTableAsync( tableName, getColumnsFunc( tableName ), validationRequiresDataFunc, additionalNeedsDataFunc ).ConfigureAwait( false );
 
-                if( tableMissing )
-                {
-                    _embyInterfaces?.Logger().Info( $"Table '{tableName}' does not exist - ThreadID: {Environment.CurrentManagedThreadId}" );
-                }
-                else
-                {
-                    if( columnMissing )
-                    {
-                        _embyInterfaces?.Logger().Info( $"Table '{tableName}' is missing a column." );
-                    }
+                currResults.GetMessages( tableName, ref msgs );
+                overAllResults |= currResults;
 
-                    if( tableNeedsData )
-                    {
-                        _embyInterfaces?.Logger().Info( $"Table '{tableName}' is missing data." );
-                    }
-
-                    if ( tableNeedsRebuild )
-                    {
-                        _embyInterfaces?.Logger().Info( $"Table '{tableName}' needs rebuild." );
-                    }
-                }
-
-                aTableMissing = aTableMissing || tableMissing;
-                aColumnMissing = aColumnMissing || columnMissing;
-                aTableNeedsData = aTableNeedsData || tableNeedsData;
-                aTableNeedsRebuild = aTableNeedsRebuild || tableNeedsRebuild;
-
-                if( !verbose && ( aTableMissing || aColumnMissing || aTableNeedsRebuild ) && aTableNeedsData )
+                if( !verbose && overAllResults.IsComplete() )
                     break;
             }
 
-            updateDBState( aTableMissing || aColumnMissing || aTableNeedsRebuild, aTableNeedsData );
+            if( msgs != null )
+            {
+                _embyInterfaces?.Logger().LogMultiline( $"Validating Tables - ThreadID: {Environment.CurrentManagedThreadId}", LogSeverity.Info, msgs );
+            }
+
+            updateDBState( overAllResults.CreateOrAlterTableNeeded(), overAllResults.dataMissing );
         }
 
-        public async Task<(bool columnMissing, bool dataMissing, bool needsTableRebuild)> ValidateTableAsync( string tableName, List<TableColDef> columns, Func<string, bool> validationRequiresDataFunc, Func<string, bool>? additionalNeedsDataFunc )
+        public async Task<TableValidationResults> ValidateTableAsync( string tableName, List<TableColDef> columns, Func<string, bool> validationRequiresDataFunc, Func<string, bool>? additionalNeedsDataFunc )
         {
-            bool columnMissing = false;
-            bool tableNeedsRebuilding = false;
+            TableValidationResults retVal = new();
+            retVal.tableMissing = false;
+            Dictionary<string, HelperFuncs.ColumnInfo> currentColumns = await HelperFuncs.ColumnInfosAsync( this, tableName ).ConfigureAwait( false );
+
             foreach( TableColDef currCol in columns )
             {
                 if( currCol.DeprecatedColumn )
                     continue;
 
-                (bool exists, bool isPK) = await HelperFuncs.ColumnExistsAsync( this, tableName, currCol.Name ).ConfigureAwait( false );
-                columnMissing = columnMissing || !exists;
-                tableNeedsRebuilding = tableNeedsRebuilding || ( isPK != currCol.IsPrimaryIndex );
+                if( currentColumns.TryGetValue( currCol.Name, out HelperFuncs.ColumnInfo colInfo ) )
+                {
+                    if( colInfo.IsPrimaryKey != currCol.IsPrimaryIndex )
+                        retVal.columnsPKChanged.Add( currCol.Name );
+                    if( currCol.TypeChanged( colInfo.Type ) )
+                        retVal.columnsTypeChanged.Add( currCol.Name + " - " + $"{colInfo.Type} now {currCol.Type}" );
+                    string why = string.Empty;
+                    if( currCol.NeedsAltering( colInfo, ref why ) )
+                        retVal.columnsNeedsUpdating.Add( currCol.Name + " - " + why );
+                }
+                else
+                {
+                    retVal.columnsMissing.Add( currCol.Name );
+                }
             }
 
             bool validationRequiresData = validationRequiresDataFunc( tableName );
-            bool tableNeedsData = columnMissing;
-            if( !columnMissing && validationRequiresData )
+            retVal.dataMissing = false;
+            if( ( retVal.columnsNeedsUpdating.Count() == 0 ) && validationRequiresData )
             {
                 string sql = $"SELECT COUNT(*) FROM {tableName} LIMIT 1";
 
-                tableNeedsData = false;
+                retVal.dataMissing = false;
                 await ExecuteCommandAsync( new SQLCmdDef( sql ), statement =>
                 {
                     IResultSet row = statement.Current;
-                    tableNeedsData = row.GetInt64( 0 ) == 0;
+                    retVal.dataMissing = row.GetInt64( 0 ) == 0;
                     return Task.FromResult( false );
                 }
                 ).ConfigureAwait( false );
 
-                tableNeedsData = tableNeedsData || ( ( additionalNeedsDataFunc != null ) && additionalNeedsDataFunc( tableName ) );
+                retVal.dataMissing = retVal.dataMissing || ( ( additionalNeedsDataFunc != null ) && additionalNeedsDataFunc( tableName ) );
             }
 
-            return (columnMissing, tableNeedsData, tableNeedsRebuilding);
+            return retVal;
         }
 
         static public SQLCmdDef CreateSQLCmdDef( string sql, string paramListName, List<object> paramList )
