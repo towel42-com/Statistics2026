@@ -1,4 +1,7 @@
-﻿using MediaBrowser.Model.Logging;
+﻿#if DEBUG
+#define REFORMAT_SQL
+#endif
+using MediaBrowser.Model.Logging;
 using ServiceStack;
 using SQLitePCL.pretty;
 using Statistics2026.Data;
@@ -11,7 +14,14 @@ namespace Statistics2026.Utilities
 {
     public class SQLCmdDef
     {
-        public string Statement = string.Empty;
+        public string Statement { get;
+            set
+#if REFORMAT_SQL
+            {
+                field = SQLLiteFormatter.Format( value );
+            }
+#endif
+        } = string.Empty;
         public List<(string name, object? value)>? Parameters = null;
         public bool FailureAllowed { get; set; } = false;
 
@@ -137,7 +147,7 @@ namespace Statistics2026.Utilities
                     if( HasParameters() )
                     {
                         msgs?.AppendLine( $"{Statement.GetHashCode():X16} -    Parameters:" );
-                        foreach( (string? name, object? value) in Parameters! )
+                        foreach( (string name, object? value) in Parameters! )
                         {
                             _ = db.TryBind( statement, name, value );
                             msgs?.AppendLine( $"{Statement.GetHashCode():X16} -     {name} = {value}" );
@@ -165,7 +175,10 @@ namespace Statistics2026.Utilities
                     }
                     catch( Exception ex )
                     {
-                        db.Logger().Error( $"Exception thrown in Execute: {ex}" );
+                        StringBuilder builder = ToStringBuilder( true );
+                        db._embyInterfaces.Logger().LogMultiline( $"Exception thrown in Execute: {ex.Message}", LogSeverity.Error, builder );
+                        db.Logger().ErrorException( $"Exception thrown in Execute", ex );
+                        throw ex;
                     }
                 }
             }
@@ -176,8 +189,33 @@ namespace Statistics2026.Utilities
             }
             else
             {
-                return LockDBAsync( () => { return runCommandAsync( connection, db, onStatement ); }  );
+                return LockDBAsync( () => { return runCommandAsync( connection, db, onStatement ); } );
             }
+        }
+
+        public StringBuilder ToStringBuilder( bool includeParameters )
+        {
+            StringBuilder builder = SQLLiteFormatter.Format<StringBuilder>( Statement );
+
+            if( includeParameters )
+            {
+                if( !HasParameters() )
+
+                    builder.AppendLine( "    No Parameters" );
+                else
+                    builder.AppendLine( "Parameters:" );
+
+                foreach( (string name, object? value) in ( Parameters ?? [] ) )
+                {
+                    builder.AppendLine( $"    {name}: {( value == null ? "null" : value.ToString() )}" );
+                }
+            }
+            return builder;
+        }
+
+        public override string ToString()
+        {
+            return ToStringBuilder( false ).ToString();
         }
 
         public async Task ExecuteAsync( IDatabaseConnection connection, Statistics2026DB db, Func<IStatement, Task<bool>>? onStatement, bool locked )
@@ -201,7 +239,7 @@ namespace Statistics2026.Utilities
         public static List<string> joinWithComma( List<string>? values, string? prefix = null )
         {
             List<string> retVal = [];
-            if( values == null  )                
+            if( values == null )
                 return retVal;
 
             values.RemoveAll( string.IsNullOrEmpty );
@@ -234,12 +272,12 @@ namespace Statistics2026.Utilities
             sql = sql.Replace( paramListName, subTable );
 
             List<(string name, object? value)>? sqlDefParams = parameters;
-            if ( sqlDefParams == null )
+            if( sqlDefParams == null )
             {
                 sqlDefParams = [];
             }
 
-            sqlDefParams.Add( ("@JsonParamList", JsonSerializer.Serialize( paramList ) ) );
+            sqlDefParams.Add( ("@JsonParamList", JsonSerializer.Serialize( paramList )) );
 
             var retVal = new SQLCmdDef( sql, sqlDefParams );
             return retVal;
