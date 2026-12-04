@@ -717,7 +717,7 @@ namespace Statistics2026.Utilities
                 throw new Exception( "Could not find table defintion for StreamingProviders" );
             }
 
-            List<SQLCmdDef> addProviderCmds = tableDef.GetSQLCommands( TableDef.EAction.eInsertUpdateOnConflict, parameters );
+            List<SQLCmdDef> addProviderCmds = tableDef.GetSQLCommands( TableDef.EAction.eInsertUpdateOnConflict, null, parameters );
             if( addProviderCmds == null )
             {
                 throw new Exception( "Could not insert into table StreamingProviders" );

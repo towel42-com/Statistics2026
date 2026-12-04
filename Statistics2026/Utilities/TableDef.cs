@@ -1,12 +1,13 @@
-﻿using MediaBrowser.Controller.Configuration;
-using ServiceStack;
+﻿using ServiceStack;
+using SQLitePCL.pretty;
 using Statistics2026.Data;
+using System.Xml.Linq;
 
 namespace Statistics2026.Utilities
 {
     public class TableColDef
     {
-        public TableColDef( string columnName, string columnType, bool allowNull, bool isPrimaryIndex = false, string defaultValue = "" )
+        public TableColDef( string columnName, string columnType, bool notNull, bool isPrimaryIndex = false, string defaultValue = "" )
         {
             if( columnName == null || columnName == string.Empty )
                 throw new ArgumentException( "TableColDef: Must define the column name" );
@@ -15,9 +16,55 @@ namespace Statistics2026.Utilities
 
             Name = columnName;
             Type = columnType;
-            AllowNull = allowNull;
+            NotNull = notNull;
             IsPrimaryIndex = isPrimaryIndex;
             DefaultValue = defaultValue;
+        }
+
+        public bool TypeChanged( string? otherType )
+        {
+            return ( ( Type ?? string.Empty ) != ( otherType ?? string.Empty ) );
+        }
+
+        public bool DefaultValueChanged( string? otherDefaultValue )
+        {
+            return ( ( DefaultValue ?? string.Empty ) != ( otherDefaultValue ?? string.Empty ) );
+        }
+
+        public bool ColumnCausesRebuild( HelperFuncs.ColumnInfo? colInfo )
+        {
+            if( colInfo == null )
+                return true;
+            if( colInfo.IsPrimaryKey != IsPrimaryIndex )
+                return true;
+            if( TypeChanged( colInfo.Type ) )
+                return true;
+            return false;
+        }
+
+        public bool NeedsAltering( HelperFuncs.ColumnInfo? colInfo )
+        {
+            string why = string.Empty;
+            return NeedsAltering( colInfo, ref why );
+        }
+
+        public bool NeedsAltering( HelperFuncs.ColumnInfo? colInfo, ref string why )
+        {
+            if( colInfo == null )
+                return true;
+            List<string> whyList = [];
+
+            // does not check pk change or type change as they require rebuilding
+            if( colInfo.NotNull != NotNull )
+            {
+                whyList.Add( $"NotNull changed from {NotNull} to {colInfo.NotNull}" );
+            }
+            if( DefaultValueChanged( colInfo.DefaultValue ) )
+            {
+                whyList.Add( $"DefaultValue changed from {( DefaultValue ?? string.Empty )} to {( colInfo.DefaultValue ?? string.Empty )}" );
+            }
+            why = whyList.Join( ", " );
+            return whyList.Count > 0;
         }
 
         public static string getIndexName( string tableName, string columnName )
@@ -37,7 +84,7 @@ namespace Statistics2026.Utilities
             return sql;
         }
 
-        public List<SQLCmdDef> AlterCmds( string tableName )
+        public List<SQLCmdDef> AlterCmds( string tableName, HelperFuncs.ColumnInfo? colInfo )
         {
             var retVal = new List<SQLCmdDef>();
             if( DeprecatedColumn )
@@ -52,7 +99,22 @@ namespace Statistics2026.Utilities
             }
             else
             {
-                retVal.Add( new SQLCmdDef( $"ALTER TABLE {tableName} ADD COLUMN {ToString( true )}", true ) );
+                // if colInfo doesnt exist, previously it would have been created in the createTable() call, so no need to add an alter command for it
+                if( colInfo != null && NeedsAltering( colInfo ) )
+                {
+                    if( colInfo.NotNull != NotNull )
+                        retVal.Add( new SQLCmdDef( $"ALTER TABLE {tableName} ALTER COLUMN {ToString( true )}", true ) );
+                    
+                    if( DefaultValueChanged( colInfo.DefaultValue ) )
+                    {
+                        retVal.Add( new SQLCmdDef( $"ALTER TABLE {tableName} RENAME COLUMN {Name} TO {Name}_OLD", true ) );
+                        retVal.Add( new SQLCmdDef( $"ALTER TABLE {tableName} ADD COLUMN {ToString( false )}", true ) );
+                        retVal.Add( new SQLCmdDef( $"UPDATE TABLE {tableName} SET COLUMN {Name}={Name}_OLD", true ) );
+                        string idxName = getIndexName( tableName );
+                        retVal.Add( new SQLCmdDef( $"DROP INDEX IF EXISTS {idxName}", true ) );
+                        retVal.Add( new SQLCmdDef( $"ALTER TABLE {tableName} DROP COLUMN {Name}_OLD", true ) );
+                    }
+                }
             }
 
             return retVal;
@@ -60,12 +122,27 @@ namespace Statistics2026.Utilities
 
         public string ToString( bool alter )
         {
-            string retVal = $"{Name} {Type}";
-            if( DefaultValue != null && DefaultValue != string.Empty )
-                retVal += $" DEFAULT '{DefaultValue}'";
-            if( !alter && !AllowNull )
-                retVal += " NOT NULL";
-            if( IsPrimaryIndex )
+            string retVal = $"{Name} ";
+            if( !alter )
+            {
+                retVal += Type;
+
+                if( DefaultValue != null && DefaultValue != string.Empty )
+                {
+                    retVal += $" DEFAULT '{DefaultValue}'";
+                }
+                if( NotNull )
+                    retVal += " NOT NULL";
+            }
+            else
+            {
+                if( NotNull )
+                    retVal += " SET NOT NULL";
+                else
+                    retVal += " DROP NOT NULL";
+            }
+
+            if( !alter && IsPrimaryIndex )
                 retVal += " PRIMARY KEY";
             return retVal;
         }
@@ -78,7 +155,7 @@ namespace Statistics2026.Utilities
         {
             Name = other.Name;
             Type = other.Type;
-            AllowNull = other.AllowNull;
+            NotNull = other.NotNull;
             IsPrimaryIndex = other.IsPrimaryIndex;
             DeprecatedColumn = other.DeprecatedColumn;
             FormerColumnName = other.FormerColumnName ?? null;
@@ -88,7 +165,7 @@ namespace Statistics2026.Utilities
 
         public string Name { get; private set; } = string.Empty;
         public string Type { get; private set; } = string.Empty;
-        public bool AllowNull { get; private set; } = false;
+        public bool NotNull { get; private set; } = false;
         public bool IsPrimaryIndex { get; private set; } = false;
         public bool DeprecatedColumn { get; set; } = false;
         public string? FormerColumnName { get; set; } = null;
@@ -132,7 +209,7 @@ namespace Statistics2026.Utilities
             }
         }
 
-        private List<SQLCmdDef> createTable()
+        private List<SQLCmdDef> createTable( Dictionary<string, HelperFuncs.ColumnInfo>? currentColumns )
         {
             string tableName = Name;
             string sql = $"CREATE TABLE IF NOT EXISTS {tableName} (\n";
@@ -159,7 +236,12 @@ namespace Statistics2026.Utilities
 
             Columns.ForEach( column =>
             {
-                retVal.AddRange( column.AlterCmds( Name ) );
+                HelperFuncs.ColumnInfo? colInfo = null;
+                if( currentColumns != null )
+                {
+                    currentColumns.TryGetValue( column.Name, out colInfo );
+                }
+                retVal.AddRange( column.AlterCmds( Name, colInfo ) );
             }
             );
 
@@ -200,7 +282,7 @@ namespace Statistics2026.Utilities
         public override string ToString()
         {
             List<string> tmp = [];
-            createTable().ForEach( cmd => { tmp.Add( cmd.ToString() ); } );
+            createTable( null ).ForEach( cmd => { tmp.Add( cmd.ToString() ); } );
             return string.Join( ";\n", tmp );
         }
 
@@ -291,7 +373,7 @@ namespace Statistics2026.Utilities
             return dropTable( Name );
         }
 
-        public List<SQLCmdDef> GetSQLCommands( EAction action, List<(string name, object? value)>? parameters = null )
+        public List<SQLCmdDef> GetSQLCommands( EAction action, Dictionary<string, HelperFuncs.ColumnInfo>? currentColumns = null, List<(string name, object? value)>? parameters = null )
         {
             var retVal = new List<SQLCmdDef>();
             switch( action )
@@ -307,13 +389,13 @@ namespace Statistics2026.Utilities
                     if( DeprecatedTable )
                         retVal.Add( new SQLCmdDef( dropTable() ) );
                     else
-                        retVal.AddRange( createTable() );
+                        retVal.AddRange( createTable( currentColumns ) );
                     break;
                 }
                 case EAction.eRecreate:
                 {
-                    retVal.AddRange( GetSQLCommands( EAction.eDrop ) );
-                    retVal.AddRange( GetSQLCommands( EAction.eCreate ) );
+                    retVal.AddRange( GetSQLCommands( EAction.eDrop, currentColumns, parameters ) );
+                    retVal.AddRange( GetSQLCommands( EAction.eCreate, currentColumns, parameters ) );
                     break;
                 }
                 case EAction.eInsertNoConflict:
@@ -341,11 +423,13 @@ namespace Statistics2026.Utilities
             return retVal;
         }
 
-        public async Task<bool> TableNeedsRebuildAsync( Statistics2026DB db )
+        public async Task<bool> TableNeedsRebuildAsync( Statistics2026DB db, string? overrideTableName = null )
         {
-            bool tableMissing = !( await HelperFuncs.TableExistsAsync( db, Name ).ConfigureAwait( false ) );
+            bool tableMissing = !( await HelperFuncs.TableExistsAsync( db, overrideTableName ?? Name ).ConfigureAwait( false ) );
             if( tableMissing )
                 return false;
+
+            Dictionary<string, HelperFuncs.ColumnInfo> allColumns = await HelperFuncs.ColumnInfosAsync( db, overrideTableName ?? Name ).ConfigureAwait( false );
 
             bool tableNeedsRebuilding = false;
             foreach( TableColDef currCol in Columns )
@@ -353,33 +437,36 @@ namespace Statistics2026.Utilities
                 if( currCol.DeprecatedColumn )
                     continue;
 
-                (bool exists, bool isPK) = await HelperFuncs.ColumnExistsAsync( db, Name, currCol.Name ).ConfigureAwait( false );
-                tableNeedsRebuilding = tableNeedsRebuilding || ( isPK != currCol.IsPrimaryIndex );
+                if ( allColumns.TryGetValue( currCol.Name, out HelperFuncs.ColumnInfo? colInfo ) )
+                {
+                    tableNeedsRebuilding = ( currCol.ColumnCausesRebuild( colInfo ) );
+                }
                 if( tableNeedsRebuilding )
                     break;
             }
             return tableNeedsRebuilding;
         }
 
-        public async Task<List<(TableColDef colDef, bool exists, bool isPrimaryKey)>> GetColumnStateAsync( Statistics2026DB db )
+        public async Task<List<(TableColDef colDef, HelperFuncs.ColumnInfo?)>> GetColumnStateAsync( Statistics2026DB db, string? overrideTableName = null )
         {
-            List<(TableColDef colDef, bool exists, bool isPrimaryKey)> retVal = [];
+            List<(TableColDef colDef, HelperFuncs.ColumnInfo?)> retVal = [];
             foreach( TableColDef colDef in Columns )
             {
                 if( colDef.DeprecatedColumn )
                     continue;
-                (TableColDef colDef, bool exists, bool isPrimaryKey) curr = (colDef, false, false);
-                (curr.exists, curr.isPrimaryKey) = await HelperFuncs.ColumnExistsAsync( db, Name, colDef.Name ).ConfigureAwait( false );
+                (TableColDef colDef, HelperFuncs.ColumnInfo? colInfo) curr = (colDef, null);
+                curr.colInfo = await HelperFuncs.ColumnInfoAsync( db, overrideTableName ?? Name, colDef.Name ).ConfigureAwait( false );
+
                 retVal.Add( curr );
             }
             return retVal;
 
         }
 
-        public async Task<List<SQLCmdDef>> RebuildTableAsync( Statistics2026DB db )
+        public async Task<List<SQLCmdDef>> RebuildTableAsync( Statistics2026DB db, string? overrideTableName = null )
         {
             List<SQLCmdDef> cmds = [];
-            cmds.Add( new SQLCmdDef( $"ALTER TABLE {Name} RENAME TO {Name}_old" ) );
+            cmds.Add( new SQLCmdDef( $"ALTER TABLE {overrideTableName ?? Name} RENAME TO {overrideTableName ?? Name}_old" ) );
 
             List<SQLCmdDef> sqlCmds = GetSQLCommands( TableDef.EAction.eCreate );
             int indexPos = -1;
@@ -395,15 +482,15 @@ namespace Statistics2026.Utilities
 
             List<string> targetColumns = [];
             List<string> sourceColumns = [];
-            List<(TableColDef colDef, bool exists, bool isPrimaryKey)> columnState = await GetColumnStateAsync( db ).ConfigureAwait( false );
+            List<(TableColDef colDef, HelperFuncs.ColumnInfo? colInfo)> columnState = await GetColumnStateAsync( db, overrideTableName ).ConfigureAwait( false );
 
-            foreach( (TableColDef colDef, bool exists, bool isPrimaryKey) column in columnState )
+            foreach( (TableColDef colDef, HelperFuncs.ColumnInfo? colInfo) column in columnState )
             {
                 if( column.colDef.DeprecatedColumn )
                     continue;
 
                 targetColumns.Add( column.colDef.Name );
-                if( column.exists )
+                if( column.colInfo != null )
                 {
                     sourceColumns.Add( column.colDef.Name );
                 }
@@ -416,8 +503,8 @@ namespace Statistics2026.Utilities
             string allTargetColumns = targetColumns.Join( ", " );
             string allSourceColumns = sourceColumns.Join( ", " );
 
-            cmds.Insert( indexPos, new SQLCmdDef( $"INSERT INTO {Name} ({allTargetColumns}) SELECT {allSourceColumns} from {Name}_old" ) );
-            cmds.Insert( indexPos + 1, new SQLCmdDef( $"DROP TABLE {Name}_old" ) );
+            cmds.Insert( indexPos, new SQLCmdDef( $"INSERT INTO {overrideTableName ?? Name} ({allTargetColumns}) SELECT {allSourceColumns} from {overrideTableName ?? Name}_old" ) );
+            cmds.Insert( indexPos + 1, new SQLCmdDef( $"DROP TABLE {overrideTableName ?? Name}_old" ) );
 
             return cmds;
         }
