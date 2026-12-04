@@ -20,6 +20,10 @@ namespace Statistics2026.Utilities
             {
                 field = SQLLiteFormatter.Format( value );
             }
+#else
+            {
+                field = value;
+            }
 #endif
         } = string.Empty;
         public List<(string name, object? value)>? Parameters = null;
