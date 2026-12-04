@@ -35,6 +35,7 @@ namespace Statistics2026.Services
     {
         public bool ShowOnServer { get; set; } = false;
         public bool ShowMissing { get; set; } = false;
+        public bool SystemDefaultTable { get; set; } = false;
     }
 
     [Route( "/Statistics2026/movie_table", "GET", Summary = "Gets Movies" )]
@@ -43,6 +44,7 @@ namespace Statistics2026.Services
     {
         public bool ShowOnServer { get; set; } = false;
         public bool ShowMissing { get; set; } = false;
+        public bool SystemDefaultTable { get; set; } = false;
     }
 
     [Route( "/Statistics2026/series_table", "GET", Summary = "Gets Series" )]
@@ -122,6 +124,7 @@ namespace Statistics2026.Services
             {
                 bool showOnServer = request.ShowOnServer;
                 bool showMissing = request.ShowMissing;
+                bool systemDefaultTable = request.SystemDefaultTable;
 
                 if( !showOnServer && !showMissing )
                 {
@@ -138,7 +141,7 @@ namespace Statistics2026.Services
                 int startIndex = Math.Max( 0, request.StartIndex );
                 int limit = ( request.Limit > 0 ) ? request.Limit : 50;
 
-                return await db.GetMediaTableResponseAsync( whichMedia, request ).ConfigureAwait( false );
+                return await db.GetMediaTableResponseAsync( whichMedia, systemDefaultTable, request ).ConfigureAwait( false );
             } );
         }
 
@@ -148,6 +151,7 @@ namespace Statistics2026.Services
             {
                 bool showOnServer = request.ShowOnServer;
                 bool showMissing = request.ShowMissing;
+                bool systemDefaultTable = request.SystemDefaultTable;
 
                 if( !showOnServer && !showMissing )
                 {
@@ -164,7 +168,7 @@ namespace Statistics2026.Services
                 int startIndex = Math.Max( 0, request.StartIndex );
                 int limit = ( request.Limit > 0 ) ? request.Limit : 50;
 
-                return await db.GetMediaTableResponseAsync( whichMedia, request ).ConfigureAwait( false );
+                return await db.GetMediaTableResponseAsync( whichMedia, systemDefaultTable, request ).ConfigureAwait( false );
             } );
         }
 
