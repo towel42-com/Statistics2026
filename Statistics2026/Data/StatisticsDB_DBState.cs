@@ -17,7 +17,7 @@ namespace Statistics2026.Data
                 if( _inComputeDBState.Value )
                 {
                     throw new InvalidOperationException(
-                        $"Re-entrant deadlock in ComputeDBStateAsync!\nCall stack:\n{(HelperFuncs.getStackTrace().ToString())}" );
+                        $"Re-entrant deadlock in ComputeDBStateAsync!\nCall stack:\n{( HelperFuncs.getStackTrace().ToString() )}" );
                 }
 
                 CheckIsValid( ECheckLevel.eInit );
@@ -49,9 +49,9 @@ namespace Statistics2026.Data
                             return TableDefs().getTableDef( tableName )?.ValidationRequiresData ?? false;
                         },
                         null,
-                        ( createTableNeeded, initDataNeeded ) =>
+                        ( createOrAlterTableNeeded, initDataNeeded ) =>
                         {
-                            Plugin.Instance.SetDBState( EDBState.eSystemTablesCreated, !createTableNeeded );
+                            Plugin.Instance.SetDBState( EDBState.eSystemTablesCreated, !createOrAlterTableNeeded );
                             Plugin.Instance.SetDBState( EDBState.eSystemDataInitialized, !initDataNeeded );
                         },
                         isFirstTime

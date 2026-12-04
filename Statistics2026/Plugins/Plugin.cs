@@ -97,6 +97,8 @@ namespace Statistics2026
             _UserStore = new UserConfigStore( _embyInterfaces );
 
             HelperFuncs.PreDebugRun( _embyInterfaces );
+
+            _tableDefs = new TableDefs( _embyInterfaces );
 #if !DEBUG_PLUGIN
             var debouncer = new Debouncer();
 

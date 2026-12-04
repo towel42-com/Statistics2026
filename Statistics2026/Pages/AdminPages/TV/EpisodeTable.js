@@ -25,6 +25,7 @@
                         baseId: baseId,
                         filterId: filterId,
                         mediaLabel: 'Episodes',
+                        isSystemDefault: true,
                         onChange: function () {
                             view.setAttribute('data-initialized', 'false');
                             loadTableData();

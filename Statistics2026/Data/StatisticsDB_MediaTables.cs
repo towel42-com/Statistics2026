@@ -2,6 +2,7 @@
 using MediaBrowser.Model.Querying;
 using ServiceStack;
 using SQLitePCL.pretty;
+using Statistics2026.Configuration;
 using Statistics2026.Responses;
 using Statistics2026.Services;
 using Statistics2026.Utilities;
@@ -561,14 +562,18 @@ namespace Statistics2026.Data
             return EmbyHelperFuncs.GetCurrentUser( _CurrRequest, _embyInterfaces );
         }
 
-        public async Task<QueryResult<MediaItemResponse>> GetMediaTableResponseAsync( EWhichMediaList whichMedia, TabulatorTableOptions tableOptions )
+        public async Task<QueryResult<MediaItemResponse>> GetMediaTableResponseAsync( EWhichMediaList whichMedia, bool systemDefaultTable, TabulatorTableOptions tableOptions )
         {
             if( _embyInterfaces == null )
                 return new QueryResult<MediaItemResponse>();
 
-            User? user = GetCurrentUser();
-            if( user == null )
-                return new QueryResult<MediaItemResponse>();
+            User? user = null;
+            if( !systemDefaultTable )
+            {
+                user = GetCurrentUser();
+                if( user == null )
+                    return new QueryResult<MediaItemResponse>();
+            }
 
             List<string> sqlCmds = [];
             if( ( whichMedia & EWhichMediaList.eMissing ) != 0 )
@@ -592,10 +597,28 @@ namespace Statistics2026.Data
                 MediaListFilterColumnMap,
                 out List<(string name, object? value)> filterParams );
 
+
+            bool useSystemTable = systemDefaultTable;
+            if( !useSystemTable && user != null && !systemDefaultTable )
+            {
+                UserConfig? config = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
+                if ( config != null )
+                {
+                    useSystemTable = config.reportSettings.useServerSeriesFilterDefaults;
+                }
+            }
             if( ( whichMedia & EWhichMediaList.eEpisodes ) != 0 && Plugin.Instance?.Configuration != null )
             {
                 List<string> filterWhereSubClauses = new List<string>() { "sfl.SeriesId = ParentId" };
-                filterWhereSubClauses.Add( $"sfl.UserId = @UserId" );
+                if( systemDefaultTable )
+                {
+                    filterWhereSubClauses.Add( "sfl.UserId IS NULL OR sfl.UserId = ''" );
+                }
+                else
+                {
+                    filterWhereSubClauses.Add( $"sfl.UserId = @UserId" );
+                    filterParams.Add( ("@UserId", user!.Id.ToString()) );
+                }
                 filterWhereSubClauses.Add(
                     "         ( sfl.TrackSeries = 0 ) " +
                     "      OR (SeasonNum = 0 AND sfl.TrackSpecials = 0)" +
@@ -604,11 +627,10 @@ namespace Statistics2026.Data
 
                 string filterWhereClause = $"NOT EXISTS (SELECT 1 FROM SeriesFilterList sfl{HelperFuncs.JoinWhereClauses( filterWhereSubClauses )})";
                 whereClauses.Add( filterWhereClause );
-                filterParams.Add( ("@UserId", user.Id.ToString()) );
             }
             else if( ( whichMedia & EWhichMediaList.eMovies ) != 0 && ( whichMedia & EWhichMediaList.eMissing ) != 0 )
             {
-                List<Regex> compiledRegexes = GetCompiledCollectionFilterRegexes();
+                List<Regex> compiledRegexes = await GetCompiledCollectionFilterRegexesAsync( user, systemDefaultTable ).ConfigureAwait( false );
                 if( compiledRegexes.Count > 0 )
                 {
                     List<string> excludedCollectionIds = [];

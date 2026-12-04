@@ -20,6 +20,7 @@ define([
                 filterId: 'mediaDisplay',
                 mediaLabel: 'Media',
                 defaultFilter: 'All',
+                isSystemDefault: false,
                 onChange: null
             }, options);
 
@@ -100,7 +101,8 @@ define([
             const showAll = currentValue === 'All';
             const showOnServer = showAll || currentValue === 'OnServer';
             const showMissing = showAll || currentValue === 'Missing';
-            return { showAll, showOnServer, showMissing };
+            const systemDefaultTable = this.options.isSystemDefault;
+            return { showAll, showOnServer, showMissing, systemDefaultTable };
         }
 
         getExtraQueryParams() {
@@ -112,6 +114,7 @@ define([
             if (flags.showMissing) {
                 queryParams.ShowMissing = true;
             }
+            queryParams.SystemDefaultTable = !!flags.systemDefaultTable;
             return queryParams;
         }
 

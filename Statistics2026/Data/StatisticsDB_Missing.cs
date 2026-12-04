@@ -4,6 +4,7 @@ using MediaBrowser.Model.Querying;
 using ServiceStack;
 using ServiceStack.Text;
 using SQLitePCL.pretty;
+using Statistics2026.Configuration;
 using Statistics2026.Responses;
 using Statistics2026.Services;
 using Statistics2026.Utilities;
@@ -63,9 +64,27 @@ namespace Statistics2026.Data
                 ", StreamingProviders=@StreamingProviders"
                 ;
 
-        private static List<Regex> GetCompiledCollectionFilterRegexes()
+        private static async Task<List<Regex>> GetCompiledCollectionFilterRegexesAsync( User? user, bool systemDefaultTable )
         {
-            if( Plugin.Instance?.Configuration?.movieSettings?.CollectionFiltersForMissingMovies is not { Count: > 0 } patterns )
+            List<string>? patterns = null;
+
+            if ( !systemDefaultTable && user != null )
+            {
+                UserConfig? config = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
+                if( !config.reportSettings.useServerCollectionFilterDefaults )
+                {
+                    patterns = config.movieSettings.CollectionFiltersForMissingMovies;
+                }
+                else
+                    systemDefaultTable = true;
+            }
+
+            if ( patterns == null && systemDefaultTable )
+            {
+                patterns = Plugin.Instance!.Configuration.movieSettings.CollectionFiltersForMissingMovies ?? [];
+            }
+
+            if( patterns.IsNullOrEmpty() || patterns!.Count == 0 )
                 return [];
 
             return patterns
@@ -73,8 +92,6 @@ namespace Statistics2026.Data
                 .Select( pattern => new Regex( pattern, RegexOptions.IgnoreCase | RegexOptions.Compiled ) )
                 .ToList();
         }
-
-        // return isCollectionFiltered( name ) || ( ( sortName != name ) && isCollectionFiltered( sortName ) ) || isCollectionFiltered( Missing.Title );
 
         private bool IsFilteredCollection( string collectionName, string collectionSortName, string missingTitle, List<Regex> compiledRegexes )
         {
@@ -265,17 +282,9 @@ namespace Statistics2026.Data
             return TotalMissingMediaAsync( true );
         }
 
-        public async Task<List<SeriesFilterResponse>> GetAllSeriesFilterAsync( User? user )
+        public async Task<List<SeriesFilterResponse>> GetAllSeriesFiltersAsync( User? user )
         {
-            if( user == null )
-            {
-                user = EmbyHelperFuncs.GetCurrentUser( _CurrRequest, _embyInterfaces );
-            }
-            if( user == null )
-            {
-                return new List<SeriesFilterResponse>();
-            }
-            QueryResult<SeriesFilterResponse> result = await GetSeriesFilterAsync( user,
+            QueryResult<SeriesFilterResponse> result = await GetSeriesFiltersAsync( user,
                 false,
                 new TabulatorTableOptions()
                 {
@@ -287,7 +296,7 @@ namespace Statistics2026.Data
             return result.Items.ToList();
         }
 
-        public async Task<QueryResult<SeriesFilterResponse>> GetSeriesFilterAsync( User user, bool updateIfEmpty, TabulatorTableOptions tableOptions )
+        public async Task<QueryResult<SeriesFilterResponse>> GetSeriesFiltersAsync( User? user, bool updateIfEmpty, TabulatorTableOptions tableOptions )
         {
             CheckIsValid( ECheckLevel.eReport );
 
@@ -309,8 +318,15 @@ namespace Statistics2026.Data
                 filterParams.Add( ("@FilterTrackSpecials", int.Parse( trackSpecialsVal )) );
             }
 
-            whereClauses.Add( "SeriesFilterList.UserId=@UserId" );
-            filterParams.Add( ("@UserId", user.Id.ToString()) );
+            if( user != null )
+            {
+                whereClauses.Add( "SeriesFilterList.UserId=@UserId" );
+                filterParams.Add( ("@UserId", user.Id.ToString() ) );
+            }
+            else
+            {
+                whereClauses.Add( "SeriesFilterList.UserId='' OR SeriesFilterList.UserId IS NULL" );
+            }
 
             string fromAndJoin =
                 " FROM SeriesFilterList" +
@@ -335,7 +351,7 @@ namespace Statistics2026.Data
                     .Select( cmd => cmd! )
                     .ToList();
                 await ExecuteCommandsAsync( cmds ).ConfigureAwait( false );
-                return await GetSeriesFilterAsync( user, false, tableOptions ).ConfigureAwait( false );
+                return await GetSeriesFiltersAsync( user, false, tableOptions ).ConfigureAwait( false );
             }
 
             string orderByClause = BuildSeriesFilterOrderByClause( tableOptions.SortBy, tableOptions.SortOrder );
@@ -389,7 +405,7 @@ namespace Statistics2026.Data
                     .Select( cmd => cmd! )
                     .ToList();
                 await ExecuteCommandsAsync( cmds ).ConfigureAwait( false );
-                return await GetSeriesFilterAsync( user, false, tableOptions ).ConfigureAwait( false );
+                return await GetSeriesFiltersAsync( user, false, tableOptions ).ConfigureAwait( false );
             }
 
             return new QueryResult<SeriesFilterResponse>
@@ -420,11 +436,6 @@ namespace Statistics2026.Data
 
         public SQLCmdDef? GetSaveSeriesFilterCmd( User? user, SeriesFilterResponse seriesFilter )
         {
-            if( user == null )
-            {
-                return null;
-            }
-
             string sql = "INSERT INTO SeriesFilterList" +
                 "(" +
                 "    SeriesId" +
@@ -452,9 +463,10 @@ namespace Statistics2026.Data
                 ", MaxSeason=@MaxSeason"
                 ;
 
+            string userId = user?.Id.ToString() ?? "";
             var cmd = new SQLCmdDef( sql,
                         [
-                            ("@UserId", user?.Id.ToString() ?? string.Empty ),
+                            ("@UserId", userId ),
                             ("@SeriesId", seriesFilter.SeriesId ),
                             ("@TrackSeries", seriesFilter.TrackSeries ),
                             ("@TrackSpecials", seriesFilter.TrackSpecials ),
@@ -498,7 +510,18 @@ namespace Statistics2026.Data
             if( !nested )
                 CheckIsValid( ECheckLevel.eUpdate );
 
-            List<SeriesFilterResponse> seriesFilterList = await GetAllSeriesFilterAsync( user ).ConfigureAwait( false );
+            if( user != null )
+            {
+                UserConfig config = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
+                if( config.reportSettings.useServerSeriesFilterDefaults )
+                {
+                    return []; // dont update the list, whatever it is, it is until they turn off this flag
+                }
+            }
+
+            List<SeriesFilterResponse> seriesFilterList = await GetAllSeriesFiltersAsync( user ).ConfigureAwait( false );
+            var currFilterMap = seriesFilterList.ToDictionary( p => p.SeriesId );
+
             Dictionary<string, List<SeriesFilterResponse>> oldFilterMap = [];
             foreach( SeriesFilterResponse series in seriesFilterList )
             {
@@ -510,8 +533,6 @@ namespace Statistics2026.Data
                 }
                 list.Add( series );
             }
-
-            var currFilterMap = ( await GetAllSeriesFilterAsync( user ).ConfigureAwait( false ) ).ToDictionary( p => p.SeriesId );
 
             var changedFilterMap = new List<SeriesFilterResponse>();
 
