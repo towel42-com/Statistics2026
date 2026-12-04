@@ -1,4 +1,5 @@
-﻿using MediaBrowser.Controller.Dto;
+﻿using MediaBrowser.Controller.Configuration;
+using MediaBrowser.Controller.Dto;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Model.Configuration;
@@ -92,23 +93,29 @@ namespace Statistics2026.Data
 
             var sqlCmds = new List<SQLCmdDef>();
 
-            List<User> users = EmbyHelperFuncs.GetAllUsers( _embyInterfaces );
+            List<User?> users = EmbyHelperFuncs.GetAllUsers( _embyInterfaces ).Cast<User?>().ToList();
             if( users != null && users.Count != 0 )
             {
+                users.Insert( 0, null );
                 int userCompletedCount = 0;
                 double userCount = users.Count;
-                foreach( User user in users )
+                bool nullHandled = false;
+                foreach( User? user in users )
                 {
                     await YieldIfHighPriorityActiveAsync( token ).ConfigureAwait( false );
                     token.ThrowIfCancellationRequested();
 
                     if( user == null )
-                        continue;
+                    {
+                        if( nullHandled )
+                            continue;
+                        nullHandled = true;
+                    }
 
                     sqlCmds = await UpdateSeriesFilterAsync( user, false ).ConfigureAwait( false );
                     token.ThrowIfCancellationRequested();
 
-                    await ExecuteCommandsAsync( sqlCmds, progressPrefix: $"    UpdateSeriesFilter - for user {user.Name}" ).ConfigureAwait( false );
+                    await ExecuteCommandsAsync( sqlCmds, progressPrefix: $"    UpdateSeriesFilter - for user {(user?.Name ?? "Default")}" ).ConfigureAwait( false );
                     sqlCmds.Clear();
 
                     userCompletedCount++;
