@@ -973,32 +973,59 @@ namespace Statistics2026.Utilities
             return exists;
         }
 
-        public static async Task<(bool exists, bool isPrimaryKey)> ColumnExistsAsync( Statistics2026DB db, string tableName, string columnName )
+        public class ColumnInfo
         {
-            string sql = $"SELECT 1, pk FROM pragma_table_info(@TableName) WHERE name=@ColumnName";
+            public string Name { get; set; } = string.Empty;
+            public string Type { get; set; } = string.Empty;
+            public bool NotNull { get; set; } = false;
+            public string DefaultValue{ get; set; } = string.Empty;
+            public bool IsPrimaryKey { get; set; } = false;
+        }
+
+        public static async Task<Dictionary<string,ColumnInfo>> ColumnInfosAsync( Statistics2026DB db, string tableName, string? columnName = null )
+        {
+            string sql = $"SELECT name, type, \"notnull\", dflt_value, pk FROM pragma_table_info(@TableName)";
             List<(string name, object? value)> parameters =
                 [
-                    ("@TableName", tableName),
-                    ("@ColumnName", columnName)
+                    ("@TableName", tableName)
                 ];
 
-            bool exists = false;
-            bool isPK = false;
+            if( columnName != null )
+            {
+                sql += " WHERE name=@ColumnName";
+                parameters.Add( ("@ColumnName", columnName) );
+            }
 
+            Dictionary<string, ColumnInfo> retVal = [];
             await db.ExecuteCommandAsync( new SQLCmdDef( sql, parameters ), statement =>
             {
                 IResultSet row = statement.Current;
 
-                long value = row.GetInt64( 0 );
-                exists = value != 0;
+                var colInfo = new ColumnInfo();
 
-                value = row.GetInt64( 1 );
-                isPK = value != 0;
-
+                int pos = 0;
+                colInfo.Name = row.GetString( pos++ );
+                colInfo.Type = row.GetString( pos++ );
+                colInfo.NotNull = row.GetInt64( pos++ ) != 0;
+                colInfo.DefaultValue = row.GetString( pos++ );
+                if ( !colInfo.DefaultValue.IsNullOrEmpty() )
+                    colInfo.DefaultValue = colInfo.DefaultValue.Trim( '\'' );
+                colInfo.IsPrimaryKey = row.GetInt64( pos++ ) != 0;
+                retVal[ colInfo.Name ] = colInfo;
                 return Task.FromResult( true );
             } ).ConfigureAwait( false );
 
-            return (exists, isPK);
+            return retVal;
+        }
+
+        public static async Task<ColumnInfo?> ColumnInfoAsync( Statistics2026DB db, string tableName, string columnName )
+        {
+            Dictionary<string, ColumnInfo> colInfos = await ColumnInfosAsync( db, tableName, columnName ).ConfigureAwait( false );
+            if ( colInfos.TryGetValue(columnName, out ColumnInfo colInfo ) )
+            {
+                return colInfo;
+            }
+            return null;
         }
     }
 }
