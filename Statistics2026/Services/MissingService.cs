@@ -34,18 +34,36 @@ namespace Statistics2026.Services
     }
 
     [Route( "/Statistics2026/series_filters", "GET", Summary = "Gets Series Filter" )]
-    public class GetSeriesFilter : TabulatorTableOptions, IReturn<QueryResult<SeriesFilterResponse>>
+    [Authenticated]
+    public class GetSeriesFilters : TabulatorTableOptions, IReturn<QueryResult<SeriesFilterResponse>>
     {
     }
 
-    [Route( "/Statistics2026/set_series_filter", "POST", Summary = "Sets a Series Filter" )]
-    public class SetSeriesFilter : IReturn<object>
+    [Route( "/Statistics2026/default_series_filters", "GET", Summary = "Gets Series Filter" )]
+    [Authenticated( Roles = "admin" )]
+    public class GetDefaultSeriesFilters : TabulatorTableOptions, IReturn<QueryResult<SeriesFilterResponse>>
+    {
+    }
+
+    public class SetSeriesFilterBase : IReturn<object>
     {
         public string series_id { get; set; } = string.Empty;
         public bool track_series { get; set; } = false;
         public bool track_specials { get; set; } = false;
         public int min_season { get; set; } = -1;
         public int max_season { get; set; } = -1;
+    }
+
+    [Route( "/Statistics2026/set_series_filter", "POST", Summary = "Sets a Series Filter" )]
+    [Authenticated]
+    public class SetSeriesFilter : SetSeriesFilterBase
+    {
+    }
+
+    [Route( "/Statistics2026/set_default_series_filter", "POST", Summary = "Sets a Series Filter" )]
+    [Authenticated( Roles = "admin" )]
+    public class SetDefaultSeriesFilter : SetSeriesFilterBase
+    {
     }
 
     public class MissingService : BaseService
@@ -114,7 +132,7 @@ namespace Statistics2026.Services
             } );
         }
 
-        public Task<object> Get( GetSeriesFilter request )
+        public Task<object> Get( GetSeriesFilters request )
         {
             return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer, db ) =>
             {
@@ -125,7 +143,18 @@ namespace Statistics2026.Services
                 if( user == null )
                     return new object();
 
-                return await db.GetSeriesFilterAsync( user, true, request ).ConfigureAwait( false );
+                return await db.GetSeriesFiltersAsync( user, true, request ).ConfigureAwait( false );
+            } );
+        }
+
+        public Task<object> Get( GetDefaultSeriesFilters request )
+        {
+            return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer, db ) =>
+            {
+                int startIndex = Math.Max( 0, request.StartIndex );
+                int limit = ( request.Limit > 0 ) ? request.Limit : 50;
+
+                return await db.GetSeriesFiltersAsync( null, true, request ).ConfigureAwait( false );
             } );
         }
 
@@ -147,6 +176,30 @@ namespace Statistics2026.Services
 
                 User? user = EmbyHelperFuncs.GetCurrentUser( _CurrRequest, _embyInterfaces );
                 bool aOK = await db.SaveSeriesFilterAsync( user, seriesFilter ).ConfigureAwait( false );
+                if( !aOK )
+                    return new object();
+                return aOK;
+            } ).ConfigureAwait( false );
+            return retVal;
+        }
+
+        public async Task<object> Post( SetDefaultSeriesFilter request )
+        {
+            object retVal = await HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer, db ) =>
+            {
+                var seriesFilter = new SeriesFilterResponse()
+                {
+                    SeriesId = request.series_id,
+                    TrackSeries = request.track_series,
+                    TrackSpecials = request.track_specials,
+                    MinSeason = request.min_season,
+                    MaxSeason = request.max_season
+                };
+
+                if( seriesFilter.SeriesId.IsNullOrEmpty() )
+                    return new object();
+
+                bool aOK = await db.SaveSeriesFilterAsync( null, seriesFilter ).ConfigureAwait( false );
                 if( !aOK )
                     return new object();
                 return aOK;
