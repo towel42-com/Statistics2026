@@ -13,7 +13,6 @@ using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Serialization;
 using MediaBrowser.Model.Services;
 using MediaBrowser.Model.Tasks;
-using Statistics2026.Data;
 using Statistics2026.Utilities;
 
 namespace Statistics2026.Services

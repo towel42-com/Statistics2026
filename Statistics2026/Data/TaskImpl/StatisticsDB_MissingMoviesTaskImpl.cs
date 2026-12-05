@@ -40,7 +40,7 @@ namespace Statistics2026.Data
 
                 using( _ = new AutoTimer( $"    Analyze Missing Movies - Getting Commands", Logger() ) )
                 {
-                    string isoCode = await HelperFuncs.GetCountryCodeAsync( _embyInterfaces!.HttpClient(), _cancellationToken: token ).ConfigureAwait( false );
+                    string isoCode = await HelperFuncs.GetCountryCodeAsync( _CurrRequest, _embyInterfaces, _cancellationToken: token ).ConfigureAwait( false );
                     token.ThrowIfCancellationRequested();
 
                     var results = new ConcurrentBag<(int index, List<SQLCmdDef> cmds, List<string> missingTMDBids)>();

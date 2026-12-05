@@ -14,6 +14,9 @@ using Statistics2026.Data;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Text;
@@ -226,30 +229,20 @@ namespace Statistics2026.Utilities
             return retVal;
         }
 
-        public static string GetCountryCode( IHttpClient httpClient, CancellationToken? _cancellationToken = null )
+        public static async Task<string> GetCountryCodeAsync( IRequest? request, EmbyInterfaces embyInterfaces, CancellationToken? _cancellationToken = null )
+        {
+            IPAddress? clientIp = await HelperFuncs.GetCurrentIPClientAddressAsync( request, embyInterfaces, _cancellationToken ).ConfigureAwait( false );
+            return GetCountryCodeAsync( clientIp?.ToString() ?? "", embyInterfaces, _cancellationToken ).ConfigureAwait( false ).GetAwaiter().GetResult();
+        }
+
+        public static async Task<string> GetCountryCodeAsync( string ipAddress, EmbyInterfaces embyInterfaces, CancellationToken? _cancellationToken = null )
         {
             RegionInfo currentRegion = RegionInfo.CurrentRegion;
             string defaultIsoCode = currentRegion.TwoLetterISORegionName;
-            (string countryCode, string tzOffset) retVal = HelperFuncs.GetIPInfoAsync( "", httpClient, defaultIsoCode, _cancellationToken ).ConfigureAwait( false ).GetAwaiter().GetResult();
+            (string countryCode, string tzOffset) retVal = await HelperFuncs.GetIPInfoAsync( ipAddress, embyInterfaces, defaultIsoCode, _cancellationToken ).ConfigureAwait( false );
 
             return retVal.countryCode;
         }
-
-        public static string GetCountryCode( string ipAddress, IHttpClient httpClient, CancellationToken? _cancellationToken = null )
-        {
-            RegionInfo currentRegion = RegionInfo.CurrentRegion;
-            string defaultIsoCode = currentRegion.TwoLetterISORegionName;
-            (string countryCode, string tzOffset) retVal = HelperFuncs.GetIPInfoAsync( ipAddress, httpClient, defaultIsoCode, _cancellationToken ).ConfigureAwait( false ).GetAwaiter().GetResult();
-
-            return retVal.countryCode;
-        }
-
-        public static async Task<string> GetCountryCodeAsync( IHttpClient httpClient, string defaultCountryCode = "US", CancellationToken? _cancellationToken = null )
-        {
-            (string countryCode, string tzOffset) retVal = await GetIPInfoAsync( "", httpClient, defaultCountryCode, _cancellationToken ).ConfigureAwait( false );
-            return retVal.countryCode;
-        }
-
 
         private static ConcurrentDictionary<string, (string countryCode, string tzOffset)> sIpLookup = [];
         private static readonly SemaphoreSlim _semaphore = new SemaphoreSlim( 1, 1 );
@@ -259,23 +252,23 @@ namespace Statistics2026.Utilities
             sIpLookup.Clear();
         }
 
-        private static async Task<(string countryCode, string tzOffset)> GetIPInfoAsync( string ipAddress, IHttpClient httpClient, string defaultCountryCode = "US", CancellationToken? _cancellationToken = null )
+        private static async Task<(string countryCode, string tzOffset)> GetIPInfoAsync( string ipAddress, EmbyInterfaces embyInterfaces, string defaultCountryCode = "US", CancellationToken? _cancellationToken = null )
         {
             await _semaphore.WaitAsync( _cancellationToken ?? CancellationToken.None ).ConfigureAwait( false );
+            (string countryCode, string tzOffset) retVal = (defaultCountryCode, "-0500");
             try
             {
                 if( sIpLookup.TryGetValue( ipAddress, out (string countryCode, string tzOffset) value ) )
                     return value;
 
-                (string countryCode, string tzOffset) retVal = (defaultCountryCode, "-0500");
-                if( httpClient == null )
+                if( embyInterfaces == null || embyInterfaces.HttpClient() == null )
                 {
                     return retVal;
                 }
 
                 try
                 {
-                    string path = string.IsNullOrWhiteSpace( ipAddress ) ? "" : "/{ipAddress}";
+                    string path = string.IsNullOrWhiteSpace( ipAddress ) ? "" : $"/{ipAddress}";
                     path += "/json";
                     var builder = new UriBuilder
                     {
@@ -287,7 +280,7 @@ namespace Statistics2026.Utilities
                     string url = builder.Uri.ToString();
                     HttpRequestOptions options = getRequestOptions( url, _cancellationToken );
 
-                    using( Stream response = await httpClient.Get( options ).ConfigureAwait( false ) )
+                    using( Stream response = await embyInterfaces.HttpClient().Get( options ).ConfigureAwait( false ) )
                     {
                         string rawResponse = HelperFuncs.StreamToString( response );
                         if( !string.IsNullOrWhiteSpace( rawResponse ) )
@@ -307,12 +300,13 @@ namespace Statistics2026.Utilities
                 }
 
                 sIpLookup.TryAdd( ipAddress, retVal );
-                return retVal;
             }
             finally
             {
                 _semaphore.Release();
             }
+
+            return retVal;
         }
 
         public static string JoinWhereClauses( List<string> clauses )
@@ -978,11 +972,11 @@ namespace Statistics2026.Utilities
             public string Name { get; set; } = string.Empty;
             public string Type { get; set; } = string.Empty;
             public bool NotNull { get; set; } = false;
-            public string DefaultValue{ get; set; } = string.Empty;
+            public string DefaultValue { get; set; } = string.Empty;
             public bool IsPrimaryKey { get; set; } = false;
         }
 
-        public static async Task<Dictionary<string,ColumnInfo>> ColumnInfosAsync( Statistics2026DB db, string tableName, string? columnName = null )
+        public static async Task<Dictionary<string, ColumnInfo>> ColumnInfosAsync( Statistics2026DB db, string tableName, string? columnName = null )
         {
             string sql = $"SELECT name, type, \"notnull\", dflt_value, pk FROM pragma_table_info(@TableName)";
             List<(string name, object? value)> parameters =
@@ -1008,7 +1002,7 @@ namespace Statistics2026.Utilities
                 colInfo.Type = row.GetString( pos++ );
                 colInfo.NotNull = row.GetInt64( pos++ ) != 0;
                 colInfo.DefaultValue = row.GetString( pos++ );
-                if ( !colInfo.DefaultValue.IsNullOrEmpty() )
+                if( !colInfo.DefaultValue.IsNullOrEmpty() )
                     colInfo.DefaultValue = colInfo.DefaultValue.Trim( '\'' );
                 colInfo.IsPrimaryKey = row.GetInt64( pos++ ) != 0;
                 retVal[ colInfo.Name ] = colInfo;
@@ -1021,11 +1015,228 @@ namespace Statistics2026.Utilities
         public static async Task<ColumnInfo?> ColumnInfoAsync( Statistics2026DB db, string tableName, string columnName )
         {
             Dictionary<string, ColumnInfo> colInfos = await ColumnInfosAsync( db, tableName, columnName ).ConfigureAwait( false );
-            if ( colInfos.TryGetValue(columnName, out ColumnInfo colInfo ) )
+            if( colInfos.TryGetValue( columnName, out ColumnInfo colInfo ) )
             {
                 return colInfo;
             }
             return null;
+        }
+
+        // Inside your EmbyInterfaces class:
+        private static IPAddress? _cachedPublicIp = null;
+        private static DateTime _lastPublicIpCheckUtc = DateTime.MinValue;
+
+        public static async Task<IPAddress?> GetServerPublicIpAsync( IHttpClient httpClient, CancellationToken cancellationToken = default )
+        {
+            if( _cachedPublicIp != null && ( DateTime.UtcNow - _lastPublicIpCheckUtc ) < TimeSpan.FromMinutes( 30 ) )
+            {
+                return _cachedPublicIp;
+            }
+
+            string[] endpoints =
+            {
+                new UriBuilder("https", "api.ipify.org").Uri.AbsoluteUri,
+                new UriBuilder("https", "connect.emby.media") { Path = "/service/ip" }.Uri.AbsoluteUri,
+            };
+
+            foreach( string url in endpoints )
+            {
+                var options = new HttpRequestOptions
+                {
+                    Url = url,
+                    CancellationToken = cancellationToken,
+                    TimeoutMs = 5000
+                };
+
+                try
+                {
+                    using( HttpResponseInfo response = await httpClient.SendAsync( options, "GET" ).ConfigureAwait( false ) )
+                    using( StreamReader reader = new StreamReader( response.Content ) )
+                    {
+                        string rawIp = ( await reader.ReadToEndAsync().ConfigureAwait( false ) ).Trim();
+
+                        if( IPAddress.TryParse( rawIp, out IPAddress? parsedIp ) )
+                        {
+                            _cachedPublicIp = parsedIp;
+                            _lastPublicIpCheckUtc = DateTime.UtcNow;
+                            return parsedIp;
+                        }
+                    }
+                }
+                catch
+                {
+                    // Try next endpoint if this one fails
+                }
+            }
+
+            return _cachedPublicIp;
+        }
+
+        public static async Task<IPAddress?> GetCurrentIPClientAddressAsync( IRequest? request, EmbyInterfaces embyInterfaces, CancellationToken? cancellationToken )
+        {
+            if( request == null )
+                return IPAddress.None;
+
+            // Directly populated by Emby (handles reverse proxy headers if configured)
+            IPAddress? clientIp = request.RemoteIp;
+
+            // Fallback: manually inspect headers if proxy forwarding isn't enabled in Emby settings
+            if( clientIp == null && request.Headers != null )
+            {
+                string forwardedFor = request.Headers[ "X-Forwarded-For" ];
+                if( !string.IsNullOrWhiteSpace( forwardedFor ) )
+                {
+                    // X-Forwarded-For can contain a comma-separated list; the first is the original client
+                    string firrstIp = forwardedFor.Split( ',' )[ 0 ].Trim();
+                    TryParseClientIp( firrstIp, out clientIp );
+                }
+            }
+
+            if( clientIp == null )
+            {
+                return IPAddress.None;
+            }
+
+            // Parse cleanly into an IPAddress (strips ports or IPv6-mapped IPv4 prefixes like ::ffff:)
+            if( clientIp.IsIPv4MappedToIPv6 )
+            {
+                clientIp = clientIp.MapToIPv4();
+            }
+
+            if( IsPrivateOrLoopbackIp( clientIp ) )
+            {
+                return await GetServerPublicIpAsync( embyInterfaces, cancellationToken ).ConfigureAwait( false );
+            }
+
+            return clientIp;
+        }
+
+        private static bool IsPrivateOrLoopbackIp( IPAddress ipAddress )
+        {
+            if( IPAddress.IsLoopback( ipAddress ) )
+            {
+                return true;
+            }
+
+            if( ipAddress.AddressFamily == AddressFamily.InterNetwork )
+            {
+                byte[] bytes = ipAddress.GetAddressBytes();
+
+                // 10.0.0.0/8
+                if( bytes[ 0 ] == 10 )
+                {
+                    return true;
+                }
+
+                // 172.16.0.0/12 (172.16.0.0 - 172.31.255.255)
+                if( bytes[ 0 ] == 172 && bytes[ 1 ] >= 16 && bytes[ 1 ] <= 31 )
+                {
+                    return true;
+                }
+
+                // 192.168.0.0/16
+                if( bytes[ 0 ] == 192 && bytes[ 1 ] == 168 )
+                {
+                    return true;
+                }
+
+                // 169.254.0.0/16 (Link-local / APIPA)
+                if( bytes[ 0 ] == 169 && bytes[ 1 ] == 254 )
+                {
+                    return true;
+                }
+            }
+            else if( ipAddress.AddressFamily == AddressFamily.InterNetworkV6 )
+            {
+                // Link-local (fe80::/10), Site-local (fec0::/10), or Unique Local Address (fc00::/7)
+                byte firstByte = ipAddress.GetAddressBytes()[ 0 ];
+                bool isUniqueLocal = ( firstByte & 0xFE ) == 0xFC;
+
+                return ipAddress.IsIPv6LinkLocal || ipAddress.IsIPv6SiteLocal || isUniqueLocal;
+            }
+
+            return false;
+        }
+
+        private static IPAddress GetServerIpAddress()
+        {
+            // Option A: Retrieve the server's active local LAN IPv4 address
+            NetworkInterface[] interfaces = NetworkInterface.GetAllNetworkInterfaces();
+            for( int ii = 0; ii < interfaces.Length; ii++ )
+            {
+                NetworkInterface adapter = interfaces[ ii ];
+                if( adapter.OperationalStatus != OperationalStatus.Up ||
+                    adapter.NetworkInterfaceType == NetworkInterfaceType.Loopback )
+                {
+                    continue;
+                }
+
+                IPInterfaceProperties properties = adapter.GetIPProperties();
+                for( int jj = 0; jj < properties.UnicastAddresses.Count; jj++ )
+                {
+                    UnicastIPAddressInformation unicast = properties.UnicastAddresses[ jj ];
+                    if( unicast.Address.AddressFamily == AddressFamily.InterNetwork &&
+                        !IPAddress.IsLoopback( unicast.Address ) )
+                    {
+                        return unicast.Address;
+                    }
+                }
+            }
+
+            return IPAddress.Loopback;
+        }
+
+        private static async Task<IPAddress?> GetServerPublicIpAsync( EmbyInterfaces embyInterfaces, CancellationToken? cancellationToken )
+        {
+            try
+            {
+                return await HelperFuncs.GetServerPublicIpAsync( embyInterfaces.HttpClient(), cancellationToken ?? CancellationToken.None ).ConfigureAwait( false );
+            }
+            catch( Exception ex )
+            {
+                embyInterfaces.Logger().ErrorException( "Error getting the server ip address", ex );
+                // Fall through to local NIC lookup if WAN address is unavailable
+            }
+
+            return GetServerIpAddress();
+        }
+
+        private static bool TryParseClientIp( string ipString, out IPAddress parsedIp )
+        {
+            parsedIp = IPAddress.None;
+            if( string.IsNullOrWhiteSpace( ipString ) )
+            {
+                return false;
+            }
+
+            string cleanIp = ipString.Trim();
+
+            // Strip port from bracketed IPv6 like "[::1]:54321"
+            if( cleanIp.StartsWith( "[", StringComparison.Ordinal ) )
+            {
+                int closingBracketIndex = cleanIp.IndexOf( ']' );
+                if( closingBracketIndex > 1 )
+                {
+                    cleanIp = cleanIp.Substring( 1, closingBracketIndex - 1 );
+                }
+            }
+            // Strip port from IPv4 like "192.168.1.50:54321" (ensure only one colon exists so raw IPv6 isn't cut)
+            else
+            {
+                int firstColonIndex = cleanIp.IndexOf( ':' );
+                if( firstColonIndex > 0 && firstColonIndex == cleanIp.LastIndexOf( ':' ) )
+                {
+                    cleanIp = cleanIp.Substring( 0, firstColonIndex );
+                }
+            }
+
+            if( IPAddress.TryParse( cleanIp, out IPAddress tempIp ) )
+            {
+                parsedIp = tempIp;
+                return true;
+            }
+
+            return false;
         }
     }
 }

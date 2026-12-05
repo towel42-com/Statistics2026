@@ -1,11 +1,17 @@
-﻿using MediaBrowser.Controller.Entities;
+﻿using MediaBrowser.Common.Net;
+using MediaBrowser.Controller;
+using MediaBrowser.Controller.Entities;
 using MediaBrowser.Model.Querying;
+using MediaBrowser.Model.System;
 using ServiceStack;
 using SQLitePCL.pretty;
 using Statistics2026.Configuration;
 using Statistics2026.Responses;
 using Statistics2026.Services;
 using Statistics2026.Utilities;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Text.RegularExpressions;
 
 namespace Statistics2026.Data
@@ -316,7 +322,7 @@ namespace Statistics2026.Data
             int safeOffset = Math.Max( 0, tableOptions.StartIndex );
             pagedSql += $"\nLIMIT {tableOptions.Limit} OFFSET {safeOffset}";
 
-            string isoCode = HelperFuncs.GetCountryCode( _embyInterfaces!.HttpClient(), _CancellationToken );
+            string isoCode = await HelperFuncs.GetCountryCodeAsync( _CurrRequest, _embyInterfaces, _CancellationToken ).ConfigureAwait( false );
 
             List<MediaItemResponse> retVal = [];
             await ExecuteCommandAsync( new SQLCmdDef( pagedSql, filterParams ), async ( statement ) =>
@@ -415,7 +421,7 @@ namespace Statistics2026.Data
             int safeOffset = Math.Max( 0, tableOptions.StartIndex );
             pagedSql += $"\nLIMIT {tableOptions.Limit} OFFSET {safeOffset}";
 
-            string isoCode = HelperFuncs.GetCountryCode( _embyInterfaces!.HttpClient(), _CancellationToken );
+            string isoCode = await HelperFuncs.GetCountryCodeAsync( _CurrRequest, _embyInterfaces, _CancellationToken ).ConfigureAwait( false );
 
             List<MediaItemResponse> retVal = [];
             await ExecuteCommandAsync( new SQLCmdDef( pagedSql, filterParams ), async ( statement ) =>
@@ -602,7 +608,7 @@ namespace Statistics2026.Data
             if( !useSystemTable && user != null && !systemDefaultTable )
             {
                 UserConfig? config = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
-                if ( config != null )
+                if( config != null )
                 {
                     useSystemTable = config.reportSettings.useServerSeriesFilterDefaults;
                 }
@@ -707,7 +713,7 @@ namespace Statistics2026.Data
             pagedSql += $"\nLIMIT {tableOptions.Limit} OFFSET {safeOffset}";
 
             bool episodes = ( whichMedia & EWhichMediaList.eEpisodes ) != 0;
-            string isoCode = HelperFuncs.GetCountryCode( _embyInterfaces!.HttpClient(), _CancellationToken );
+            string isoCode = await HelperFuncs.GetCountryCodeAsync( _CurrRequest, _embyInterfaces, _CancellationToken ).ConfigureAwait( false );
 
             List<MediaItemResponse> retVal = [];
             await ExecuteCommandAsync( new SQLCmdDef( pagedSql, filterParams ), async ( statement ) =>
