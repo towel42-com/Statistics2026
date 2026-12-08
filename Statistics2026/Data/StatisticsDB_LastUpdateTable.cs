@@ -3,6 +3,8 @@ using SQLitePCL.pretty;
 using Statistics2026.Responses;
 using Statistics2026.ScheduledTasks;
 using Statistics2026.Utilities;
+using System.Reflection;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -49,7 +51,7 @@ namespace Statistics2026.Data
             return (lastUpdated, ms, reasons);
         }
 
-        public async Task<HtmlJsonResponse> GetSystemStatusAsync()
+        public async Task<(HtmlJsonResponse htmlResponse, StringBuilder stringBuilder)> GetSystemStatusAsync()
         {
             string version = Plugin.Instance?.Configuration.Version ?? String.Empty;
             string buildDate = Plugin.Instance?.Configuration.BuildDate ?? String.Empty;
@@ -57,15 +59,24 @@ namespace Statistics2026.Data
 
             int depth = 0;
 
-            string systemHtml = HelperFuncs.addToHtml( depth++, "<ul>" );
-            systemHtml += HelperFuncs.addToHtml( depth, $"<li>Version: {version}</li>" );
-            systemHtml += HelperFuncs.addToHtml( depth, $"<li>Build Date: {buildDate}</li>" );
-            systemHtml += HelperFuncs.addToHtml( depth, $"<li>Database Status: {dbState}</li>" );
-            systemHtml += HelperFuncs.addToHtml( --depth, "</ul>" );
+            (HtmlJsonResponse htmlJson, StringBuilder stringBuilder) retVal = (new HtmlJsonResponse(), new StringBuilder());
 
-            HtmlJsonResponse retVal = await GetLastRunHtmlAsync( "All" ).ConfigureAwait( false );
+            retVal.stringBuilder.AppendLine( $"Version: {version}" );
+            retVal.stringBuilder.AppendLine( $"Build Date: {buildDate}" );
+            retVal.stringBuilder.AppendLine( $"Database Status: {dbState}" );
 
-            retVal.html = systemHtml + retVal.html;
+            retVal.htmlJson.html = HelperFuncs.addToHtml( depth++, "<ul>" );
+            retVal.htmlJson.html += HelperFuncs.addToHtml( depth, $"<li>Version: {version}</li>" );
+            retVal.htmlJson.html += HelperFuncs.addToHtml( depth, $"<li>Build Date: {buildDate}</li>" );
+            retVal.htmlJson.html += HelperFuncs.addToHtml( depth, $"<li>Database Status: {dbState}</li>" );
+            retVal.htmlJson.html += HelperFuncs.addToHtml( --depth, "</ul>" );
+
+            (HtmlJsonResponse htmlJson, StringBuilder builder) lastRunInfo = await GetLastRunAsync( "All" ).ConfigureAwait( false );
+
+            retVal.htmlJson.html += lastRunInfo.htmlJson.html;
+            retVal.htmlJson.error = lastRunInfo.htmlJson.error;
+
+            retVal.stringBuilder.Append( lastRunInfo.builder );
 
             EDBState status = Plugin.Instance?.CurrDBState() ?? EDBState.eEmpty;
             List<(string key, string value)> dbStates = [];
@@ -75,10 +86,11 @@ namespace Statistics2026.Data
                 currState = Regex.Replace( currState, "^e", "" ) + ":";
                 string value = ( ( curr & status ) != 0 ).ToString();
                 dbStates.Add( (currState, $"<b>{value}</b>") );
+                retVal.stringBuilder.AppendLine( $"{currState} {value}" );
             }
 
             string dbStateHtml = HelperFuncs.MakeTableHtml( "Database State:", dbStates );
-            retVal.html += dbStateHtml;
+            retVal.htmlJson.html += dbStateHtml;
 
             return retVal;
         }
@@ -137,18 +149,21 @@ namespace Statistics2026.Data
             return retVal;
         }
 
-        public async Task<HtmlJsonResponse> GetLastRunHtmlAsync( string whichRuns ) // whichRuns comma separated list
+        public async Task<(HtmlJsonResponse htmlResponse, StringBuilder stringBuilder)> GetLastRunAsync( string whichRuns ) // whichRuns comma separated list
         {
             List<string> results = [];
             List<string> errors = [];
 
+            StringBuilder builder = new StringBuilder();
+            builder.AppendLine( "Last Analysis:" );
             try
             {
                 List<EAction> actions = ActionsFromStringList( whichRuns );
                 foreach( EAction whichRun in actions )
                 {
-                    string curr = await GetLastRunInfoAsync( whichRun ).ConfigureAwait( false );
-                    results.Add( curr );
+                    (string html, StringBuilder text) = await GetLastRunInfoAsync( whichRun ).ConfigureAwait( false );
+                    results.Add( html );
+                    builder.Append( text );
                 }
             }
             catch( Exception ex )
@@ -162,13 +177,14 @@ namespace Statistics2026.Data
             resultText = HelperFuncs.addToHtml( depth++, "<br>\n<div>" );
             resultText += HelperFuncs.addToHtml( depth, $"<h3>Last Analysis:</h3>" );
 
+
             resultText += HelperFuncs.addToHtml( depth++, "<ul class=\"dynamic-list\">" );
             resultText += string.Join( "\n", results );
             resultText += HelperFuncs.addToHtml( --depth, "</ul>" );
             resultText += HelperFuncs.addToHtml( --depth, "</div>" );
 
             string errorText = HelperFuncs.MakeTableHtml( "Error Getting Last Run Information:", errors );
-            return new HtmlJsonResponse() { html = resultText, error = errorText };
+            return (new HtmlJsonResponse() { html = resultText, error = errorText }, builder);
         }
 
         private System.Type? TypeForAction( EAction action )
@@ -262,53 +278,69 @@ namespace Statistics2026.Data
             return retVal;
         }
 
-        private async Task<string> GetLastRunInfoAsync( EAction action )
+        private async Task<(string html, StringBuilder text)> GetLastRunInfoAsync( EAction action )
         {
             CheckIsValid( ECheckLevel.eReport );
 
             (DateTimeOffset? lastUpdated, long runtimeMS, List<string>? reason) = await GetLastUpdatedAsync( action ).ConfigureAwait( false );
+            string htmlUpdateText = string.Empty;
             string updateText = string.Empty;
             bool run = ( lastUpdated != null && lastUpdated.HasValue && lastUpdated.Value != DateTimeOffset.MinValue );
             if( run )
             {
-                updateText = $"Finished at <b>{lastUpdated!.Value.ToTZShortString( true )}</b>";
+                htmlUpdateText = $"Finished at <b>{lastUpdated!.Value.ToTZShortString( true )}</b>";
+                updateText = $"Finished at {(lastUpdated!.Value.ToTZShortString( true ))}";
             }
             else if( TaskDef.IsTaskRunning( _embyInterfaces, TypeForAction( action ) ) )
             {
-                updateText = "<b>Currently Running</b>";
+                htmlUpdateText = "<b>Currently Running</b>";
+                updateText = $"Currently Running";
             }
             else
             {
-                updateText = "<b>Not Run</b>";
+                htmlUpdateText = "<b>Not Run</b>";
+                updateText = $"Not Run";
             }
 
             string titleText = TitleForAction( action );
             var rt = RunTime.CreateFromMS( runtimeMS );
             int depth = 2; // div and ul
-            string retVal = string.Empty;
 
-            retVal += HelperFuncs.addToHtml( depth++, "<li>" );
-            retVal += HelperFuncs.addToHtml( depth++, "<div class=\"row\">" );
-            retVal += HelperFuncs.addToHtml( depth, $"<span class=\"label\">{titleText}:</span>" );
+            string htmlRetVal = string.Empty;
+            htmlRetVal += HelperFuncs.addToHtml( depth++, "<li>" );
+            htmlRetVal += HelperFuncs.addToHtml( depth++, "<div class=\"row\">" );
+            htmlRetVal += HelperFuncs.addToHtml( depth, $"<span class=\"label\">{titleText}:</span>" );
 
-            string data = updateText;
+            StringBuilder textRetVal = new();
+            textRetVal.Append( $"{titleText} - {updateText}" );
+
+            string htmlData = htmlUpdateText;
             if( Plugin.Instance!.Configuration.ShowDebugInfo( _embyInterfaces ) )
             {
                 if( run )
                 {
-                    data += $" taking <b>{rt.ToShortString( false )}ms</b>";
+                    htmlData += $" taking <b>{rt.ToShortString( false )}ms</b>";
+                    textRetVal.AppendLine( $" - taking {rt.ToShortString( false )}ms" );
                     if( reason.Count > 0 )
                     {
-                        data += "<div>Reasons for Run:</b></div>";
-                        data += HelperFuncs.MakeTableHtml( reason, true, 0 );
+                        htmlData += "<div>Reasons for Run:</b></div>";
+                        htmlData += HelperFuncs.MakeTableHtml( reason, true, 0 );
+                        textRetVal.AppendLine( "    Reasons for Run:" );
+                        foreach( string curr in reason )
+                        {
+                            textRetVal.AppendLine( $"        {curr}" );
+                        }
                     }
                 }
             }
+            else
+                textRetVal.AppendLine();
 
-            retVal += HelperFuncs.addToHtml( depth, $"<span class=\"value\">{data}</span>" );
-            retVal += HelperFuncs.addToHtml( --depth, "</div>" );
-            retVal += HelperFuncs.addToHtml( --depth, "</li>" );
-            return retVal;
+            htmlRetVal += HelperFuncs.addToHtml( depth, $"<span class=\"value\">{htmlData}</span>" );
+            htmlRetVal += HelperFuncs.addToHtml( --depth, "</div>" );
+            htmlRetVal += HelperFuncs.addToHtml( --depth, "</li>" );
+
+            return (htmlRetVal, textRetVal);
         }
 
         public Task ClearLastUpdatedAsync( EAction action )

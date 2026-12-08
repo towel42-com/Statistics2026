@@ -12,7 +12,6 @@ using ServiceStack;
 using SQLitePCL.pretty;
 using Statistics2026.Utilities;
 using System.Diagnostics.CodeAnalysis;
-using System.Security;
 using System.Text;
 
 namespace Statistics2026.Data
@@ -42,6 +41,7 @@ namespace Statistics2026.Data
 
         private class DBInitiator
         {
+            static DateTimeOffset? LastStatusReport = null;
             public async Task<Statistics2026DB> InitAsync( EmbyInterfaces embyInterfaces, IRequest? request, string instanceLocation )
             {
                 Statistics2026DB? retVal = null;
@@ -57,6 +57,7 @@ namespace Statistics2026.Data
                     CreateConnection( retVal );
                     Plugin.Instance?._tableDefs.SetDatabase( retVal );
                     retVal.dbStatusMessage( "Finished Creating Database" );
+
                 } ).ConfigureAwait( false );
 
                 if( retVal == null )
@@ -69,6 +70,13 @@ namespace Statistics2026.Data
                     stateComputed = await retVal.ComputeDBStateAsync().ConfigureAwait( false );
                 }
 
+                if( LastStatusReport == null || ( DateTimeOffset.Now - LastStatusReport.Value ).TotalMinutes > ( 60 * 24 ) ) // report once every 24 hours
+                {
+                    LastStatusReport = DateTimeOffset.Now;
+
+                    StringBuilder stringBuilder = ( await retVal.GetSystemStatusAsync().ConfigureAwait( false ) ).stringBuilder;
+                    retVal.Logger().LogMultiline( $"DB State Computed - AllTablesExisted: {retVal.AllTablesExisted}, DataExists: {retVal.DataExists}, UserDataExists: {retVal.UserDataExists}", LogSeverity.Info, stringBuilder );
+                }
                 return retVal;
             }
 

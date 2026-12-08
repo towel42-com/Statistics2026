@@ -13,7 +13,9 @@ using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Serialization;
 using MediaBrowser.Model.Services;
 using MediaBrowser.Model.Tasks;
+using Statistics2026.Responses;
 using Statistics2026.Utilities;
+using System.Text;
 
 namespace Statistics2026.Services
 {
@@ -74,7 +76,8 @@ namespace Statistics2026.Services
         {
             return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer, db ) =>
             {
-                return await db.GetSystemStatusAsync().ConfigureAwait( false );
+                (HtmlJsonResponse htmlResponse, StringBuilder stringBuilder) retVal = await db.GetSystemStatusAsync().ConfigureAwait( false );
+                return retVal.htmlResponse;
             } );
         }
 
@@ -82,9 +85,9 @@ namespace Statistics2026.Services
         {
             return HelperFuncs.HandleRequestAsync<object>( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer, db ) =>
             {
-                return await db.GetLastRunHtmlAsync( request.whichRuns ).ConfigureAwait( false );
+                (HtmlJsonResponse htmlResponse, StringBuilder stringBuilder) retVal = await db.GetLastRunAsync( request.whichRuns ).ConfigureAwait( false );
+                return retVal.htmlResponse;
             } );
         }
-
     }
 }

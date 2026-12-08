@@ -77,7 +77,7 @@ namespace Statistics2026.Services
                 {
                     if ( !Plugin.Instance.DBStateInitialized() )
                     {
-                        Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( _embyInterfaces, null, "CheckForOOD" ).ConfigureAwait( false );
+                        Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( _embyInterfaces, null, "DBStatusService" ).ConfigureAwait( false );
                     }
                     retVal = new GetDatabaseStatusReponse( Plugin.Instance.Configuration, _embyInterfaces );
                 }
