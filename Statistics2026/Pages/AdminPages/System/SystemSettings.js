@@ -37,7 +37,6 @@
                 loadPage(view, params);
 
                 var isDebugLoggingEnabled = await Helpers.isDebugLoggingEnabled();
-                view.querySelector("#showDebugInfo").disabled = !isDebugLoggingEnabled;
                 view.querySelector("#showDiagnosticInfo").disabled = !isDebugLoggingEnabled;
 
                 let taskKeys =
@@ -84,7 +83,7 @@
                 });
             view.querySelector("#showDebugInfoHelp").addEventListener("click",
                 function () {
-                    Helpers.showInfo("Show Debug Info", "More information is reported on the pages. Only available when debug logging is enabled.");
+                    Helpers.showInfo("Show Debug Info", "More information is reported on the pages.");
                 });
 
             view.querySelector("#showDiagnosticInfo").addEventListener("click",
@@ -96,7 +95,7 @@
                 });
             view.querySelector("#showDiagnosticInfoHelp").addEventListener("click",
                 function () {
-                    Helpers.showInfo("Show Diagnostic Info", "Diagnostic information is reported when debug info is enabled.. Only available when debug logging is enabled");
+                    Helpers.showInfo("Show Diagnostic Info", "Verbose Diagnostic information is reported when debug info is enabled.. Only available when debug logging is enabled");
                 });
 
             view.querySelector("#resetPlayCount").addEventListener("click",

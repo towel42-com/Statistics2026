@@ -66,9 +66,16 @@
                 }
             });
 
-            function getTabulatorColumns() {
+            async function getTabulatorColumns() {
                 const flags = ensureMediaStatusFilter().getFilterFlags();
-                return Helpers.getMediaTabulatorColumns('Series', flags.showOnServer, flags.showMissing, showStreaming, false, true);
+                return Helpers.getMediaTabulatorColumns({
+                    parentName: 'Series',
+                    showOnServer: flags.showOnServer,
+                    showMissing: flags.showMissing,
+                    showStreaming: showStreaming,
+                    isUserBasedTable: false,
+                    showValidation: await Helpers.showDebugInfo()
+                });
             }
 
             function getExtraQueryParams() {

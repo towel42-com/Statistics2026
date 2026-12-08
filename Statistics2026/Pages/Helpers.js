@@ -96,19 +96,44 @@ define([
         }
 
         async function isDebugLoggingEnabled() {
-            const url = ApiClient.getUrl("/emby/System/Configuration");
-            let sysConfig = await ApiClient.getJSON(url).catch(error => {
-                return false;
-            });
-            return sysConfig ? sysConfig.EnableDebugLevelLogging : false;
-        }
-
-        async function showDiagnosticInfo(pluginConfig) {
-            if (!pluginConfig.showDiagnosticInfo || !pluginConfig.showDebugInfo) {
+            try {
+                const url = ApiClient.getUrl("/emby/System/Configuration");
+                let sysConfig = await ApiClient.getJSON(url);
+                return Boolean(sysConfig?.sysConfig?.EnableDebugLevelLogging);
+            } catch (error) {
+                console.error('Problem getting System Configuration', error);
                 return false;
             }
+        }
 
-            return await isDebugLoggingEnabled();
+        async function showDiagnosticInfo(config) {
+            try {
+                const resolvedConfig = config !== undefined
+                    ? config
+                    : await ApiClient.getPluginConfiguration(pluginId);
+
+                if (!(await showDebugInfo(resolvedConfig)) || !(await isDebugLoggingEnabled())) {
+                    return false;
+                }
+
+                return Boolean(resolvedConfig?.systemSettings?.showDiagnosticInfo);
+            } catch (error) {
+                console.error('Problem getting plugin configuration:', error);
+                return false;
+            }
+        }
+
+        async function showDebugInfo(config) {
+            try {
+                const resolvedConfig = config !== undefined
+                    ? config
+                    : await ApiClient.getPluginConfiguration(pluginId);
+
+                return Boolean(resolvedConfig?.systemSettings?.showDebugInfo);
+            } catch (error) {
+                console.error('Problem getting plugin configuration:', error);
+                return false;
+            }
         }
 
         function calculateProgressClass(value) {
@@ -411,7 +436,28 @@ define([
             };
         }
 
-        function getMediaTabulatorColumns(parentName, showOnServer, showMissing, showStreaming, isUserBasedTable = false, showValidation = false) {
+        /**
+         * Builds the column configuration array for the media Tabulator table.
+         *
+         * @param {Object} [options={}] - Configuration options for the table columns.
+         * @param {string} [options.parentName=""] - Display title and filter label for the parent column.
+         * @param {boolean} [options.showOnServer=false] - Whether to include the "On Server" column.
+         * @param {boolean} [options.showMissing=false] - Whether to highlight or include missing status indicators.
+         * @param {boolean} [options.showStreaming=false] - Whether to include the streaming availability column.
+         * @param {boolean} [options.isUserBasedTable=false] - Whether the table is scoped to user-specific data.
+         * @param {boolean} [options.showValidation=false] - Whether to include validation status columns.
+         * @returns {Array<Object>} Array of Tabulator column definition objects.
+         */
+        function getMediaTabulatorColumns(options = {}) {
+            options = {
+                parentName: "",
+                showOnServer: false,
+                showMissing: false,
+                showStreaming: false,
+                isUserBasedTable: false,
+                showValidation: false,
+            };
+
             const columns = [
                 {
                     title: "Name",
@@ -427,11 +473,11 @@ define([
                     }
                 },
                 {
-                    title: parentName,
+                    title: options.parentName,
                     field: "ParentName.SortBy",
                     sorter: "string",
                     headerFilter: "input",
-                    headerFilterPlaceholder: `Filter ${parentName}...`,
+                    headerFilterPlaceholder: `Filter ${options.parentName}...`,
                     hozAlign: "left",
                     tooltip: createTextTooltip("ParentName"),
                     formatter: function (cell) {
@@ -449,7 +495,7 @@ define([
                         const data = cell.getRow().getData();
                         const el = cell.getElement();
 
-                        if (showMissing && data.SearchLocation && data.SearchLocation.Text !== "" && data.PremiereDate) {
+                        if (options.showMissing && data.SearchLocation && data.SearchLocation.Text !== "" && data.PremiereDate) {
                             const statusClass = calculateMediaStatusClass(new Date(data.PremiereDate));
                             if (statusClass) {
                                 el.classList.add(statusClass);
@@ -461,7 +507,7 @@ define([
                 }
             ];
 
-            if (showOnServer) {
+            if (options.showOnServer) {
                 columns.push(
                     {
                         title: "Resolution",
@@ -514,7 +560,7 @@ define([
                 );
             }
 
-            if (showStreaming && !isUserBasedTable) {
+            if (options.showStreaming && !options.isUserBasedTable) {
                 columns.push({
                     title: "Streaming Provider(s)",
                     field: "StreamingProviders.SortBy",
@@ -530,7 +576,7 @@ define([
                 });
             }
 
-            if (showMissing && !isUserBasedTable) {
+            if (options.showMissing && !options.isUserBasedTable) {
                 columns.push({
                     title: "Search Locations",
                     field: "SearchLocation.SortBy",
@@ -545,7 +591,7 @@ define([
                 });
             }
 
-            if (showOnServer && showValidation) {
+            if (options.showOnServer && options.showValidation) {
                 columns.push({
                     title: "Validation",
                     field: "Validation",
@@ -586,7 +632,7 @@ define([
                 });
             }
 
-            if (showOnServer && !isUserBasedTable) {
+            if (options.showOnServer && !options.isUserBasedTable) {
                 columns.push({
                     title: "Location on Server",
                     field: "ServerLocation.SortBy",
@@ -1627,6 +1673,7 @@ define([
             updateUserPluginConfiguration,
             isDebugLoggingEnabled,
             showDiagnosticInfo,
+            showDebugInfo,
             initTabSystem,
             loadTabulatorTable,
             getMediaTabulatorColumns,

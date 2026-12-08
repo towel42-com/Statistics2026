@@ -71,7 +71,14 @@
                 const statusFilter = ensureMediaStatusFilter();
                 const flags = statusFilter.getFilterFlags();
 
-                return Helpers.getMediaTabulatorColumns("Collection", flags.showOnServer, flags.showMissing, showStreaming);
+                return Helpers.getMediaTabulatorColumns({
+                    parentName: 'Collection',
+                    showOnServer: flags.showOnServer,
+                    showMissing: flags.showMissing,
+                    showStreaming: showStreaming,
+                    isUserBasedTable: false,
+                    showValidation: false,
+                }); 
             }
 
             function getExtraQueryParams() {
