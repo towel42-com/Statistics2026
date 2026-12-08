@@ -1,5 +1,6 @@
 ﻿using Emby.Media.Common.Extensions;
 using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Entities;
@@ -7,6 +8,8 @@ using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Providers;
 using System.Collections.Concurrent;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace Statistics2026.Utilities
 {
@@ -225,6 +228,21 @@ namespace Statistics2026.Utilities
                     retVal.PremiereDate = curr.PremiereDate.Value;
                 }
             }
+
+            string verboseMsg = string.Empty;
+            if( retVal.IsEpisode && !retVal.IsTVSpecial )
+            {
+                (retVal.Validation, verboseMsg) = ValidateSeasonAndEpisode( video as Episode );
+            }
+            else if( !retVal.IsEpisode && ( video is Movie ) )
+            {
+                // movie validation???
+            }
+            if( verboseMsg.Length > 0 )
+            {
+                logger.Debug( $"Episode validation issue for {retVal.DescriptiveName}: {retVal.ServerLocation} - '{verboseMsg}'" );
+            }
+
             retVal.TotalBitrate = video!.TotalBitrate;
             retVal.DateAdded = video!.DateCreated;
 
@@ -295,10 +313,40 @@ namespace Statistics2026.Utilities
                 return string.Empty;
         }
 
+        public static bool isTVSpecial<T>( T? item ) where T : class
+        {
+            if( item == null )
+                return false;
+
+            (int? SortParent, int? Parent) indices = item switch
+            {
+                RemoteSearchResult result => (SortParent: result.SortParentIndexNumber, Parent: result.ParentIndexNumber),
+                Episode episode => (SortParent: episode.SortParentIndexNumber, Parent: episode.ParentIndexNumber),
+                _ => (SortParent: (int?)0, Parent: (int?)0)
+            };
+
+            return ( ( ( indices.SortParent ?? -1 ) == 0 ) || ( ( indices.Parent ?? -1 ) == 0 ) );
+        }
+
         public static bool isTVSpecial( RemoteSearchResult result )
         {
-            return ( result.SortParentIndexNumber ?? result.ParentIndexNumber ) == 0;
+            return isTVSpecial( result );
         }
+
+        private static readonly HashSet<string> sExtraFolderNames = new HashSet<string>( StringComparer.OrdinalIgnoreCase )
+            {
+                "season 00",
+                "season 0",
+                "extras",
+                "specials",
+                "shorts",
+                "scenes",
+                "featurettes",
+                "behind the scenes",
+                "deleted scenes",
+                "interviews",
+                "trailers"
+            };
 
         public static bool isTVSpecial( Video? video )
         {
@@ -308,8 +356,25 @@ namespace Statistics2026.Utilities
             if( video is not Episode episode )
                 return false;
 
-            return ( episode.SortParentIndexNumber != null && episode.SortParentIndexNumber == 0 ) ||
-                ( episode.ParentIndexNumber != null && episode.ParentIndexNumber == 0 ); // season 0 is the specials season
+            if( isTVSpecial( episode ) || ( episode.ExtraType != null ) )
+                return true;
+
+            if( string.IsNullOrEmpty( video.Path ) )
+                return false;
+
+            string directoryPath = Path.GetDirectoryName( video.Path );
+            while( !string.IsNullOrEmpty( directoryPath ) )
+            {
+                string folderName = Path.GetFileName( directoryPath );
+                if( !string.IsNullOrEmpty( folderName ) && sExtraFolderNames.Contains( folderName.ToLower() ) )
+                {
+                    return true;
+                }
+
+                directoryPath = Path.GetDirectoryName( directoryPath );
+            }
+
+            return false;
         }
 
         public static int numEpisodes( Video video )
@@ -389,15 +454,15 @@ namespace Statistics2026.Utilities
             int width = typeInfo.Width.Value;
 
             if( width >= 1281 && width <= 1920 )
-                return ( Constants.HD, typeInfo.Width.Value, typeInfo.Height.Value);
+                return (Constants.HD, typeInfo.Width.Value, typeInfo.Height.Value);
             if( width >= 3841 && width <= 7680 )
-                return ( Constants._8k, typeInfo.Width.Value, typeInfo.Height.Value);
+                return (Constants._8k, typeInfo.Width.Value, typeInfo.Height.Value);
             if( width >= 1921 && width <= 3840 )
-                return ( Constants._4k, typeInfo.Width.Value, typeInfo.Height.Value);
+                return (Constants._4k, typeInfo.Width.Value, typeInfo.Height.Value);
             if( width >= 1200 && width <= 1280 )
-                return ( Constants._720p, typeInfo.Width.Value, typeInfo.Height.Value);
+                return (Constants._720p, typeInfo.Width.Value, typeInfo.Height.Value);
             //if (width < 1200)
-            return ( Constants.SD, typeInfo.Width.Value, typeInfo.Height.Value);
+            return (Constants.SD, typeInfo.Width.Value, typeInfo.Height.Value);
         }
 
         private static string GetDolbyVisionProfile( MediaStream? mediaStream )
@@ -429,6 +494,150 @@ namespace Statistics2026.Utilities
                 return (Constants.MissingSubtitleStream, false);
 
             return (codec, !mediaStream.IsTextSubtitleStream);
+        }
+
+
+        // Matches "- S03E16 -", "- S03E16-E18 -", "- S03E16E17 -", "- S03E16,E18,E20 -", or "- S04E23"
+        private static readonly Regex SeasonEpisodeRegex = new Regex(
+            @"-\s*S(?<season>\d+)(?<episodes>E\d+(?:(?:-|,)?E\d+)*)\s*(?:-|$)",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled );
+
+        // Extracts individual E-prefixed numbers (and any preceding '-' to detect ranges)
+        private static readonly Regex EpisodeTokenRegex = new Regex(
+            @"(?<range>-)?E(?<num>\d+)",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled );
+
+        public static (int season, List<int> episodes)? ParseSeasonAndEpisodes( string filePath )
+        {
+            var episodes = new List<int>();
+
+            if( string.IsNullOrWhiteSpace( filePath ) )
+            {
+                return null;
+            }
+
+            string nameWithoutExtension = Path.GetFileNameWithoutExtension( filePath );
+
+            Match match = SeasonEpisodeRegex.Match( nameWithoutExtension );
+            if( !match.Success )
+            {
+                return null;
+            }
+
+            int season = int.Parse( match.Groups[ "season" ].Value );
+            string episodeBlock = match.Groups[ "episodes" ].Value;
+
+            foreach( Match token in EpisodeTokenRegex.Matches( episodeBlock ) )
+            {
+                int episodeNum = int.Parse( token.Groups[ "num" ].Value );
+
+                if( token.Groups[ "range" ].Success && episodes.Count > 0 )
+                {
+                    // Format: ...-EZZ -> Fill continuous range from the previous episode up to ZZ
+                    int previousEpisode = episodes[ episodes.Count - 1 ];
+                    for( int currentEp = previousEpisode + 1; currentEp <= episodeNum; currentEp++ )
+                    {
+                        episodes.Add( currentEp );
+                    }
+                }
+                else
+                {
+                    // Format: EXX, ,EYY, or EYYEZZ -> Add individual episode
+                    episodes.Add( episodeNum );
+                }
+            }
+
+            return (season, episodes);
+        }
+
+        static private (int season, List<int> episodes)? SeasonAndEpisodesFromNFO( Episode episode )
+        {
+            string nfoPath = Path.ChangeExtension( episode.Path, ".nfo" );
+            if( !File.Exists( nfoPath ) )
+            {
+                return null;
+            }
+
+            int? season = null;
+            List<int> episodes = [];
+            XDocument doc = XDocument.Load( nfoPath );
+            foreach( XElement episodeDetailNode in doc.Descendants( "episodedetails" ) )
+            {
+                //XElement? root = doc.Element( "episodedetails" );
+
+                // Cast directly to int? (returns null if missing instead of throwing)
+                int? seasonNum = (int?)episodeDetailNode.Element( "season" );
+                int? episodeNum = (int?)episodeDetailNode.Element( "episode" );
+
+                if( seasonNum == null || episodeNum == null )
+                {
+                    continue;
+                }
+                if( season == null )
+                {
+                    season = seasonNum;
+                }
+                else if( season != seasonNum )
+                {
+                    // If multiple episodes are listed, ensure they all have the same season number
+                    throw new InvalidDataException( $"Inconsistent season numbers in NFO file: {nfoPath}" );
+                }
+
+                episodes.Add( episodeNum.Value );
+            }
+            if( season == null )
+                return null;
+
+            return (season.Value, episodes);
+        }
+
+        static private (string terse, string verbose) ValidateSeasonAndEpisode( Episode? episode )
+        {
+            if( episode == null )
+                return (string.Empty, string.Empty);
+
+            (int season, List<int> episodes)? fromNFO = null;
+            (int season, List<int> episodes)? fromFileName = null;
+
+            try
+            {
+                fromNFO = SeasonAndEpisodesFromNFO( episode );
+                fromFileName = ParseSeasonAndEpisodes( episode.Path );
+            }
+            catch
+            {
+            }
+
+            string terse = string.Empty;
+            string verbose = string.Empty;
+            if( fromNFO == null && fromFileName != null )
+            {
+                terse = "Invalid or Missing NFO";
+                verbose = $"Unable to parse season and episode information for '{episode.Name}' from NFO.";
+            }
+            else if( fromNFO != null && fromFileName == null )
+            {
+                terse = "Invalid Filename";
+                verbose = $"Unable to parse season and episode information for '{episode.Name}' from filename.";
+            }
+            else if( fromNFO != null && fromFileName != null )
+            {
+                if( fromNFO!.Value.season != fromFileName!.Value.season )
+                {
+                    terse = "Season mismatch between NFO and Filename. ";
+                    verbose += $"Season mismatch for episode '{episode.Name}': NFO season {fromNFO.Value.season}, filename season {fromFileName.Value.season}. ";
+                }
+                fromNFO.Value.episodes.Sort();
+                fromFileName.Value.episodes.Sort();
+                if( fromNFO.Value.episodes.Count != fromFileName.Value.episodes.Count || !fromNFO.Value.episodes.SequenceEqual( fromFileName.Value.episodes ) )
+                {
+                    string nfoEpisodes = string.Join( ", ", fromNFO.Value.episodes );
+                    string fileNameEpisodes = string.Join( ", ", fromFileName.Value.episodes );
+                    terse += $"Episodes are different: NFO: [{nfoEpisodes}] FileName: [{fileNameEpisodes}]";
+                    verbose += $"Episode mismatch for episode '{episode.Name}': NFO episodes [{nfoEpisodes}], filename episodes [{fileNameEpisodes}].";
+                }
+            }
+            return (terse, verbose);
         }
 
         public int? PlayCount { get; set; }
@@ -475,5 +684,6 @@ namespace Statistics2026.Utilities
 
         public bool IsMinimal { get; set; } = false;
         public bool HasUserData { get; set; } = false;
+        public string Validation { get; set; } = string.Empty;
     }
 }
