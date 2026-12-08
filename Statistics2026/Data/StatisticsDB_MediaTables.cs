@@ -1,17 +1,11 @@
-﻿using MediaBrowser.Common.Net;
-using MediaBrowser.Controller;
-using MediaBrowser.Controller.Entities;
+﻿using MediaBrowser.Controller.Entities;
 using MediaBrowser.Model.Querying;
-using MediaBrowser.Model.System;
 using ServiceStack;
 using SQLitePCL.pretty;
 using Statistics2026.Configuration;
 using Statistics2026.Responses;
 using Statistics2026.Services;
 using Statistics2026.Utilities;
-using System.Net;
-using System.Net.NetworkInformation;
-using System.Net.Sockets;
 using System.Text.RegularExpressions;
 
 namespace Statistics2026.Data
@@ -227,14 +221,15 @@ namespace Statistics2026.Data
             columns.Add( "'' AS SeasonNum" );
             columns.Add( "'' AS EpisodeNum" );
             columns.Add( "'' AS ParentId" );
+            columns.Add( "'' AS ParentName" );
+            columns.Add( "0 AS ResolutionWidth" );
+            columns.Add( "0 AS ResolutionHeight" );
+            columns.Add( "'' AS Validation" );
             columns.Add( "NumEpisodes as NumEpisodes" );
             columns.Add( "(SELECT SUM(NumEpisodes) FROM Media WHERE Series.ItemId=Media.SeriesId AND Media.IsEpisode AND NOT Media.IsTVSpecial AND Media.Season > 0 AND Media.Episode > 0 AND ServerLocation NOT like '%featurettes%') AS EpisodesCollected" );
             columns.Add( "NumSpecials as NumSpecials" );
             columns.Add( "(SELECT SUM(NumEpisodes) FROM Media WHERE Series.ItemId=Media.SeriesId AND Media.IsEpisode AND     ( Media.IsTVSpecial OR Media.Season == 0 OR Media.Episode <= 0 ) ) AS SpecialsCollected" );
             columns.Add( $"Series.Name AS ParentName" );
-            columns.Add( "0 AS ResolutionWidth" );
-            columns.Add( "0 AS ResolutionHeight" );
-            columns.Add( "'' AS Validation" );
 
             string from = "Series";
             List<string> joins = [];
@@ -257,7 +252,6 @@ namespace Statistics2026.Data
             columns.Add( "'' AS ResolutionDetail" );
             columns.Add( "'' AS Codec" );
             columns.Add( "'' AS DolbyVisionProfile" );
-            columns.Add( "'' AS DolbyVisionProfile" );
             columns.Add( "'' AS SubtitleCodec" );
             columns.Add( "'' AS ServerLocation" );
             columns.Add( "Collections.ItemId AS ItemId" );
@@ -268,12 +262,12 @@ namespace Statistics2026.Data
             columns.Add( "'' AS SeasonNum" );
             columns.Add( "'' AS EpisodeNum" );
             columns.Add( "'' AS ParentId" );
-            columns.Add( "NumMovies as NumMovies" );
-            columns.Add( "(SELECT COUNT(*) FROM CollectionMembership WHERE Collections.ItemId=CollectionMembership.CollectionId ) AS collectedMovies" );
             columns.Add( "Collections.Name AS ParentName" );
             columns.Add( "0 AS ResolutionWidth" );
             columns.Add( "0 AS ResolutionHeight" );
             columns.Add( "'' AS Validation" );
+            columns.Add( "NumMovies as NumMovies" );
+            columns.Add( "(SELECT COUNT(*) FROM CollectionMembership WHERE Collections.ItemId=CollectionMembership.CollectionId ) AS collectedMovies" );
 
             string from = "Collections";
             List<string> joins = [];
@@ -336,6 +330,7 @@ namespace Statistics2026.Data
                 MediaItemResponse? mediaInfoResponse = await MediaItemResponse.CreateFromStatementRowAsync(
                     user,
                     row,
+                    true,
                     false,
                     isoCode,
                     _embyInterfaces,
@@ -343,7 +338,7 @@ namespace Statistics2026.Data
 
                 if( mediaInfoResponse != null )
                 {
-                    int pos = ( (int)EMediaTableResponseColumns.eParentId ) + 1;
+                    int pos = ( (int)EMediaTableResponseColumns.eValidation ) + 1;
                     int numMovies = row.GetInt( pos++ );
                     int moviesCollected = row.GetInt( pos++ );
 
@@ -435,6 +430,7 @@ namespace Statistics2026.Data
                 MediaItemResponse? mediaInfoResponse = await MediaItemResponse.CreateFromStatementRowAsync(
                     user,
                     row,
+                    true,
                     null,
                     isoCode,
                     _embyInterfaces,
@@ -442,7 +438,7 @@ namespace Statistics2026.Data
 
                 if( mediaInfoResponse != null )
                 {
-                    int pos = ( (int)EMediaTableResponseColumns.eParentId ) + 1;
+                    int pos = ( (int)EMediaTableResponseColumns.eValidation ) + 1;
                     int numEpisodes = row.GetInt( pos++ );
                     int episodesCollected = row.GetInt( pos++ );
                     int numSpecials = row.GetInt( pos++ );
@@ -518,6 +514,7 @@ namespace Statistics2026.Data
                 "streamingproviders.sortby" => "StreamingProviders.SortBy",
                 //"searchlocation.sortby" => "SearchLocation",
                 "serverlocation.sortby" => "ServerLocation",
+                "validation" => "validation",
                 _ => "SortName"
             };
 
@@ -537,7 +534,8 @@ namespace Statistics2026.Data
             [ "Codec" ] = "Codec",
             [ "DolbyVisionProfile" ] = "DolbyVisionProfile",
             [ "SubtitleCodec" ] = "SubtitleCodec",
-            [ "ServerLocation" ] = "ServerLocation"
+            [ "ServerLocation" ] = "ServerLocation",
+            [ "Validation" ] = "Validation"
         };
 
         private static List<string> BuildWhereClausesFromFilterMap(
@@ -556,6 +554,14 @@ namespace Statistics2026.Data
 
                 if( columnMap.TryGetValue( kvp.Key, out string? sqlColumn ) )
                 {
+                    if ( kvp.Key == "Validation")
+                    {
+                        if ( kvp.Value.ToLower() == "true" )
+                        {
+                            conditions.Add( $"{sqlColumn} IS NOT NULL" );
+                        }
+                        continue;
+                    }
                     string paramName = $"@Filter{paramIndex++}";
                     conditions.Add( $"{sqlColumn} LIKE {paramName} COLLATE NOCASE" );
                     paramList.Add( (paramName, $"%{kvp.Value.Trim()}%") );
@@ -727,6 +733,7 @@ namespace Statistics2026.Data
                 MediaItemResponse? mediaInfoResponse = await MediaItemResponse.CreateFromStatementRowAsync(
                     user,
                     row,
+                    false,
                     episodes,
                     isoCode,
                     _embyInterfaces,
