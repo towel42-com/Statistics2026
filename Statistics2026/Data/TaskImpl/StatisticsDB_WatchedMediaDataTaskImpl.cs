@@ -172,7 +172,6 @@ namespace Statistics2026.Data
 
             var orderedCmds = new SQLCmdDef?[ totalVideos ];
             string userIdStr = user.Id.ToString();
-            bool isDebugEnabled = ConfigManager().CommonConfiguration?.EnableDebugLevelLogging ?? false;
 
             await HelperFuncs.ForEachAsync( Enumerable.Range( 0, totalVideos ), HelperFuncs.maxWorkers(), _CancellationToken.GetValueOrDefault(), async ( index, ct ) =>
             {
@@ -218,10 +217,7 @@ namespace Statistics2026.Data
                 ] );
 
                 int currProgress = Interlocked.Increment( ref completedCount );
-                if( isDebugEnabled )
-                {
-                    Logger().Debug( $"User: {user.Name} {userIndex + 1} of {userCount} - Analyzed video '{mediaInfo.DescriptiveName}' - {currProgress} of {totalVideos}" );
-                }
+                Logger().Debug( $"User: {user.Name} {userIndex + 1} of {userCount} - Analyzed video '{mediaInfo.DescriptiveName}' - {currProgress} of {totalVideos}" );
             } ).ConfigureAwait( false );
 
             var sqlCmds = new List<SQLCmdDef>( totalVideos + 1 );

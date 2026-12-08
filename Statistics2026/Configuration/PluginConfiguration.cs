@@ -571,9 +571,9 @@ namespace Statistics2026.Configuration
         public TVSettings tvSettings { get; set; } = new();
         public ReportSettings reportSettings { get; set; } = new();
 
-        public bool ShowDebugInfo( EmbyInterfaces embyInterfaces )
+        public bool ShowDebugInfo( EmbyInterfaces _ )
         {
-            return systemSettings.showDebugInfo && ( embyInterfaces.ConfigManager().CommonConfiguration?.EnableDebugLevelLogging ?? false );
+            return systemSettings.showDebugInfo;
         }
 
         public bool ShowDiagnosticInfo( EmbyInterfaces embyInterfaces )
