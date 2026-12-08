@@ -6,7 +6,8 @@ define([
     ApiClient.getUrl('web/configurationpage?name=Statistics2026_tabulator_tabulator.js'),
     'appRouter',
     'emby-button',
-    'emby-tabs'
+    'emby-tabs',
+    'emby-checkbox'
 ],
     function (mainTabsManager, dialogHelper, toast, prompt, Tabulator, appRouter) {
         'use strict';
@@ -545,21 +546,45 @@ define([
             }
 
             if (showOnServer && showValidation) {
-                if (showValidation) {
-                    columns.push({
-                        title: "Validation",
-                        field: "Validation",
-                        sorter: "string",
-                        headerFilter: "input",
-                        headerFilterPlaceholder: `Validation issues...`,
-                        hozAlign: "left",
-                        tooltip: createTextTooltip("Validation"),
-                        formatter: function (cell) {
-                            const data = cell.getRow().getData();
-                            return data.Validation;
-                        }
-                    });
-                }
+                columns.push({
+                    title: "Validation",
+                    field: "Validation",
+                    sorter: "string",
+                    minWidth: 195,
+                    hozAlign: "left",
+                    headerFilterPlaceholder: `Validation issues...`,
+                    headerFilter: function (cell, onRendered, success, cancel, editorParams) {
+                        const label = document.createElement("label");
+                        label.className = "emby-checkbox-label";
+                        label.style.setProperty("margin", "4px 0 0 0", "important");
+                        label.style.setProperty("width", "auto", "important");
+                        label.style.setProperty("white-space", "nowrap", "important");
+                        label.style.setProperty("text-align", "left", "important");
+                        label.innerHTML = `
+        <input is="emby-checkbox" type="checkbox" />
+        <span class="checkboxLabel">Has Validation issue?</span>
+    `;
+
+                        const checkbox = label.querySelector("input");
+
+                        checkbox.addEventListener("change", function () {
+                            success(checkbox.checked ? "true" : "");
+                        });
+
+                        label.addEventListener("click", function (e) {
+                            e.stopPropagation();
+                        });
+
+                        return label;
+                    },
+                    headerFilterLiveFilter: false,
+                    tooltip: createTextTooltip("Validation"),
+                    formatter: function (cell) {
+                        const data = cell.getRow().getData();
+                        return data.Validation;
+                    }
+                });
+            }
 
             if (showOnServer && !isUserBasedTable) {
                 columns.push({
@@ -1363,11 +1388,13 @@ define([
                 return {};
             });
 
+            const baseFirstColTitle = (columns && columns.length > 0 && columns[0].title) ? columns[0].title : "";
             const defaultOptions = {
                 ajaxURL: endpoint,
                 pagination: true,
                 paginationMode: 'remote',
                 paginationSize: 25,
+                paginationCounter: "rows",
                 paginationSizeSelector: [25, 50, 100, 250, 500],
                 sortMode: 'remote',
                 filterMode: 'remote',
@@ -1416,7 +1443,7 @@ define([
                     if (reqParams.filter && reqParams.filter.length > 0) {
                         const filterMap = {};
                         reqParams.filter.forEach(function (f) {
-                            if (f.value !== undefined && f.value !== null && String(f.value).trim() !== '') {
+                            if (f.value !== undefined && f.value !== null && f.value !== false && String(f.value).trim() !== '') {
                                 filterMap[f.field] = String(f.value).trim();
                             }
                         });
@@ -1436,11 +1463,19 @@ define([
                     const items = Array.isArray(response) ? response : (response.Items || []);
                     const totalCount = Array.isArray(response) ? response.length : (response.TotalRecordCount || 0);
 
+                    if (table && baseFirstColTitle) {
+                        const firstColTitleEl = container.querySelector('.tabulator-header .tabulator-col:first-child .tabulator-col-title');
+                        if (firstColTitleEl) {
+                            firstColTitleEl.innerHTML = `${baseFirstColTitle} <span style="opacity: 0.7; font-weight: normal;">(${totalCount.toLocaleString()})</span>`;
+                        }
+                    }
+
                     return {
                         last_page: Math.max(1, Math.ceil(totalCount / effectivePageSize)),
                         data: items
                     };
                 }
+
             };
 
             table = new Tabulator(container, Object.assign({}, defaultOptions, customOptions || {}));

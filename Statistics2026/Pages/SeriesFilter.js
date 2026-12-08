@@ -32,6 +32,7 @@ define([
                 tableOptions: {
                     paginationSize: 25,
                     paginationSizeSelector: [5, 10, 25, 50, 100, 250],
+                    paginationCounter: "rows",
                     maxHeight: '380px'
                 }
             }, options);
