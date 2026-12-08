@@ -339,7 +339,7 @@ namespace Statistics2026.Responses
         }
 
         // if isEpisode is null its a series item, true its an episode item, false movie
-        public static async Task<MediaItemResponse?> CreateFromStatementRowAsync( User? user, IResultSet row, bool? isEpisode, string isoCode, EmbyInterfaces? embyInterfaces, Statistics2026DB db )
+        public static async Task<MediaItemResponse?> CreateFromStatementRowAsync( User? user, IResultSet row, bool allowEmptyParent, bool? isEpisode, string isoCode, EmbyInterfaces? embyInterfaces, Statistics2026DB db )
         {
             if( embyInterfaces == null )
                 return null;
@@ -361,7 +361,6 @@ namespace Statistics2026.Responses
             string itemId = row.GetString( col++ ); // blank for missing
             string itemImageUrl = row.GetString( col++ ); // blank for missing
             string validation = row.GetString( (int)EMediaTableResponseColumns.eValidation );  // blank for missing none 
-
             var retVal = new MediaItemResponse();
             retVal.DisplayName = new SortByText( title );
             retVal.PremiereDate = ( premiereDate == DateTimeOffset.MinValue ) ? string.Empty : premiereDate.ToTZShortString( true, true );
@@ -371,7 +370,7 @@ namespace Statistics2026.Responses
             retVal.SubtitleCodec = subtitleCodec;
             retVal.Codec = codec;
             retVal.DolbyVisionProfile = dolbyVisionProfile;
-            retVal.Validation = validation;
+            retVal.Validation = validation ?? string.Empty;
             if( retVal.Codec.IsNullOrEmpty() || ( retVal.Codec != "hevc" && retVal.Codec != "av1" ) )
                 retVal.DolbyVisionProfile = string.Empty;
             retVal.ServerLocation = new SortByText( serverLocation );
@@ -386,7 +385,7 @@ namespace Statistics2026.Responses
 
             if( parentInfo == null || parentInfo.Count == 0 )
             {
-                if( isEpisode != null )
+                if( !allowEmptyParent )
                     return null;
             }
             if( isEpisode != null )

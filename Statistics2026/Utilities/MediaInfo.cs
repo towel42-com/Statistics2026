@@ -6,8 +6,9 @@ using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Providers;
+using ServiceStack;
+using ServiceStack.Text;
 using System.Collections.Concurrent;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
@@ -44,7 +45,6 @@ namespace Statistics2026.Utilities
         {
             sMediaInfoCache.Clear();
             DateCacheCreated = null;
-
         }
 
         private static void SetCachedValue( MediaInfo mediaInfo )
@@ -89,8 +89,8 @@ namespace Statistics2026.Utilities
             if( minimalOnly || ( !minimalOnly && !cachedValue.IsMinimal ) )
                 return cachedValue;
 
-            string json = JsonSerializer.Serialize( cachedValue );
-            MediaInfo? copy = JsonSerializer.Deserialize<MediaInfo>( json );
+            string json = System.Text.Json.JsonSerializer.Serialize( cachedValue );
+            MediaInfo? copy = System.Text.Json.JsonSerializer.Deserialize<MediaInfo>( json );
             if( copy == null )
                 throw new Exception( "Problem deserializing" );
             copy.IsMinimal = false;
@@ -160,15 +160,15 @@ namespace Statistics2026.Utilities
             {
                 retVal.ListDisplayName = retVal.PrimaryName;
             }
-            retVal.aOK = !retVal.ItemId.IsNullOrEmpty() && ( retVal.RunTimeTicks != 0 );
+            retVal.aOK = !string.IsNullOrWhiteSpace( retVal.ItemId ) && ( retVal.RunTimeTicks != 0 );
 
             SetCachedValue( retVal );
 
             if( minimalOnly )
                 return retVal;
 
-            string json = JsonSerializer.Serialize( retVal );
-            MediaInfo? copy = JsonSerializer.Deserialize<MediaInfo>( json );
+            string json = System.Text.Json.JsonSerializer.Serialize( retVal );
+            MediaInfo? copy = System.Text.Json.JsonSerializer.Deserialize<MediaInfo>( json );
             if( copy == null )
                 throw new Exception( "Problem deserializing" );
             return copy;
@@ -246,7 +246,7 @@ namespace Statistics2026.Utilities
             retVal.TotalBitrate = video!.TotalBitrate;
             retVal.DateAdded = video!.DateCreated;
 
-            retVal.aOK = !retVal.ItemId.IsNullOrEmpty() && ( retVal.RunTimeTicks != 0 );
+            retVal.aOK = !string.IsNullOrWhiteSpace( retVal.ItemId ) && ( retVal.RunTimeTicks != 0 );
             SetCachedValue( retVal );
             return retVal;
         }
@@ -313,24 +313,10 @@ namespace Statistics2026.Utilities
                 return string.Empty;
         }
 
-        public static bool isTVSpecial<T>( T? item ) where T : class
-        {
-            if( item == null )
-                return false;
-
-            (int? SortParent, int? Parent) indices = item switch
-            {
-                RemoteSearchResult result => (SortParent: result.SortParentIndexNumber, Parent: result.ParentIndexNumber),
-                Episode episode => (SortParent: episode.SortParentIndexNumber, Parent: episode.ParentIndexNumber),
-                _ => (SortParent: (int?)0, Parent: (int?)0)
-            };
-
-            return ( ( ( indices.SortParent ?? -1 ) == 0 ) || ( ( indices.Parent ?? -1 ) == 0 ) );
-        }
 
         public static bool isTVSpecial( RemoteSearchResult result )
         {
-            return isTVSpecial( result );
+            return ( result.SortParentIndexNumber ?? result.ParentIndexNumber ) == 0;
         }
 
         private static readonly HashSet<string> sExtraFolderNames = new HashSet<string>( StringComparer.OrdinalIgnoreCase )
@@ -356,7 +342,10 @@ namespace Statistics2026.Utilities
             if( video is not Episode episode )
                 return false;
 
-            if( isTVSpecial( episode ) || ( episode.ExtraType != null ) )
+            if( ( episode.SortParentIndexNumber ?? episode.ParentIndexNumber ?? -1 ) == 0 )
+                return true;
+
+            if( ( episode.ExtraType != null ) )
                 return true;
 
             if( string.IsNullOrEmpty( video.Path ) )
@@ -414,7 +403,7 @@ namespace Statistics2026.Utilities
 
         public static string GetDisplayName( string primaryName, string secondaryName, int season, int episode )
         {
-            if( ( season >= 0 ) && ( episode >= 0 ) && !secondaryName.IsNullOrEmpty() )
+            if( ( season >= 0 ) && ( episode >= 0 ) && !string.IsNullOrWhiteSpace( secondaryName ) )
                 return $"{primaryName} - S{season:D2}E{episode:D2} - {secondaryName}";
             return primaryName;
         }
@@ -474,7 +463,7 @@ namespace Statistics2026.Utilities
                 return Constants.UnknownDolbyProfile;
 
             string codec = mediaStream.Codec.ToUpper();
-            if( codec.IsNullOrEmpty() || codec.IsWhiteSpace() )
+            if( string.IsNullOrWhiteSpace( codec ) )
                 return Constants.MissingVideoStream;
 
             if( codec != Constants.HEVC && codec != Constants.AV1 )
@@ -490,7 +479,7 @@ namespace Statistics2026.Utilities
                 return (Constants.MissingSubtitleStream, false);
 
             string codec = mediaStream.Codec.ToUpper();
-            if( codec.IsNullOrEmpty() || codec.IsWhiteSpace() )
+            if( string.IsNullOrWhiteSpace( codec ) )
                 return (Constants.MissingSubtitleStream, false);
 
             return (codec, !mediaStream.IsTextSubtitleStream);
@@ -591,13 +580,26 @@ namespace Statistics2026.Utilities
             return (season.Value, episodes);
         }
 
-        static private (string terse, string verbose) ValidateSeasonAndEpisode( Episode? episode )
+        static private (string html, string verbose) ValidateSeasonAndEpisode( Episode? episode )
         {
             if( episode == null )
                 return (string.Empty, string.Empty);
 
             (int season, List<int> episodes)? fromNFO = null;
             (int season, List<int> episodes)? fromFileName = null;
+            (int season, List<int> episodes) inDB = (episode.ParentIndexNumber ?? 0, new List<int>());
+
+            if( episode.IndexNumber != null )
+            {
+                inDB.episodes.Add( episode.IndexNumber.Value );
+                if( episode.IndexNumberEnd != null )
+                {
+                    for( int ii = episode.IndexNumber.Value + 1; ii <= episode.IndexNumberEnd.Value; ++ii )
+                    {
+                        inDB.episodes.Add( ii );
+                    }
+                }
+            }
 
             try
             {
@@ -608,36 +610,61 @@ namespace Statistics2026.Utilities
             {
             }
 
-            string terse = string.Empty;
+            List<string> htmlList = [];
             string verbose = string.Empty;
             if( fromNFO == null && fromFileName != null )
             {
-                terse = "Invalid or Missing NFO";
+                htmlList.Add( "Invalid or Missing NFO" );
                 verbose = $"Unable to parse season and episode information for '{episode.Name}' from NFO.";
             }
             else if( fromNFO != null && fromFileName == null )
             {
-                terse = "Invalid Filename";
+                htmlList.Add( "Invalid Filename" );
                 verbose = $"Unable to parse season and episode information for '{episode.Name}' from filename.";
             }
             else if( fromNFO != null && fromFileName != null )
             {
-                if( fromNFO!.Value.season != fromFileName!.Value.season )
+                void compareData( (int season, List<int> episodes) lhs, string lhsName, (int season, List<int> episodes) rhs, string rhsName, ref List<string> htmlList, ref List<string> verboseList )
                 {
-                    terse = "Season mismatch between NFO and Filename. ";
-                    verbose += $"Season mismatch for episode '{episode.Name}': NFO season {fromNFO.Value.season}, filename season {fromFileName.Value.season}. ";
+                    string verbose = string.Empty;
+                    if( lhs.season != rhs.season )
+                    {
+                        htmlList.Add( $"Season mismatch between {lhsName}: [{lhs.season}] and {rhsName}: [{rhs.season}]. " );
+                        verbose += $"Season mismatch for episode '{episode.Name}': {lhsName} season {lhs.season}, {rhsName} season {rhs.season}. ";
+                    }
+                    lhs.episodes.Sort();
+                    rhs.episodes.Sort();
+                    if( lhs.episodes.Count != rhs.episodes.Count || !lhs.episodes.SequenceEqual( rhs.episodes ) )
+                    {
+                        string lhsEpisodes = string.Join( ", ", lhs.episodes );
+                        string rhsEpisodes = string.Join( ", ", rhs.episodes );
+                        htmlList.Add( $"Episodes are different: {lhsName}: [{lhsEpisodes}] {rhsName}: [{rhsEpisodes}]" );
+                        verbose += $"Episode mismatch for episode '{episode.Name}': {lhsName} episodes [{lhsEpisodes}], {rhsName} episodes [{rhsEpisodes}].";
+                    }
+
+                    if( !string.IsNullOrWhiteSpace( verbose ) )
+                        verboseList.Add( verbose );
                 }
-                fromNFO.Value.episodes.Sort();
-                fromFileName.Value.episodes.Sort();
-                if( fromNFO.Value.episodes.Count != fromFileName.Value.episodes.Count || !fromNFO.Value.episodes.SequenceEqual( fromFileName.Value.episodes ) )
-                {
-                    string nfoEpisodes = string.Join( ", ", fromNFO.Value.episodes );
-                    string fileNameEpisodes = string.Join( ", ", fromFileName.Value.episodes );
-                    terse += $"Episodes are different: NFO: [{nfoEpisodes}] FileName: [{fileNameEpisodes}]";
-                    verbose += $"Episode mismatch for episode '{episode.Name}': NFO episodes [{nfoEpisodes}], filename episodes [{fileNameEpisodes}].";
-                }
+
+                List<string> verboseList = [];
+                compareData( fromNFO.Value, "NFO", fromFileName.Value, "FileName", ref htmlList, ref verboseList );
+                compareData( fromNFO.Value, "NFO", inDB, "DB", ref htmlList, ref verboseList );
+                compareData( fromFileName.Value, "FileName", inDB, "DB", ref htmlList, ref verboseList );
+
+                verbose = verboseList.Join( ", " );
             }
-            return (terse, verbose);
+
+            string html = string.Empty;
+            if ( htmlList.Count > 0 )
+            {
+                html = "<ul>";
+                foreach( string curr in htmlList )
+                {
+                    html += $"<li>{curr}</li>";
+                }
+                html += "</ul>";
+            }
+            return (html, verbose);
         }
 
         public int? PlayCount { get; set; }
