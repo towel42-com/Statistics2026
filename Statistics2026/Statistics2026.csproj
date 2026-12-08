@@ -46,6 +46,10 @@
 		<Exec Command="call $(InstallAndLaunchPath) -Build -TargetPath &quot;$(TargetPath)&quot; -EmbyRoot $(EmbyServerRoot)" />
 	</Target>
 
+    <Target Name="CheckJavaScript" BeforeTargets="PostBuild">
+        <Exec Command="tsc --noEmit --pretty false" WorkingDirectory="$(ProjectDir)" />
+    </Target>
+
 	<PropertyGroup>
 		<TargetLaunchDependsOn>$(TargetLaunchDependsOn);DetermineEmbyRoot</TargetLaunchDependsOn>
 	</PropertyGroup>

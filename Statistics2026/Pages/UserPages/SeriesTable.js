@@ -18,6 +18,7 @@
         const lastRunArray = ["MediaAnalysis", "SeriesAnalysis"];
 
         return function (view, params) {
+            /** @type {any} */
             let table = null;
 
             view.addEventListener('viewshow', async function (e) {
@@ -57,6 +58,8 @@
                         field: "DisplayName.SortBy",
                         sorter: "string",
                         hozAlign: "left",
+                        headerSort: true,
+                        variableHeight: false,
                         headerFilter: "input",
                         headerFilterPlaceholder: "Filter Series...",
                         tooltip: Helpers.createTextTooltip("DisplayName"),
@@ -70,6 +73,8 @@
                         field: "PremiereDate",
                         sorter: "date",
                         hozAlign: "left",
+                        headerSort: true,
+                        variableHeight: false,
                         tooltip: Helpers.createTextTooltip("PremiereDate"),
                         formatter: function (cell) {
                             return cell.getRow().getData().PremiereDate || "";
@@ -80,6 +85,8 @@
                         field: "CollectedInfoEp",
                         sorter: "number",
                         hozAlign: "left",
+                        headerSort: true,
+                        variableHeight: false,
                         tooltip: Helpers.createTextTooltip("Extra"),
                         formatter: function (cell) {
                             return cell.getRow().getData().Extra || "";
@@ -90,6 +97,8 @@
                         field: "CollectedInfoSp",
                         sorter: "number",
                         hozAlign: "left",
+                        headerSort: true,
+                        variableHeight: false,
                         tooltip: Helpers.createTextTooltip("Extra2"),
                         formatter: function (cell) {
                             return cell.getRow().getData().Extra2 || "";

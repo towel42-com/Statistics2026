@@ -5,16 +5,48 @@ define([
     'use strict';
 
     class SearchLocations {
+        /**
+         * @param {HTMLElement | Element} view
+         * @param {string | HTMLElement | Element | null} container
+         * @param {{
+         *   settingsKey?: string,
+         *   isUserConfig?: boolean,
+         *   label?: string,
+         *   description?: string,
+         *   helpTitle?: string,
+         *   helpText?: string,
+         *   rows?: number,
+         *   debounceDelay?: number,
+         *   onLoad?: ((view: HTMLElement | Element, params: any) => any) | null,
+         *   onSave?: ((searchUrls: string[]) => any) | null
+         * }} [options]
+         */
         constructor(view, container, options = {}) {
             this.view = view;
-            this.container = typeof container === 'string'
-                ? this.view.querySelector(container)
-                : container;
+            this.container = /** @type {HTMLElement | null} */ (
+                typeof container === 'string'
+                    ? this.view.querySelector(container)
+                    : container
+            );
 
             if (!this.container) {
                 throw new Error('SearchLocations: Container element not found.');
             }
 
+            /**
+             * @type {{
+             *   settingsKey: string,
+             *   isUserConfig: boolean,
+             *   label: string,
+             *   description: string,
+             *   helpTitle: string,
+             *   helpText: string,
+             *   rows: number,
+             *   debounceDelay: number,
+             *   onLoad: ((view: HTMLElement | Element, params: any) => any) | null,
+             *   onSave: ((searchUrls: string[]) => any) | null
+             * }}
+             */
             this.options = Object.assign({
                 settingsKey: 'mediaSettings',
                 isUserConfig: false,
@@ -24,12 +56,21 @@ define([
                 helpText: 'URLs to the search location for missing videos ie "https://www.google.com/search?q="',
                 rows: 6,
                 debounceDelay: 1000,
-                onLoad: null,
-                onSave: null
+                onLoad: /** @type {((view: HTMLElement | Element, params: any) => any) | null} */ (null),
+                onSave: /** @type {((searchUrls: string[]) => any) | null} */ (null)
             }, options);
 
-            this.saveTimeout = null;
-            this.fadeTimeout = null;
+            /** @type {ReturnType<typeof setTimeout> | undefined} */
+            this.saveTimeout = undefined;
+            /** @type {ReturnType<typeof setTimeout> | undefined} */
+            this.fadeTimeout = undefined;
+
+            /** @type {HTMLTextAreaElement | null} */
+            this.textareaEl = null;
+            /** @type {HTMLElement | null} */
+            this.helpIconEl = null;
+            /** @type {HTMLElement | null} */
+            this.statusEl = null;
 
             this.handleInput = this.handleInput.bind(this);
             this.handleBlur = this.handleBlur.bind(this);
@@ -41,6 +82,10 @@ define([
         }
 
         render() {
+            if (!this.container) {
+                return;
+            }
+
             this.container.innerHTML = `
                 <div class="textareaContainer filterContainer" style="margin-top: 2em; display: inline-flex; flex-direction: column; align-items: center;">
                     <label for="searchLocations" style="margin-bottom: 8px; text-align: center; width: 100%;">
@@ -59,9 +104,19 @@ define([
         }
 
         cacheElements() {
-            this.textareaEl = this.container.querySelector('#searchLocations');
-            this.helpIconEl = this.container.querySelector('#searchLocationsHelp');
-            this.statusEl = this.container.querySelector('#searchLocationsAutosaveStatus');
+            if (!this.container) {
+                return;
+            }
+
+            this.textareaEl = /** @type {HTMLTextAreaElement | null} */ (
+                this.container.querySelector('#searchLocations')
+            );
+            this.helpIconEl = /** @type {HTMLElement | null} */ (
+                this.container.querySelector('#searchLocationsHelp')
+            );
+            this.statusEl = /** @type {HTMLElement | null} */ (
+                this.container.querySelector('#searchLocationsAutosaveStatus')
+            );
         }
 
         bindEvents() {
@@ -85,14 +140,18 @@ define([
                 this.statusEl.style.opacity = '1';
             }
 
-            clearTimeout(this.saveTimeout);
+            if (this.saveTimeout !== undefined) {
+                clearTimeout(this.saveTimeout);
+            }
             this.saveTimeout = setTimeout(() => {
                 this.save();
             }, this.options.debounceDelay);
         }
 
         handleBlur() {
-            clearTimeout(this.saveTimeout);
+            if (this.saveTimeout !== undefined) {
+                clearTimeout(this.saveTimeout);
+            }
             this.save();
         }
 
@@ -107,18 +166,26 @@ define([
                 .filter(line => line.length > 0);
         }
 
+        /**
+         * @param {string[]} values
+         */
         setValues(values) {
             if (this.textareaEl) {
                 this.textareaEl.value = Array.isArray(values) ? values.join('\n') : '';
             }
         }
 
+        /**
+         * @param {HTMLElement | Element} [view]
+         * @param {any} [params]
+         */
         loadPage(view, params) {
             const targetView = view || this.view;
             const settingsKey = this.options.settingsKey;
+            const onLoad = this.options.onLoad;
 
-            if (typeof this.options.onLoad === 'function') {
-                return Promise.resolve(this.options.onLoad(targetView, params)).then((values) => {
+            if (typeof onLoad === 'function') {
+                return Promise.resolve(onLoad(targetView, params)).then((values) => {
                     if (Array.isArray(values)) {
                         this.setValues(values);
                     }
@@ -128,7 +195,9 @@ define([
             if (this.options.isUserConfig) {
                 return Helpers.getUserPluginConfig().then((config) => {
                     const searchLocations = (config && config[settingsKey] && config[settingsKey].searchLocations) || [];
-                    const inputEl = targetView.querySelector('#searchLocations');
+                    const inputEl = /** @type {HTMLTextAreaElement | null} */ (
+                        targetView.querySelector('#searchLocations')
+                    );
                     if (inputEl) {
                         inputEl.value = searchLocations.join('\n');
                     }
@@ -137,13 +206,18 @@ define([
 
             return Helpers.getUserPluginConfig().then((config) => {
                 const searchLocations = (config && config[settingsKey] && config[settingsKey].searchLocations) || [];
-                const inputEl = targetView.querySelector('#searchLocations');
+                const inputEl = /** @type {HTMLTextAreaElement | null} */ (
+                    targetView.querySelector('#searchLocations')
+                );
                 if (inputEl) {
                     inputEl.value = searchLocations.join('\n');
                 }
             });
         }
 
+        /**
+         * @param {any} [params]
+         */
         load(params) {
             return this.loadPage(this.view, params);
         }
@@ -163,7 +237,9 @@ define([
                     this.statusEl.textContent = 'Saved';
                     this.statusEl.style.color = '#52b788';
 
-                    clearTimeout(this.fadeTimeout);
+                    if (this.fadeTimeout !== undefined) {
+                        clearTimeout(this.fadeTimeout);
+                    }
                     this.fadeTimeout = setTimeout(() => {
                         if (this.statusEl) {
                             this.statusEl.style.opacity = '0';
@@ -172,15 +248,16 @@ define([
                 }
             };
 
-            if (typeof this.options.onSave === 'function') {
-                return Promise.resolve(this.options.onSave(searchUrls)).then(onSaveComplete);
+            const onSave = this.options.onSave;
+            if (typeof onSave === 'function') {
+                return Promise.resolve(onSave(searchUrls)).then(onSaveComplete);
             }
 
             if (this.options.isUserConfig) {
                 return Helpers.getUserPluginConfig().then((config) => {
                     config[settingsKey] = config[settingsKey] || {};
                     config[settingsKey].searchLocations = searchUrls;
-                    return Helpers.saveUserPluginConfig(config);
+                    return Helpers.updateUserPluginConfiguration(config);
                 }).then(onSaveComplete);
             }
 
@@ -190,15 +267,19 @@ define([
                 return Helpers.updateUserPluginConfiguration(config);
             }).then((result) => {
                 onSaveComplete();
-                if (typeof Dashboard !== 'undefined' && Dashboard.processPluginConfigurationUpdateResult) {
-                    Dashboard.processPluginConfigurationUpdateResult(result);
+                if (typeof Dashboard !== 'undefined' && /** @type {any} */ (Dashboard).processPluginConfigurationUpdateResult) {
+                    /** @type {any} */ (Dashboard).processPluginConfigurationUpdateResult(result);
                 }
             });
         }
 
         destroy() {
-            clearTimeout(this.saveTimeout);
-            clearTimeout(this.fadeTimeout);
+            if (this.saveTimeout !== undefined) {
+                clearTimeout(this.saveTimeout);
+            }
+            if (this.fadeTimeout !== undefined) {
+                clearTimeout(this.fadeTimeout);
+            }
 
             if (this.textareaEl) {
                 this.textareaEl.removeEventListener('input', this.handleInput);
@@ -208,7 +289,9 @@ define([
                 this.helpIconEl.removeEventListener('click', this.handleHelpClick);
             }
 
-            this.container.innerHTML = '';
+            if (this.container) {
+                this.container.innerHTML = '';
+            }
         }
     }
 

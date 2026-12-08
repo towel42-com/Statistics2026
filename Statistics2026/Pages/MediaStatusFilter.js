@@ -5,24 +5,51 @@ define([
     'use strict';
 
     class MediaStatusFilter {
+        /**
+         * @param {HTMLElement | Element} view
+         * @param {string | HTMLElement | Element | null} container
+         * @param {{
+         *   baseId?: string,
+         *   filterId?: string,
+         *   mediaLabel?: string,
+         *   defaultFilter?: string,
+         *   isSystemDefault?: boolean,
+         *   onChange?: ((value: string, flags: { showAll: boolean, showOnServer: boolean, showMissing: boolean, systemDefaultTable: boolean }) => void) | null
+         * }} [options]
+         */
         constructor(view, container, options = {}) {
             this.view = view;
-            this.container = typeof container === 'string'
-                ? this.view.querySelector(container)
-                : container;
+            this.container = /** @type {HTMLElement | null} */ (
+                typeof container === 'string'
+                    ? this.view.querySelector(container)
+                    : container
+            );
 
             if (!this.container) {
                 throw new Error('MediaStatusFilter: Container element not found.');
             }
 
+            /**
+             * @type {{
+             *   baseId: string,
+             *   filterId: string,
+             *   mediaLabel: string,
+             *   defaultFilter: string,
+             *   isSystemDefault: boolean,
+             *   onChange: ((value: string, flags: { showAll: boolean, showOnServer: boolean, showMissing: boolean, systemDefaultTable: boolean }) => void) | null
+             * }}
+             */
             this.options = Object.assign({
                 baseId: 'media_results',
                 filterId: 'mediaDisplay',
                 mediaLabel: 'Media',
                 defaultFilter: 'All',
                 isSystemDefault: false,
-                onChange: null
+                onChange: /** @type {((value: string, flags: { showAll: boolean, showOnServer: boolean, showMissing: boolean, systemDefaultTable: boolean }) => void) | null} */ (null)
             }, options);
+
+            /** @type {HTMLInputElement[]} */
+            this.radios = [];
 
             this.handleRadioChange = this.handleRadioChange.bind(this);
 
@@ -32,6 +59,10 @@ define([
         }
 
         render() {
+            if (!this.container) {
+                return;
+            }
+
             const filterName = this.options.filterId;
             const mediaLabel = this.options.mediaLabel;
 
@@ -54,17 +85,37 @@ define([
         }
 
         cacheElements() {
-            this.radios = Array.from(this.container.querySelectorAll(`input[name="${this.options.filterId}"]`));
+            if (!this.container) {
+                this.radios = [];
+                return;
+            }
+
+            this.radios = /** @type {HTMLInputElement[]} */ (
+                Array.from(this.container.querySelectorAll(`input[name="${this.options.filterId}"]`))
+            );
         }
 
         bindEvents() {
             for (let ii = 0; ii < this.radios.length; ii++) {
-                this.radios[ii].addEventListener('change', this.handleRadioChange);
+                const radio = this.radios[ii];
+                if (radio) {
+                    radio.addEventListener('change', this.handleRadioChange);
+                }
             }
         }
 
+        /**
+         * @param {string} value
+         * @returns {boolean}
+         */
         setValue(value) {
-            const targetRadio = this.container.querySelector(`input[name="${this.options.filterId}"][value="${value}"]`);
+            if (!this.container) {
+                return false;
+            }
+
+            const targetRadio = /** @type {HTMLInputElement | null} */ (
+                this.container.querySelector(`input[name="${this.options.filterId}"][value="${value}"]`)
+            );
             if (targetRadio) {
                 targetRadio.checked = true;
                 return true;
@@ -72,18 +123,30 @@ define([
             return false;
         }
 
+        /**
+         * @returns {string}
+         */
         getValue() {
-            const checkedRadio = this.container.querySelector(`input[name="${this.options.filterId}"]:checked`);
+            if (!this.container) {
+                return this.options.defaultFilter;
+            }
+
+            const checkedRadio = /** @type {HTMLInputElement | null} */ (
+                this.container.querySelector(`input[name="${this.options.filterId}"]:checked`)
+            );
             return checkedRadio ? checkedRadio.value : this.options.defaultFilter;
         }
 
+        /**
+         * @param {Record<string, any> | null | undefined} config
+         */
         applyConfig(config) {
             let found = false;
-            const entries = (config && config.TableSortEntries) || [];
+            const entries = (config && Array.isArray(config.TableSortEntries)) ? config.TableSortEntries : [];
 
             for (let ii = 0; ii < entries.length; ii++) {
                 const entry = entries[ii];
-                if (entry.TableId == this.options.baseId) {
+                if (entry && entry.TableId == this.options.baseId) {
                     if (entry.ExtraFilter != null && entry.ExtraFilter !== '') {
                         found = this.setValue(entry.ExtraFilter);
                     }
@@ -107,6 +170,7 @@ define([
 
         getExtraQueryParams() {
             const flags = this.getFilterFlags();
+            /** @type {Record<string, boolean>} */
             const queryParams = {};
             if (flags.showOnServer) {
                 queryParams.ShowOnServer = true;
@@ -118,16 +182,22 @@ define([
             return queryParams;
         }
 
+        /**
+         * @param {Event} e
+         */
         handleRadioChange(e) {
-            const selectedValue = e.target.value;
+            const inputEl = /** @type {HTMLInputElement | null} */ (e.target);
+            const selectedValue = inputEl ? inputEl.value : this.getValue();
 
             Helpers.getUserPluginConfig().then((config) => {
-                config.TableSortEntries = config.TableSortEntries || [];
+                if (!Array.isArray(config.TableSortEntries)) {
+                    config.TableSortEntries = [];
+                }
                 let found = false;
 
                 for (let ii = 0; ii < config.TableSortEntries.length; ii++) {
                     const entry = config.TableSortEntries[ii];
-                    if (entry.TableId == this.options.baseId) {
+                    if (entry && entry.TableId == this.options.baseId) {
                         entry.ExtraFilter = selectedValue;
                         found = true;
                         break;
@@ -144,17 +214,23 @@ define([
                 Helpers.updateUserPluginConfiguration(config);
             });
 
-            if (typeof this.options.onChange === 'function') {
-                this.options.onChange(selectedValue, this.getFilterFlags());
+            const onChange = this.options.onChange;
+            if (typeof onChange === 'function') {
+                onChange(selectedValue, this.getFilterFlags());
             }
         }
 
         destroy() {
             for (let ii = 0; ii < this.radios.length; ii++) {
-                this.radios[ii].removeEventListener('change', this.handleRadioChange);
+                const radio = this.radios[ii];
+                if (radio) {
+                    radio.removeEventListener('change', this.handleRadioChange);
+                }
             }
             this.radios = [];
-            this.container.innerHTML = '';
+            if (this.container) {
+                this.container.innerHTML = '';
+            }
         }
     }
 

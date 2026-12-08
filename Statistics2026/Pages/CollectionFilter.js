@@ -7,21 +7,29 @@ define([
     'use strict';
 
     class CollectionFilter {
+        /**
+         * @param {HTMLElement | Element} view
+         * @param {string | HTMLElement | Element | null} container
+         * @param {Record<string, any>} [options]
+         */
         constructor(view, container, options = {}) {
             this.view = view;
-            this.container = typeof container === 'string'
-                ? this.view.querySelector(container)
-                : container;
+            this.container = /** @type {HTMLElement | null} */ (
+                typeof container === 'string'
+                    ? this.view.querySelector(container)
+                    : container
+            );
 
             if (!this.container) {
                 throw new Error('CollectionFilter: Container element not found.');
             }
 
+            /** @type {Record<string, any>} */
             this.options = Object.assign({
                 isGlobalFilter: true,
                 systemDefaultsLabel: 'Use system defaults',
                 useSystemDefaults: false,
-                onSystemDefaultsChanged: null,
+                onSystemDefaultsChanged: /** @type {((val: boolean) => void) | null} */ (null),
                 label: 'Missing Movies and Collection Filter (Regular Expressions, one per line):',
                 description: 'Enter each regex on a new line.',
                 helpTitle: 'Collection Filter',
@@ -30,9 +38,23 @@ define([
                 debounceDelay: 1000
             }, options);
 
+            /** @type {boolean} */
             this.useSystemDefaults = !!this.options.useSystemDefaults;
-            this.saveTimeout = null;
-            this.fadeTimeout = null;
+            /** @type {ReturnType<typeof setTimeout> | undefined} */
+            this.saveTimeout = undefined;
+            /** @type {ReturnType<typeof setTimeout> | undefined} */
+            this.fadeTimeout = undefined;
+
+            /** @type {HTMLInputElement | null} */
+            this.systemDefaultsCheckbox = null;
+            /** @type {HTMLElement | null} */
+            this.bodyEl = null;
+            /** @type {HTMLTextAreaElement | null} */
+            this.textareaEl = null;
+            /** @type {HTMLElement | null} */
+            this.helpIconEl = null;
+            /** @type {HTMLElement | null} */
+            this.statusEl = null;
 
             this.handleInput = this.handleInput.bind(this);
             this.handleBlur = this.handleBlur.bind(this);
@@ -56,6 +78,10 @@ define([
                     </div>
                 `;
 
+            if (!this.container) {
+                return;
+            }
+
             this.container.innerHTML = `
                 ${systemDefaultsHtml}
                 <div class="textareaContainer filterContainer collectionfilter-body" style="margin-top: ${this.options.isGlobalFilter ? '2em' : '0.5em'}; display: inline-flex; flex-direction: column; align-items: center;">
@@ -75,11 +101,25 @@ define([
         }
 
         cacheElements() {
-            this.systemDefaultsCheckbox = this.container.querySelector('.collectionfilter-systemdefaults');
-            this.bodyEl = this.container.querySelector('.collectionfilter-body');
-            this.textareaEl = this.container.querySelector('#collectionFilterList');
-            this.helpIconEl = this.container.querySelector('#collectionFilterHelp');
-            this.statusEl = this.container.querySelector('#collectionAutosaveStatus');
+            if (!this.container) {
+                return;
+            }
+
+            this.systemDefaultsCheckbox = /** @type {HTMLInputElement | null} */ (
+                this.container.querySelector('.collectionfilter-systemdefaults')
+            );
+            this.bodyEl = /** @type {HTMLElement | null} */ (
+                this.container.querySelector('.collectionfilter-body')
+            );
+            this.textareaEl = /** @type {HTMLTextAreaElement | null} */ (
+                this.container.querySelector('#collectionFilterList')
+            );
+            this.helpIconEl = /** @type {HTMLElement | null} */ (
+                this.container.querySelector('#collectionFilterHelp')
+            );
+            this.statusEl = /** @type {HTMLElement | null} */ (
+                this.container.querySelector('#collectionAutosaveStatus')
+            );
         }
 
         bindEvents() {
@@ -95,6 +135,9 @@ define([
             }
         }
 
+        /**
+         * @param {boolean} value
+         */
         setUseSystemDefaults(value) {
             this.useSystemDefaults = !!value;
             if (this.systemDefaultsCheckbox) {
@@ -116,14 +159,16 @@ define([
         }
 
         handleSystemDefaultsChange() {
-            const checked = !!(this.systemDefaultsCheckbox && this.systemDefaultsCheckbox.checked);
+            const checked = Boolean(this.systemDefaultsCheckbox?.checked);
             this.setUseSystemDefaults(checked);
 
-            if (typeof this.options.onSystemDefaultsChanged === 'function') {
+            if (this.options && typeof this.options.onSystemDefaultsChanged === 'function') {
                 this.options.onSystemDefaultsChanged(this.useSystemDefaults);
             }
 
-            clearTimeout(this.saveTimeout);
+            if (this.saveTimeout !== undefined) {
+                clearTimeout(this.saveTimeout);
+            }
             this.save();
         }
 
@@ -138,14 +183,18 @@ define([
                 this.statusEl.style.opacity = '1';
             }
 
-            clearTimeout(this.saveTimeout);
+            if (this.saveTimeout !== undefined) {
+                clearTimeout(this.saveTimeout);
+            }
             this.saveTimeout = setTimeout(() => {
                 this.save();
             }, this.options.debounceDelay);
         }
 
         handleBlur() {
-            clearTimeout(this.saveTimeout);
+            if (this.saveTimeout !== undefined) {
+                clearTimeout(this.saveTimeout);
+            }
             this.save();
         }
 
@@ -160,12 +209,18 @@ define([
                 .filter(line => line.length > 0);
         }
 
+        /**
+         * @param {string[]} values
+         */
         setValues(values) {
             if (this.textareaEl) {
                 this.textareaEl.value = Array.isArray(values) ? values.join('\n') : '';
             }
         }
 
+        /**
+         * @param {HTMLElement | Element} [view]
+         */
         loadPage(view) {
             const targetView = view || this.view;
 
@@ -174,7 +229,9 @@ define([
                 const reportSettings = (config && config.reportSettings) || {};
                 const collectionFilters = movieSettings.CollectionFiltersForMissingMovies || [];
 
-                const inputEl = targetView.querySelector('#collectionFilterList');
+                const inputEl = /** @type {HTMLTextAreaElement | null} */ (
+                    targetView.querySelector('#collectionFilterList')
+                );
                 if (inputEl) {
                     inputEl.value = collectionFilters.join('\n');
                 }
@@ -203,7 +260,9 @@ define([
                     this.statusEl.textContent = 'Saved';
                     this.statusEl.style.color = '#52b788';
 
-                    clearTimeout(this.fadeTimeout);
+                    if (this.fadeTimeout !== undefined) {
+                        clearTimeout(this.fadeTimeout);
+                    }
                     this.fadeTimeout = setTimeout(() => {
                         if (this.statusEl) {
                             this.statusEl.style.opacity = '0';
@@ -213,7 +272,9 @@ define([
                 toast('Settings saved');
             };
 
-            let configPromise = this.options.isGlobalFilter ? ApiClient.getPluginConfiguration(Helpers.pluginId) : Helpers.getUserPluginConfig();
+            const configPromise = this.options.isGlobalFilter
+                ? ApiClient.getPluginConfiguration(Helpers.pluginId)
+                : Helpers.getUserPluginConfig();
 
             return configPromise.then((config) => {
                 config.movieSettings = config.movieSettings || {};
@@ -224,7 +285,9 @@ define([
                     config.reportSettings.useServerCollectionFilterDefaults = this.useSystemDefaults;
                 }
 
-                return this.options.isGlobalFilter ? ApiClient.updatePluginConfiguration(Helpers.pluginId, config) : Helpers.updateUserPluginConfiguration(config);
+                return this.options.isGlobalFilter
+                    ? ApiClient.updatePluginConfiguration(Helpers.pluginId, config)
+                    : Helpers.updateUserPluginConfiguration(config);
             })
                 .then(onSaveComplete)
                 .catch((err) => {
@@ -238,8 +301,12 @@ define([
         }
 
         destroy() {
-            clearTimeout(this.saveTimeout);
-            clearTimeout(this.fadeTimeout);
+            if (this.saveTimeout !== undefined) {
+                clearTimeout(this.saveTimeout);
+            }
+            if (this.fadeTimeout !== undefined) {
+                clearTimeout(this.fadeTimeout);
+            }
 
             if (this.systemDefaultsCheckbox) {
                 this.systemDefaultsCheckbox.removeEventListener('change', this.handleSystemDefaultsChange);
@@ -252,7 +319,9 @@ define([
                 this.helpIconEl.removeEventListener('click', this.handleHelpClick);
             }
 
-            this.container.innerHTML = '';
+            if (this.container) {
+                this.container.innerHTML = '';
+            }
         }
     }
 

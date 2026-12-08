@@ -37,7 +37,10 @@
         }
 
         return function (view, params) {
+            /** @type {any} */
             let collectionFilterWidget = null;
+
+            /** @type {any} */
             let searchLocationsWidget = null;
 
             // init code here

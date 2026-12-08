@@ -16,7 +16,10 @@
         let showStreaming = true;
 
         return function (view, params) {
+            /** @type {any} */
             let table = null;
+
+            /** @type {any} */
             let mediaStatusFilterWidget = null;
 
             function ensureMediaStatusFilter() {
@@ -68,13 +71,14 @@
 
             async function getTabulatorColumns() {
                 const flags = ensureMediaStatusFilter().getFilterFlags();
+                const debugEnabled = await Helpers.showDebugInfo();
                 return Helpers.getMediaTabulatorColumns({
                     parentName: 'Series',
                     showOnServer: flags.showOnServer,
                     showMissing: flags.showMissing,
                     showStreaming: showStreaming,
                     isUserBasedTable: false,
-                    showValidation: await Helpers.showDebugInfo()
+                    showValidation: debugEnabled
                 });
             }
 
@@ -94,16 +98,17 @@
                     return;
                 }
 
+                const columns = await getTabulatorColumns();
                 if (!table) {
                     table = Helpers.loadTabulatorTable(
                         view,
                         baseId,
                         baseUrl,
-                        getTabulatorColumns(),
+                        columns,
                         getExtraQueryParams
                     );
                 } else {
-                    table.setColumns(getTabulatorColumns());
+                    table.setColumns(columns);
                     table.setData();
                 }
 

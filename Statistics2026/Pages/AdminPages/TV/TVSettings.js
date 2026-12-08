@@ -38,8 +38,19 @@
             );
         }
 
+        /**
+         * @template {(...args: any[]) => any} T
+         * @param {T} func
+         * @param {number} delay
+         * @returns {(...args: Parameters<T>) => void}
+         */
         function debounce(func, delay) {
             let timeout;
+
+            /**
+             * @this {any}
+             * @param {...Parameters<T>} args
+             */
             return function (...args) {
                 clearTimeout(timeout);
                 timeout = setTimeout(() => func.apply(this, args), delay);
@@ -47,7 +58,9 @@
         }
 
         return function (view, params) {
+            /** @type {any} */
             let seriesFilterWidget = null;
+            /** @type {any} */
             let searchLocationsWidget = null;
 
             // init code here

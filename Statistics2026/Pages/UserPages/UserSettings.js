@@ -1,4 +1,4 @@
-﻿define([
+define([
     'baseView',
     'loading',
     'mainTabsManager',
@@ -16,37 +16,88 @@
     function (BaseView, loading, mainTabsManager, toast, UserPageHelpers, Helpers, SeriesFilter, CollectionFilter) {
         'use strict';
 
+        /**
+         * @param {HTMLElement | Element} view
+         * @param {{ userId?: string } | Record<string, any> | null | undefined} params
+         */
         function loadPage(view, params) {
             Helpers.getUserPluginConfig().then(
                 function (config) {
+                    const userId = params && params.userId;
+                    if (userId) {
+                        ApiClient.getUser(userId).then(function (/** @type {any} */ user) {
+                            const titleEl = view.querySelector("#UserTitle");
+                            if (titleEl && user) {
+                                titleEl.innerHTML = "Report Settings for: " + (user.name || user.Name || "");
+                            }
+                        });
+                    }
 
-                    ApiClient.getUser(params.userId).then(function (user) {
-                        view.querySelector("#UserTitle").innerHTML = "Report Settings for: " + user.name;
-                    });
-                    view.querySelector("#showImages").checked = config.reportSettings.showImages;
+                    const reportSettings = (config && config.reportSettings) || {};
 
-                    view.querySelector("#numFavoriteYears").value = config.reportSettings.numFavoriteYears;
-                    view.querySelector("#numGenresToReport").value = config.reportSettings.numGenresToReport;
-                    view.querySelector("#numLastSeenToReport").value = config.reportSettings.numLastSeenToReport;
-                    view.querySelector("#numWatchedToReport").value = config.reportSettings.numWatchedToReport;
-                    view.querySelector("#numTiedToReport").value = config.reportSettings.numTiedToReport;
+                    const showImagesEl = /** @type {HTMLInputElement | null} */ (view.querySelector("#showImages"));
+                    if (showImagesEl) {
+                        showImagesEl.checked = Boolean(reportSettings.showImages);
+                    }
+
+                    const numFavYearsEl = /** @type {HTMLInputElement | null} */ (view.querySelector("#numFavoriteYears"));
+                    if (numFavYearsEl) {
+                        numFavYearsEl.value = String(reportSettings.numFavoriteYears ?? "");
+                    }
+
+                    const numGenresEl = /** @type {HTMLInputElement | null} */ (view.querySelector("#numGenresToReport"));
+                    if (numGenresEl) {
+                        numGenresEl.value = String(reportSettings.numGenresToReport ?? "");
+                    }
+
+                    const numLastSeenEl = /** @type {HTMLInputElement | null} */ (view.querySelector("#numLastSeenToReport"));
+                    if (numLastSeenEl) {
+                        numLastSeenEl.value = String(reportSettings.numLastSeenToReport ?? "");
+                    }
+
+                    const numWatchedEl = /** @type {HTMLInputElement | null} */ (view.querySelector("#numWatchedToReport"));
+                    if (numWatchedEl) {
+                        numWatchedEl.value = String(reportSettings.numWatchedToReport ?? "");
+                    }
+
+                    const numTiedEl = /** @type {HTMLInputElement | null} */ (view.querySelector("#numTiedToReport"));
+                    if (numTiedEl) {
+                        numTiedEl.value = String(reportSettings.numTiedToReport ?? "");
+                    }
                 }
             );
         }
 
+        /**
+         * @param {(...args: any[]) => any} func
+         * @param {number} delay
+         */
         function debounce(func, delay) {
+            /** @type {ReturnType<typeof setTimeout> | undefined} */
             let timeout;
+            /**
+             * @this {any}
+             * @param {any[]} args
+             */
             return function (...args) {
-                clearTimeout(timeout);
+                if (timeout !== undefined) {
+                    clearTimeout(timeout);
+                }
                 timeout = setTimeout(() => func.apply(this, args), delay);
             };
         }
 
+        /**
+         * @param {HTMLElement} view
+         * @param {{ userId?: string } | Record<string, any> | null | undefined} params
+         */
         return function (view, params) {
+            /** @type {any} */
             let seriesFilterWidget = null;
+            /** @type {any} */
             let collectionFilterWidget = null;
 
-            view.addEventListener('viewshow', async function (e) {
+            view.addEventListener('viewshow', async function () {
                 Helpers.initTabSystem(view, UserPageHelpers.getTabHierarchy, UserPageHelpers.getRelativeTabPageUrl);
 
                 loadPage(view, params);
@@ -66,11 +117,11 @@
                 collectionFilterWidget.load();
             });
 
-            view.addEventListener('viewhide', function (e) {
+            view.addEventListener('viewhide', function () {
 
             });
 
-            view.addEventListener('viewdestroy', function (e) {
+            view.addEventListener('viewdestroy', function () {
                 if (seriesFilterWidget) {
                     seriesFilterWidget.destroy();
                     seriesFilterWidget = null;
@@ -81,99 +132,85 @@
                 }
             });
 
-            view.querySelector("#showImages").addEventListener("click",
-                function () {
+            /**
+             * @param {string} inputId
+             * @param {string} settingKey
+             */
+            function bindNumericSetting(inputId, settingKey) {
+                const inputEl = /** @type {HTMLInputElement | null} */ (view.querySelector("#" + inputId));
+                if (!inputEl) {
+                    return;
+                }
+
+                inputEl.addEventListener("input", function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        config.reportSettings.showImages = view.querySelector("#showImages").checked;
+                        const parsed = parseInt(inputEl.value, 10);
+                        const value = Number.isNaN(parsed) ? 5 : parsed;
+
+                        config.reportSettings = config.reportSettings || {};
+                        config.reportSettings[settingKey] = value;
                         Helpers.updateUserPluginConfiguration(config);
                     });
-                }
-            );
-            view.querySelector("#showImagesHelp").addEventListener("click",
-                function () {
+                });
+            }
+
+            const showImagesEl = /** @type {HTMLInputElement | null} */ (view.querySelector("#showImages"));
+            if (showImagesEl) {
+                showImagesEl.addEventListener("click", function () {
+                    Helpers.getUserPluginConfig().then(function (config) {
+                        config.reportSettings = config.reportSettings || {};
+                        config.reportSettings.showImages = showImagesEl.checked;
+                        Helpers.updateUserPluginConfiguration(config);
+                    });
+                });
+            }
+
+            const showImagesHelpEl = view.querySelector("#showImagesHelp");
+            if (showImagesHelpEl) {
+                showImagesHelpEl.addEventListener("click", function () {
                     Helpers.showInfo("Show Images", "In reports and summaries, show the images along with the titles");
                 });
+            }
 
-            view.querySelector("#numFavoriteYears").addEventListener("input",
-                function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#numFavoriteYears").value);
-                        const value = Number.isNaN(parsed) ? 5 : parsed;
-
-                        config.reportSettings.numFavoriteYears = value;
-                        Helpers.updateUserPluginConfiguration(config);
-                    });
-                }
-            );
-            view.querySelector("#numFavoriteYearsHelp").addEventListener("click",
-                function () {
+            bindNumericSetting("numFavoriteYears", "numFavoriteYears");
+            const numFavoriteYearsHelpEl = view.querySelector("#numFavoriteYearsHelp");
+            if (numFavoriteYearsHelpEl) {
+                numFavoriteYearsHelpEl.addEventListener("click", function () {
                     Helpers.showInfo("Number of Favorite Years", "The default is 5, but when reporting a list of favorite years, how many should be shown?");
                 });
+            }
 
-            view.querySelector("#numGenresToReport").addEventListener("input",
-                function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#numGenresToReport").value);
-                        const value = Number.isNaN(parsed) ? 5 : parsed;
-
-                        config.reportSettings.numGenresToReport = value;
-                        Helpers.updateUserPluginConfiguration(config);
-                    });
-                }
-            );
-            view.querySelector("#numGenresToReportHelp").addEventListener("click",
-                function () {
+            bindNumericSetting("numGenresToReport", "numGenresToReport");
+            const numGenresToReportHelpEl = view.querySelector("#numGenresToReportHelp");
+            if (numGenresToReportHelpEl) {
+                numGenresToReportHelpEl.addEventListener("click", function () {
                     Helpers.showInfo("Number of Genres", "The default is 5, but when reporting a list of genres, how many should be shown?");
                 });
+            }
 
-            view.querySelector("#numLastSeenToReport").addEventListener("input",
-                function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#numLastSeenToReport").value);
-                        const value = Number.isNaN(parsed) ? 5 : parsed;
-
-                        config.reportSettings.numLastSeenToReport = value;
-                        Helpers.updateUserPluginConfiguration(config);
-                    });
-                }
-            );
-            view.querySelector("#numLastSeenToReportHelp").addEventListener("click",
-                function () {
+            bindNumericSetting("numLastSeenToReport", "numLastSeenToReport");
+            const numLastSeenToReportHelpEl = view.querySelector("#numLastSeenToReportHelp");
+            if (numLastSeenToReportHelpEl) {
+                numLastSeenToReportHelpEl.addEventListener("click", function () {
                     Helpers.showInfo("Number of Last Seen", "The default is 5, but when reporting a list of last seen videos, how many should be shown?");
                 });
+            }
 
-            view.querySelector("#numWatchedToReport").addEventListener("input",
-                function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#numWatchedToReport").value);
-                        const value = Number.isNaN(parsed) ? 5 : parsed;
-
-                        config.reportSettings.numWatchedToReport = value;
-                        Helpers.updateUserPluginConfiguration(config);
-                    });
-                }
-            );
-            view.querySelector("#numWatchedToReportHelp").addEventListener("click",
-                function () {
+            bindNumericSetting("numWatchedToReport", "numWatchedToReport");
+            const numWatchedToReportHelpEl = view.querySelector("#numWatchedToReportHelp");
+            if (numWatchedToReportHelpEl) {
+                numWatchedToReportHelpEl.addEventListener("click", function () {
                     Helpers.showInfo("Number of Most Watched", "The default is 5, but when reporting a list of most watched videos, how many should be shown?");
                 });
+            }
 
-            view.querySelector("#numTiedToReport").addEventListener("input",
-                function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#numTiedToReport").value);
-                        const value = Number.isNaN(parsed) ? 5 : parsed;
-
-                        config.reportSettings.numTiedToReport = value;
-                        Helpers.updateUserPluginConfiguration(config);
-                    });
-                }
-            );
-            view.querySelector("#numTiedToReportHelp").addEventListener("click",
-                function () {
+            bindNumericSetting("numTiedToReport", "numTiedToReport");
+            const numTiedToReportHelpEl = view.querySelector("#numTiedToReportHelp");
+            if (numTiedToReportHelpEl) {
+                numTiedToReportHelpEl.addEventListener("click", function () {
                     Helpers.showInfo("Number of Tied Movies", "The default is 5, but when reporting a list of movies, and the value is tied how many do you want to show?");
                 });
+            }
         };
     }
 );
-

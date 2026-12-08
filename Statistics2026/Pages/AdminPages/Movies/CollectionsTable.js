@@ -13,6 +13,7 @@
         const lastRunArray = ["MediaAnalysis", "CollectionAnalysis"];
 
         return function (view, params) {
+            /** @type {any} */
             let table = null;
 
             view.addEventListener('viewshow', function (e) {
@@ -45,6 +46,8 @@
                         field: "DisplayName.SortBy",
                         sorter: "string",
                         hozAlign: "left",
+                        headerSort: true,
+                        variableHeight: false,
                         headerFilter: "input",
                         headerFilterPlaceholder: "Filter Collection...",
                         tooltip: Helpers.createTextTooltip("DisplayName"),
@@ -58,6 +61,8 @@
                         field: "CollectionProgress",
                         sorter: "number",
                         hozAlign: "left",
+                        headerSort: true,
+                        variableHeight: false,
                         tooltip: Helpers.createTextTooltip("Extra"),
                         formatter: function (cell) {
                             const data = cell.getRow().getData();

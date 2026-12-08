@@ -29,7 +29,7 @@
 
             });
 
-            view.querySelector("#selectUser_TVSeriesProgress").addEventListener(`change`, function () {
+            view.querySelector("#selectUser_TVSeriesProgress").addEventListener(`change`, /** @this {HTMLSelectElement} */function () {
                 const userId = this.options[this.selectedIndex].value;
                 Helpers.setAdminPagesSelectedUserId(userId);
                 loadData(view, userId);

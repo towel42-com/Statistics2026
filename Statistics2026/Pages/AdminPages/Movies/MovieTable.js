@@ -16,7 +16,10 @@
         let showStreaming = true;
 
         return function (view, params) {
+            /** @type {any} */
             let table = null;
+
+            /** @type {any} */
             let mediaStatusFilterWidget = null;
 
             function ensureMediaStatusFilter() {

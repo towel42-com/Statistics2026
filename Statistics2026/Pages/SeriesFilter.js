@@ -7,21 +7,57 @@ define([
     'use strict';
 
     class SeriesFilter {
+        /**
+         * @param {HTMLElement | Element} view
+         * @param {string | HTMLElement | Element | null} container
+         * @param {{
+         *   isGlobalFilter?: boolean,
+         *   systemDefaultsLabel?: string,
+         *   useSystemDefaults?: boolean,
+         *   onSystemDefaultsChanged?: ((useDefaults: boolean) => void) | null,
+         *   baseId?: string,
+         *   loadUrl?: string,
+         *   globalLoadUrl?: string,
+         *   saveUrl?: string,
+         *   globalSaveUrl?: string,
+         *   title?: string,
+         *   description?: string,
+         *   tableOptions?: Record<string, any>
+         * }} [options]
+         */
         constructor(view, container, options = {}) {
             this.view = view;
-            this.container = typeof container === 'string'
-                ? this.view.querySelector(container)
-                : container;
+            this.container = /** @type {HTMLElement | null} */ (
+                typeof container === 'string'
+                    ? this.view.querySelector(container)
+                    : container
+            );
 
             if (!this.container) {
                 throw new Error('SeriesFilter: Container element not found.');
             }
 
+            /**
+             * @type {{
+             *   isGlobalFilter: boolean,
+             *   systemDefaultsLabel: string,
+             *   useSystemDefaults: boolean,
+             *   onSystemDefaultsChanged: ((useDefaults: boolean) => void) | null,
+             *   baseId: string,
+             *   loadUrl: string,
+             *   globalLoadUrl: string,
+             *   saveUrl: string,
+             *   globalSaveUrl: string,
+             *   title: string,
+             *   description: string,
+             *   tableOptions: Record<string, any>
+             * }}
+             */
             this.options = Object.assign({
                 isGlobalFilter: true,
                 systemDefaultsLabel: 'Use system defaults',
                 useSystemDefaults: false,
-                onSystemDefaultsChanged: null,
+                onSystemDefaultsChanged: /** @type {((useDefaults: boolean) => void) | null} */ (null),
                 baseId: 'seriesFilter',
                 loadUrl: 'Statistics2026/series_filters',
                 globalLoadUrl: 'Statistics2026/default_series_filters',
@@ -38,7 +74,13 @@ define([
             }, options);
 
             this.useSystemDefaults = !!this.options.useSystemDefaults;
+            /** @type {any} */
             this.table = null;
+            /** @type {HTMLInputElement | null} */
+            this.systemDefaultsCheckbox = null;
+            /** @type {HTMLElement | null} */
+            this.bodyEl = null;
+
             this.onItemChanged = this.onItemChanged.bind(this);
             this.handleSystemDefaultsChange = this.handleSystemDefaultsChange.bind(this);
 
@@ -49,6 +91,10 @@ define([
         }
 
         render() {
+            if (!this.container) {
+                return;
+            }
+
             const systemDefaultsHtml = !!this.options.isGlobalFilter ? ''
                 : `
                     <div class="checkboxContainer checkboxContainer-withDescription" style="margin-top: 2em; margin-bottom: 0.5em;">
@@ -73,8 +119,16 @@ define([
         }
 
         cacheElements() {
-            this.systemDefaultsCheckbox = this.container.querySelector('.seriesfilter-systemdefaults');
-            this.bodyEl = this.container.querySelector('.seriesfilter-body');
+            if (!this.container) {
+                return;
+            }
+
+            this.systemDefaultsCheckbox = /** @type {HTMLInputElement | null} */ (
+                this.container.querySelector('.seriesfilter-systemdefaults')
+            );
+            this.bodyEl = /** @type {HTMLElement | null} */ (
+                this.container.querySelector('.seriesfilter-body')
+            );
         }
 
         bindEvents() {
@@ -83,6 +137,9 @@ define([
             }
         }
 
+        /**
+         * @param {any} value
+         */
         setUseSystemDefaults(value) {
             this.useSystemDefaults = !!value;
             if (this.systemDefaultsCheckbox) {
@@ -98,9 +155,14 @@ define([
                 this.bodyEl.style.opacity = isDisabled ? '0.5' : '1';
                 this.bodyEl.style.pointerEvents = isDisabled ? 'none' : '';
 
-                const controls = this.bodyEl.querySelectorAll('input, select, button');
+                const controls = /** @type {NodeListOf<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>} */ (
+                    this.bodyEl.querySelectorAll('input, select, button')
+                );
                 for (let ii = 0; ii < controls.length; ii++) {
-                    controls[ii].disabled = isDisabled;
+                    const control = controls[ii];
+                    if (control) {
+                        control.disabled = isDisabled;
+                    }
                 }
             }
         }
@@ -109,8 +171,9 @@ define([
             const checked = !!(this.systemDefaultsCheckbox && this.systemDefaultsCheckbox.checked);
             this.setUseSystemDefaults(checked);
 
-            if (typeof this.options.onSystemDefaultsChanged === 'function') {
-                this.options.onSystemDefaultsChanged(this.useSystemDefaults);
+            const onSystemDefaultsChanged = this.options.onSystemDefaultsChanged;
+            if (typeof onSystemDefaultsChanged === 'function') {
+                onSystemDefaultsChanged(this.useSystemDefaults);
             }
 
             Helpers.getUserPluginConfig().then((config) => {
@@ -125,15 +188,19 @@ define([
             });
         }
 
+        /**
+         * @param {Record<string, any>} filterItem
+         */
         saveSeriesFilterItem(filterItem) {
             const baseUrl = ApiClient.getUrl(this.options.isGlobalFilter ? this.options.globalSaveUrl : this.options.saveUrl);
 
+            /** @type {Record<string, string>} */
             const params = {
-                series_id: filterItem.SeriesId || '',
-                track_series: !!filterItem.TrackSeries,
-                track_specials: !!filterItem.TrackSpecials,
-                min_season: filterItem.MinSeason !== null && filterItem.MinSeason !== undefined ? filterItem.MinSeason : -1,
-                max_season: filterItem.MaxSeason !== null && filterItem.MaxSeason !== undefined ? filterItem.MaxSeason : -1,
+                series_id: String(filterItem.SeriesId || ''),
+                track_series: String(!!filterItem.TrackSeries),
+                track_specials: String(!!filterItem.TrackSpecials),
+                min_season: String(filterItem.MinSeason !== null && filterItem.MinSeason !== undefined ? filterItem.MinSeason : -1),
+                max_season: String(filterItem.MaxSeason !== null && filterItem.MaxSeason !== undefined ? filterItem.MaxSeason : -1),
             };
 
             const queryString = new URLSearchParams(params).toString();
@@ -162,15 +229,26 @@ define([
                     field: 'SeriesName',
                     sorter: 'string',
                     hozAlign: 'left',
+                    headerSort: true,
+                    variableHeight: true,
                     vertAlign: 'middle',
                     headerFilter: 'input',
                     headerFilterPlaceholder: 'Filter Series...',
+                    /**
+                     * @param {Event} e
+                     * @param {any} cell
+                     * @returns {string}
+                     */
                     tooltip: function (e, cell) {
                         const item = cell.getRow().getData();
                         return item.PremiereYear && item.PremiereYear > 0
                             ? `${item.Name} (${item.PremiereYear})`
                             : item.Name;
                     },
+                    /**
+                     * @param {any} cell
+                     * @returns {HTMLElement}
+                     */
                     formatter: function (cell) {
                         const item = cell.getRow().getData();
                         const yearString = (item.PremiereYear && item.PremiereYear > 0)
@@ -188,9 +266,15 @@ define([
                     field: 'TrackSeries',
                     sorter: 'boolean',
                     hozAlign: 'left',
+                    headerSort: true,
+                    variableHeight: true,
                     vertAlign: 'middle',
                     headerFilter: 'list',
                     headerFilterParams: { values: { '': 'All', '1': 'Yes', '0': 'No' } },
+                    /**
+                     * @param {any} cell
+                     * @returns {HTMLElement}
+                     */
                     formatter: function (cell) {
                         const item = cell.getRow().getData();
                         const label = document.createElement('label');
@@ -200,14 +284,18 @@ define([
                             <span class="checkboxLabel">${item.TrackSeries ? 'Yes' : 'No'}</span>
                         `;
 
-                        const checkbox = label.querySelector('input');
-                        const textSpan = label.querySelector('.checkboxLabel');
+                        const checkbox = /** @type {HTMLInputElement | null} */ (label.querySelector('input'));
+                        const textSpan = /** @type {HTMLElement | null} */ (label.querySelector('.checkboxLabel'));
 
-                        checkbox.addEventListener('change', function () {
-                            item.TrackSeries = checkbox.checked;
-                            textSpan.textContent = item.TrackSeries ? 'Yes' : 'No';
-                            onItemChanged(item, 'TrackSeries');
-                        });
+                        if (checkbox) {
+                            checkbox.addEventListener('change', function () {
+                                item.TrackSeries = checkbox.checked;
+                                if (textSpan) {
+                                    textSpan.textContent = item.TrackSeries ? 'Yes' : 'No';
+                                }
+                                onItemChanged(item, 'TrackSeries');
+                            });
+                        }
 
                         return label;
                     }
@@ -217,9 +305,15 @@ define([
                     field: 'TrackSpecials',
                     sorter: 'boolean',
                     hozAlign: 'left',
+                    headerSort: true,
+                    variableHeight: true,
                     vertAlign: 'middle',
                     headerFilter: 'list',
                     headerFilterParams: { values: { '': 'All', '1': 'Yes', '0': 'No' } },
+                    /**
+                     * @param {any} cell
+                     * @returns {HTMLElement}
+                     */
                     formatter: function (cell) {
                         const item = cell.getRow().getData();
                         const label = document.createElement('label');
@@ -229,14 +323,18 @@ define([
                             <span class="checkboxLabel">${item.TrackSpecials ? 'Yes' : 'No'}</span>
                         `;
 
-                        const checkbox = label.querySelector('input');
-                        const textSpan = label.querySelector('.checkboxLabel');
+                        const checkbox = /** @type {HTMLInputElement | null} */ (label.querySelector('input'));
+                        const textSpan = /** @type {HTMLElement | null} */ (label.querySelector('.checkboxLabel'));
 
-                        checkbox.addEventListener('change', function () {
-                            item.TrackSpecials = checkbox.checked;
-                            textSpan.textContent = item.TrackSpecials ? 'Yes' : 'No';
-                            onItemChanged(item, 'TrackSpecials');
-                        });
+                        if (checkbox) {
+                            checkbox.addEventListener('change', function () {
+                                item.TrackSpecials = checkbox.checked;
+                                if (textSpan) {
+                                    textSpan.textContent = item.TrackSpecials ? 'Yes' : 'No';
+                                }
+                                onItemChanged(item, 'TrackSpecials');
+                            });
+                        }
 
                         return label;
                     }
@@ -247,6 +345,10 @@ define([
                     headerSort: false,
                     hozAlign: 'left',
                     vertAlign: 'middle',
+                    /**
+                     * @param {any} cell
+                     * @returns {HTMLElement}
+                     */
                     formatter: function (cell) {
                         const item = cell.getRow().getData();
                         const maxAttr = item.NumSeasons ? `max="${item.NumSeasons}"` : '';
@@ -256,12 +358,14 @@ define([
                         wrapper.style.width = '100%';
                         wrapper.innerHTML = `<input is="emby-input" type="number" class="seriesfilter-minseason" min="1" ${maxAttr} ${valAttr} ${isDisabled() ? 'disabled' : ''} style="width: 100%; margin: 0;" placeholder="Min Season" />`;
 
-                        const input = wrapper.querySelector('input');
-                        input.addEventListener('change', function () {
-                            const parsed = parseInt(input.value, 10);
-                            item.MinSeason = isNaN(parsed) ? -1 : parsed;
-                            onItemChanged(item, 'MinSeason');
-                        });
+                        const input = /** @type {HTMLInputElement | null} */ (wrapper.querySelector('input'));
+                        if (input) {
+                            input.addEventListener('change', function () {
+                                const parsed = parseInt(input.value, 10);
+                                item.MinSeason = isNaN(parsed) ? -1 : parsed;
+                                onItemChanged(item, 'MinSeason');
+                            });
+                        }
 
                         return wrapper;
                     }
@@ -272,6 +376,10 @@ define([
                     headerSort: false,
                     hozAlign: 'left',
                     vertAlign: 'middle',
+                    /**
+                     * @param {any} cell
+                     * @returns {HTMLElement}
+                     */
                     formatter: function (cell) {
                         const item = cell.getRow().getData();
                         const maxAttr = item.NumSeasons ? `max="${item.NumSeasons}"` : '';
@@ -281,12 +389,14 @@ define([
                         wrapper.style.width = '100%';
                         wrapper.innerHTML = `<input is="emby-input" type="number" class="seriesfilter-maxseason" min="1" ${maxAttr} ${valAttr} ${isDisabled() ? 'disabled' : ''} style="width: 100%; margin: 0;" placeholder="Max Season" />`;
 
-                        const input = wrapper.querySelector('input');
-                        input.addEventListener('change', function () {
-                            const parsed = parseInt(input.value, 10);
-                            item.MaxSeason = isNaN(parsed) ? -1 : parsed;
-                            onItemChanged(item, 'MaxSeason');
-                        });
+                        const input = /** @type {HTMLInputElement | null} */ (wrapper.querySelector('input'));
+                        if (input) {
+                            input.addEventListener('change', function () {
+                                const parsed = parseInt(input.value, 10);
+                                item.MaxSeason = isNaN(parsed) ? -1 : parsed;
+                                onItemChanged(item, 'MaxSeason');
+                            });
+                        }
 
                         return wrapper;
                     }
@@ -294,6 +404,10 @@ define([
             ];
         }
 
+        /**
+         * @param {Record<string, any>} item
+         * @param {string} fieldName
+         */
         onItemChanged(item, fieldName) {
             this.saveSeriesFilterItem(item);
         }
@@ -340,7 +454,9 @@ define([
                 this.table.destroy();
                 this.table = null;
             }
-            this.container.innerHTML = '';
+            if (this.container) {
+                this.container.innerHTML = '';
+            }
         }
     }
 

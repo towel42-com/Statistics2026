@@ -12,8 +12,20 @@ define([
     function (mainTabsManager, dialogHelper, toast, prompt, Tabulator, appRouter) {
         'use strict';
 
+        /**
+         * Unique plugin identifier for the Statistics2026 Emby plugin.
+         * @type {string}
+         */
         const pluginId = "23ADB024-F759-438F-B9A7-D5912A75596C";
 
+        /**
+         * Sends a GET request to retrieve JSON data from the specified URL.
+         *
+         * @async
+         * @param {string} url_to_get - Target URL for the GET request.
+         * @param {{ signal?: AbortSignal }} [options={}] - Optional request configuration.
+         * @returns {Promise<*>} Parsed JSON response from the endpoint.
+         */
         async function getStatistics2026Data(url_to_get, options = {}) {
             console.log("getStatistics2026Data Url = " + url_to_get);
             return ApiClient.ajax({
@@ -24,6 +36,12 @@ define([
             });
         }
 
+        /**
+         * Fetches the current user's Statistics2026 plugin configuration from the server.
+         *
+         * @async
+         * @returns {Promise<Record<string, any>>} The user plugin configuration object.
+         */
         async function getUserPluginConfig() {
             const url = ApiClient.getUrl('/emby/Statistics2026/get_user_config');
             console.log(`getUserPluginConfig: ${url}`);
@@ -31,6 +49,13 @@ define([
             return await ApiClient.getJSON(url);
         }
 
+        /**
+         * Persists updated user plugin configuration settings to the server.
+         *
+         * @async
+         * @param {Record<string, any>} config - User plugin configuration object to save.
+         * @returns {Promise<*>} Server response from the POST request.
+         */
         async function updateUserPluginConfiguration(config) {
             const url = ApiClient.getUrl('/emby/Statistics2026/set_user_config');
             console.log(`updateUserPluginConfiguration: ${url}`);
@@ -44,6 +69,12 @@ define([
             });
         }
 
+        /**
+         * Checks the Statistics2026 database status and notifies the user if it is running or invalid.
+         *
+         * @async
+         * @returns {Promise<boolean>} True if the database state is valid, otherwise false.
+         */
         async function CheckForValidConfig() {
             const urlText = "/emby/Statistics2026/database_status";
             const url = ApiClient.getUrl(urlText);
@@ -66,11 +97,13 @@ define([
 
             if (!response.DBStateOK) {
                 let errorMessage = "";
+                /** @type {any} */
                 let systemStatusObj = null;
 
                 systemStatusObj = await getSystemStatusAsync().catch(error => {
                     errorMessage = `'${error}'`;
                     console.error("getSystemStatus failed:", errorMessage);
+                    return null;
                 });
 
                 let message = `<div>${response.DBStateMessage}</div>`;
@@ -95,6 +128,12 @@ define([
             return Boolean(response.DBStateOK);
         }
 
+        /**
+         * Checks whether debug-level logging is enabled in the Emby server configuration.
+         *
+         * @async
+         * @returns {Promise<boolean>} True if debug logging is enabled, otherwise false.
+         */
         async function isDebugLoggingEnabled() {
             try {
                 const url = ApiClient.getUrl("/emby/System/Configuration");
@@ -106,6 +145,13 @@ define([
             }
         }
 
+        /**
+         * Determines whether diagnostic info should be shown based on plugin and server debug settings.
+         *
+         * @async
+         * @param {Record<string, any>} [config] - Optional preloaded plugin configuration; fetched if omitted.
+         * @returns {Promise<boolean>} True if diagnostic info is enabled and debug logging is active.
+         */
         async function showDiagnosticInfo(config) {
             try {
                 const resolvedConfig = config !== undefined
@@ -123,6 +169,13 @@ define([
             }
         }
 
+        /**
+         * Determines whether debug info display is enabled in the plugin configuration.
+         *
+         * @async
+         * @param {Record<string, any>} [config] - Optional preloaded plugin configuration; fetched if omitted.
+         * @returns {Promise<boolean>} True if debug info is enabled, otherwise false.
+         */
         async function showDebugInfo(config) {
             try {
                 const resolvedConfig = config !== undefined
@@ -136,6 +189,12 @@ define([
             }
         }
 
+        /**
+         * Maps a numeric completion percentage to a corresponding progress CSS class.
+         *
+         * @param {number} value - Completion percentage (0 to 100).
+         * @returns {string} CSS class name for the progress tier, or an empty string when zero.
+         */
         function calculateProgressClass(value) {
             value = Math.round(value);
             if (value == 0)
@@ -154,16 +213,28 @@ define([
                 return `progress-green`;
         }
 
+        /**
+         * Calculates the rounded number of calendar days elapsed from a given date to today.
+         *
+         * @param {Date} date - Reference date to measure from.
+         * @returns {number} Number of days between `date` and the start of today.
+         */
         function numDaysTo(date) {
             const todayDT = new Date();
             const today = new Date(todayDT.getFullYear(), todayDT.getMonth(), todayDT.getDate());
-            const numMS = today - date;
+            const numMS = today.getTime() - date.getTime();
             const msPerDay = 24 * 60 * 60 * 1000;
 
             const numDays = Math.round(numMS / msPerDay);
             return numDays;
         }
 
+        /**
+         * Maps the age of a media item's date to a status CSS class based on elapsed days.
+         *
+         * @param {Date} date - Media date used to calculate age in days.
+         * @returns {string} Status CSS class name, or an empty string if the date is in the future.
+         */
         function calculateMediaStatusClass(date) {
             const numDays = numDaysTo(date);
 
@@ -185,6 +256,11 @@ define([
                 return `progress-darkRed`;
         }
 
+        /**
+         * Builds the Tabulator column definitions for the TV series progress table.
+         *
+         * @returns {Array<Record<string, any>>} Array of Tabulator column configuration objects.
+         */
         function getTVProgressTabulatorColumns() {
             return [
                 {
@@ -192,12 +268,23 @@ define([
                     field: "Name",
                     sorter: "string",
                     hozAlign: "left",
+                    headerSort: true,
+                    variableHeight: false,
                     headerFilter: "input",
                     headerFilterPlaceholder: "Filter series...",
+                    /**
+                     * @param {Event} e
+                     * @param {any} cell
+                     * @returns {string}
+                     */
                     tooltip: function (e, cell) {
                         const info = cell.getRow().getData();
                         return `${info.Name} (${info.PremiereYear})`;
                     },
+                    /**
+                     * @param {any} cell
+                     * @returns {HTMLElement}
+                     */
                     formatter: function (cell) {
                         const item = cell.getRow().getData();
                         const yearString = (item.PremiereYear && item.PremiereYear > 0)
@@ -215,15 +302,26 @@ define([
                     field: "EpisodeProgess",
                     sorter: "number",
                     hozAlign: "left",
+                    headerSort: true,
+                    variableHeight: false,
+                    /**
+                     * @param {Event} e
+                     * @param {any} cell
+                     * @returns {string}
+                     */
                     tooltip: function (e, cell) {
                         const info = cell.getRow().getData();
                         return info.Episodes ? info.Episodes.String : "";
                     },
+                    /**
+                     * @param {any} cell
+                     * @returns {string}
+                     */
                     formatter: function (cell) {
                         const info = cell.getRow().getData();
                         const el = cell.getElement();
 
-                        if (info.Episodes && typeof info.Episodes.Percent === "number") {
+                        if (el && info.Episodes && typeof info.Episodes.Percent === "number") {
                             const progressClass = calculateProgressClass(info.Episodes.Percent);
                             if (progressClass) {
                                 el.classList.add(progressClass);
@@ -238,10 +336,21 @@ define([
                     field: "Score",
                     sorter: "number",
                     hozAlign: "left",
+                    headerSort: true,
+                    variableHeight: false,
+                    /**
+                     * @param {Event} e
+                     * @param {any} cell
+                     * @returns {string}
+                     */
                     tooltip: function (e, cell) {
                         const info = cell.getRow().getData();
                         return `${info.ScoreStr}/10`;
                     },
+                    /**
+                     * @param {any} cell
+                     * @returns {string}
+                     */
                     formatter: function (cell) {
                         const info = cell.getRow().getData();
                         return `${info.ScoreStr}/10`;
@@ -252,6 +361,8 @@ define([
                     field: "Status",
                     sorter: "string",
                     hozAlign: "left",
+                    headerSort: true,
+                    variableHeight: false,
                     headerFilter: "list",
                     headerFilterParams: {
                         values: {
@@ -260,9 +371,18 @@ define([
                             "Ended": "Ended"
                         }
                     },
+                    /**
+                     * @param {Event} e
+                     * @param {any} cell
+                     * @returns {string}
+                     */
                     tooltip: function (e, cell) {
                         return cell.getRow().getData().SeriesStatus || "";
                     },
+                    /**
+                     * @param {any} cell
+                     * @returns {string}
+                     */
                     formatter: function (cell) {
                         return cell.getRow().getData().SeriesStatus || "";
                     }
@@ -270,9 +390,24 @@ define([
             ];
         }
 
+        /**
+         * Active Tabulator instance for TV series progress, if initialized.
+         * @type {any}
+         */
         let tvProgressTable = null;
+
+        /**
+         * Initializes or reloads the TV series progress Tabulator table for a given user.
+         *
+         * @param {HTMLElement|Document} view - Root view container element.
+         * @param {string} userName - Target user name for TV progress data.
+         * @returns {void}
+         */
         function LoadTVProgress(view, userName) {
-            view.querySelector("#UserTitle").innerHTML = "TV Series Progress for: " + userName;
+            const titleEl = view.querySelector("#UserTitle");
+            if (titleEl) {
+                titleEl.innerHTML = "TV Series Progress for: " + userName;
+            }
 
             const baseId = "TVSeriesProgress";
             const endpoint = "Statistics2026/tv_series_progress/" + encodeURIComponent(userName);
@@ -298,30 +433,67 @@ define([
             );
         }
 
+        /**
+         * Loads general summary statistics for a user and toggles loading indicators.
+         *
+         * @param {HTMLElement|Document} view - Root view container element.
+         * @param {string} userName - Target user name.
+         * @param {() => void} showLoadingFunc - Callback invoked when loading begins.
+         * @param {() => void} hideLoadingFunc - Callback invoked once summary requests settle.
+         * @returns {void}
+         */
         function LoadUserSummaryStats(view, userName, showLoadingFunc, hideLoadingFunc) {
             showLoadingFunc();
 
-            view.querySelector("#UserTitle").innerHTML = "User Statistics for: " + userName;
-            view.querySelector("#generalStats").innerHTML = "";
+            const titleEl = view.querySelector("#UserTitle");
+            if (titleEl) {
+                titleEl.innerHTML = "User Statistics for: " + userName;
+            }
 
+            const generalStatsEl = /** @type {HTMLElement | null} */ (view.querySelector("#generalStats"));
+            if (generalStatsEl) {
+                generalStatsEl.innerHTML = "";
+            }
+
+            /** @type {Array<Promise<any>>} */
             var pendingPromises = [];
 
             var generalStats = "";
             generalStats += getSummaryInfo(view, "total_time_watched", { user: userName, parameters: "?episodes=all", promises: pendingPromises });
             generalStats += getSummaryInfo(view, "total_watchable_time", { user: userName, parameters: "?episodes=all", promises: pendingPromises });
-            view.querySelector("#generalStats").innerHTML = generalStats;
+
+            if (generalStatsEl) {
+                generalStatsEl.innerHTML = generalStats;
+            }
 
             Promise.allSettled(pendingPromises).finally(() => {
                 hideLoadingFunc();
             });
         }
 
+        /**
+         * Loads movie summary statistics and most-watched movie widgets for a user.
+         *
+         * @param {HTMLElement|Document} view - Root view container element.
+         * @param {string} userName - Target user name.
+         * @param {() => void} showLoadingFunc - Callback invoked when loading begins.
+         * @param {() => void} hideLoadingFunc - Callback invoked once summary requests settle.
+         * @returns {void}
+         */
         function LoadUserMovieSummaryStats(view, userName, showLoadingFunc, hideLoadingFunc) {
             showLoadingFunc();
 
-            view.querySelector("#UserTitle").innerHTML = "Movie Summary Statistics for: " + userName;
-            view.querySelector("#movieStats").innerHTML = "";
+            const titleEl = view.querySelector("#UserTitle");
+            if (titleEl) {
+                titleEl.innerHTML = "Movie Summary Statistics for: " + userName;
+            }
 
+            const movieStatsEl = /** @type {HTMLElement | null} */ (view.querySelector("#movieStats"));
+            if (movieStatsEl) {
+                movieStatsEl.innerHTML = "";
+            }
+
+            /** @type {Array<Promise<any>>} */
             var pendingPromises = [];
 
             var movieStats = "";
@@ -329,26 +501,54 @@ define([
             movieStats += getSummaryInfo(view, "total_movies_watched", { user: userName, promises: pendingPromises });
             movieStats += getSummaryInfo(view, "movie_favorite_years", { user: userName, promises: pendingPromises });
             movieStats += getSummaryInfo(view, "movie_favorite_genres", { user: userName, promises: pendingPromises });
-            movieStats += getSummaryInfo(view, "total_time_watched", { user: userName, parameters: "?episodes=false", promises: pendingPromises }, "total_movie_time_watched");
-            movieStats += getSummaryInfo(view, "total_watchable_time", { user: userName, parameters: "?episodes=false", promises: pendingPromises }, "total_movie_watchable_time");
-            view.querySelector("#movieStats").innerHTML = movieStats;
+            movieStats += getSummaryInfo(view, "total_time_watched", { user: userName, parameters: "?episodes=false", promises: pendingPromises, div: "total_movie_time_watched" });
+            movieStats += getSummaryInfo(view, "total_watchable_time", { user: userName, parameters: "?episodes=false", promises: pendingPromises, div: "total_movie_watchable_time" });
+
+            if (movieStatsEl) {
+                movieStatsEl.innerHTML = movieStats;
+            }
+
+            const movieMostWatchedEl = /** @type {HTMLElement | null} */ (view.querySelector("#movieMostWatchedStats"));
+            if (movieMostWatchedEl) {
+                movieMostWatchedEl.innerHTML = "";
+            }
 
             var movieMostWatchedStats = "";
-            movieMostWatchedStats += getSummaryInfo(view, "last_seen", { user: userName, parameters: "?episodes=false", promises: pendingPromises }, "last_seen_movies");
+            movieMostWatchedStats += getSummaryInfo(view, "last_seen", { user: userName, parameters: "?episodes=false", promises: pendingPromises, div: "last_seen_movies" });
             movieMostWatchedStats += getSummaryInfo(view, "most_watched_movies", { user: userName, promises: pendingPromises });
-            view.querySelector("#movieMostWatchedStats").innerHTML = movieMostWatchedStats;
+
+            if (movieMostWatchedEl) {
+                movieMostWatchedEl.innerHTML = movieMostWatchedStats;
+            }
 
             Promise.allSettled(pendingPromises).finally(() => {
                 hideLoadingFunc();
             });
         }
 
+        /**
+         * Loads TV summary statistics and most-watched show widgets for a user.
+         *
+         * @param {HTMLElement|Document} view - Root view container element.
+         * @param {string} userName - Target user name.
+         * @param {() => void} showLoadingFunc - Callback invoked when loading begins.
+         * @param {() => void} hideLoadingFunc - Callback invoked once summary requests settle.
+         * @returns {void}
+         */
         function LoadUserTVSummaryStats(view, userName, showLoadingFunc, hideLoadingFunc) {
             showLoadingFunc();
 
-            view.querySelector("#UserTitle").innerHTML = "TV Summary Statistics for: " + userName;
-            view.querySelector("#showStats").innerHTML = "";
+            const titleEl = view.querySelector("#UserTitle");
+            if (titleEl) {
+                titleEl.innerHTML = "TV Summary Statistics for: " + userName;
+            }
 
+            const showStatsEl = /** @type {HTMLElement | null} */ (view.querySelector("#showStats"));
+            if (showStatsEl) {
+                showStatsEl.innerHTML = "";
+            }
+
+            /** @type {Array<Promise<any>>} */
             var pendingPromises = [];
 
             var showStats = "";
@@ -356,35 +556,55 @@ define([
             showStats += getSummaryInfo(view, "total_tv_watched", { user: userName, promises: pendingPromises });
             showStats += getSummaryInfo(view, "total_series_finished", { user: userName, promises: pendingPromises });
             showStats += getSummaryInfo(view, "tv_favorite_genres", { user: userName, promises: pendingPromises });
-            showStats += getSummaryInfo(view, "total_time_watched", { user: userName, parameters: "?episodes=true", promises: pendingPromises }, "total_episode_time_watched");
-            showStats += getSummaryInfo(view, "total_watchable_time", { user: userName, parameters: "?episodes=true", promises: pendingPromises }, "total_episode_watchable_time");
-            view.querySelector("#showStats").innerHTML = showStats;
+            showStats += getSummaryInfo(view, "total_time_watched", { user: userName, parameters: "?episodes=true", promises: pendingPromises, div: "total_episode_time_watched" });
+            showStats += getSummaryInfo(view, "total_watchable_time", { user: userName, parameters: "?episodes=true", promises: pendingPromises, div: "total_episode_watchable_time" });
+
+            if (showStatsEl) {
+                showStatsEl.innerHTML = showStats;
+            }
+
+            const seriesMostWatchedEl = /** @type {HTMLElement | null} */ (view.querySelector("#seriesMostWatchedStats"));
+            if (seriesMostWatchedEl) {
+                seriesMostWatchedEl.innerHTML = "";
+            }
 
             var seriesMostWatchedStats = "";
-            seriesMostWatchedStats += getSummaryInfo(view, "last_seen", { user: userName, parameters: "?episodes=true", promises: pendingPromises }, "last_seen_tv");
+            seriesMostWatchedStats += getSummaryInfo(view, "last_seen", { user: userName, parameters: "?episodes=true", promises: pendingPromises, div: "last_seen_tv" });
             seriesMostWatchedStats += getSummaryInfo(view, "most_watched_shows", { user: userName, promises: pendingPromises });
-            view.querySelector("#seriesMostWatchedStats").innerHTML = seriesMostWatchedStats;
+
+            if (seriesMostWatchedEl) {
+                seriesMostWatchedEl.innerHTML = seriesMostWatchedStats;
+            }
 
             Promise.allSettled(pendingPromises).finally(() => {
                 hideLoadingFunc();
             });
         }
 
+        /**
+         * IntersectionObserver that resolves authenticated image URLs and swaps `data-src` into `src` lazily.
+         * @type {IntersectionObserver}
+         */
         const lazyImageObserver = new IntersectionObserver(function (entries, observer) {
             entries.forEach(function (entry) {
                 if (entry.isIntersecting) {
-                    const img = entry.target;
-                    let dataSrc = img.getAttribute("data-src");
+                    const img = /** @type {HTMLImageElement} */ (entry.target);
+                    const dataSrc = img.getAttribute("data-src");
                     if (dataSrc) {
-                        if (!/^(https?:|data:)/i.test(dataSrc)) {
-                            dataSrc = dataSrc.startsWith("/") ? dataSrc : ApiClient.getUrl(dataSrc);
+                        /** @type {string} */
+                        let resolvedSrc = dataSrc;
+                        if (!/^(https?:|data:)/i.test(resolvedSrc)) {
+                            const apiUrl = resolvedSrc.startsWith("/")
+                                ? resolvedSrc
+                                : ApiClient.getUrl(resolvedSrc);
+                            resolvedSrc = String(apiUrl || resolvedSrc);
                             const token = ApiClient.accessToken();
-                            if (token && !/[?&]api_key=/i.test(dataSrc)) {
-                                dataSrc += (dataSrc.includes("?") ? "&" : "?") + "api_key=" + encodeURIComponent(token);
+                            if (token && !/[?&]api_key=/i.test(resolvedSrc)) {
+                                resolvedSrc += (resolvedSrc.includes("?") ? "&" : "?") + "api_key=" + encodeURIComponent(token);
                             }
                         }
 
-                        img.src = dataSrc;
+                        img.src = resolvedSrc;
                         img.removeAttribute("data-src");
                         img.classList.remove("lazy");
                     }
@@ -395,6 +615,13 @@ define([
             rootMargin: "100px 0px"
         });
 
+        /**
+         * Wraps HTML content in a container element, attaches image load layout handlers, and observes lazy images.
+         *
+         * @param {any} cell - Tabulator cell component instance.
+         * @param {string} html - Raw HTML string to render inside the cell.
+         * @returns {HTMLDivElement|string} Container element with image listeners, or an empty string if `html` is falsy.
+         */
         function formatHtmlWithImages(cell, html) {
             if (!html) {
                 return "";
@@ -425,6 +652,12 @@ define([
             return wrapper;
         }
 
+        /**
+         * Creates a Tabulator tooltip callback that prefers `SortBy` on a row property before falling back to cell text.
+         *
+         * @param {string} dataProperty - Key on the row data object to inspect for a `SortBy` value.
+         * @returns {(e: Event, cell: any) => string} Tooltip callback `(e, cell) => string`.
+         */
         function createTextTooltip(dataProperty) {
             return function (e, cell) {
                 const data = cell.getRow().getData();
@@ -432,7 +665,8 @@ define([
                 if (prop && prop.SortBy) {
                     return prop.SortBy;
                 }
-                return cell.getElement().innerText.trim();
+                const cellEl = /** @type {HTMLElement | null} */ (cell.getElement());
+                return cellEl ? cellEl.innerText.trim() : "";
             };
         }
 
@@ -446,18 +680,20 @@ define([
          * @param {boolean} [options.showStreaming=false] - Whether to include the streaming availability column.
          * @param {boolean} [options.isUserBasedTable=false] - Whether the table is scoped to user-specific data.
          * @param {boolean} [options.showValidation=false] - Whether to include validation status columns.
-         * @returns {Array<Object>} Array of Tabulator column definition objects.
+         * @returns {Array<Record<string, any>>} Array of Tabulator column definition objects.
          */
         function getMediaTabulatorColumns(options = {}) {
-            options = {
+            const resolvedOptions = {
                 parentName: "",
                 showOnServer: false,
                 showMissing: false,
                 showStreaming: false,
                 isUserBasedTable: false,
                 showValidation: false,
+                ...options
             };
 
+            /** @type {Array<Record<string, any>>} */
             const columns = [
                 {
                     title: "Name",
@@ -466,20 +702,32 @@ define([
                     headerFilter: "input",
                     headerFilterPlaceholder: "Filter name...",
                     hozAlign: "left",
+                    headerSort: true,
+                    variableHeight: false,
                     tooltip: createTextTooltip("DisplayName"),
+                    /**
+                     * @param {any} cell
+                     * @returns {HTMLDivElement|string}
+                     */
                     formatter: function (cell) {
                         const data = cell.getRow().getData();
                         return formatHtmlWithImages(cell, data.DisplayName ? data.DisplayName.Text : "");
                     }
                 },
                 {
-                    title: options.parentName,
+                    title: resolvedOptions.parentName,
                     field: "ParentName.SortBy",
                     sorter: "string",
                     headerFilter: "input",
-                    headerFilterPlaceholder: `Filter ${options.parentName}...`,
+                    headerFilterPlaceholder: `Filter ${resolvedOptions.parentName}...`,
                     hozAlign: "left",
+                    headerSort: true,
+                    variableHeight: false,
                     tooltip: createTextTooltip("ParentName"),
+                    /**
+                     * @param {any} cell
+                     * @returns {HTMLDivElement|string}
+                     */
                     formatter: function (cell) {
                         const data = cell.getRow().getData();
                         return formatHtmlWithImages(cell, data.ParentName ? data.ParentName.Text : "");
@@ -490,12 +738,18 @@ define([
                     field: "PremiereDate",
                     sorter: "date",
                     hozAlign: "left",
+                    headerSort: true,
+                    variableHeight: false,
                     tooltip: createTextTooltip("PremiereDate"),
+                    /**
+                     * @param {any} cell
+                     * @returns {string}
+                     */
                     formatter: function (cell) {
                         const data = cell.getRow().getData();
                         const el = cell.getElement();
 
-                        if (options.showMissing && data.SearchLocation && data.SearchLocation.Text !== "" && data.PremiereDate) {
+                        if (el && resolvedOptions.showMissing && data.SearchLocation && data.SearchLocation.Text !== "" && data.PremiereDate) {
                             const statusClass = calculateMediaStatusClass(new Date(data.PremiereDate));
                             if (statusClass) {
                                 el.classList.add(statusClass);
@@ -507,7 +761,7 @@ define([
                 }
             ];
 
-            if (options.showOnServer) {
+            if (resolvedOptions.showOnServer) {
                 columns.push(
                     {
                         title: "Resolution",
@@ -516,7 +770,13 @@ define([
                         headerFilter: "input",
                         headerFilterPlaceholder: `Filter resolution...`,
                         hozAlign: "left",
+                        headerSort: true,
+                        variableHeight: false,
                         tooltip: createTextTooltip("ResolutionDetail"),
+                        /**
+                         * @param {any} cell
+                         * @returns {string}
+                         */
                         formatter: function (cell) {
                             return cell.getRow().getData().ResolutionDetail || "";
                         }
@@ -528,7 +788,13 @@ define([
                         headerFilter: "input",
                         headerFilterPlaceholder: `Filter codec...`,
                         hozAlign: "left",
+                        headerSort: true,
+                        variableHeight: false,
                         tooltip: createTextTooltip("Codec"),
+                        /**
+                         * @param {any} cell
+                         * @returns {string}
+                         */
                         formatter: function (cell) {
                             return cell.getRow().getData().Codec || "";
                         }
@@ -540,7 +806,12 @@ define([
                         headerFilter: "input",
                         headerFilterPlaceholder: `Filter Dolby Vision profile...`,
                         hozAlign: "left",
+                        headerSort: true,
                         tooltip: createTextTooltip("DolbyVisionProfile"),
+                        /**
+                         * @param {any} cell
+                         * @returns {string}
+                         */
                         formatter: function (cell) {
                             return cell.getRow().getData().DolbyVisionProfile || "";
                         }
@@ -552,7 +823,13 @@ define([
                         headerFilter: "input",
                         headerFilterPlaceholder: `Filter subtitle codec...`,
                         hozAlign: "left",
+                        headerSort: true,
+                        variableHeight: false,
                         tooltip: createTextTooltip("SubtitleCodec"),
+                        /**
+                         * @param {any} cell
+                         * @returns {string}
+                         */
                         formatter: function (cell) {
                             return cell.getRow().getData().SubtitleCodec || "";
                         }
@@ -560,7 +837,7 @@ define([
                 );
             }
 
-            if (options.showStreaming && !options.isUserBasedTable) {
+            if (resolvedOptions.showStreaming && !resolvedOptions.isUserBasedTable) {
                 columns.push({
                     title: "Streaming Provider(s)",
                     field: "StreamingProviders.SortBy",
@@ -569,6 +846,10 @@ define([
                     hozAlign: "left",
                     variableHeight: true,
                     tooltip: createTextTooltip("StreamingProviders"),
+                    /**
+                     * @param {any} cell
+                     * @returns {HTMLDivElement|string}
+                     */
                     formatter: function (cell) {
                         const data = cell.getRow().getData();
                         return formatHtmlWithImages(cell, data.StreamingProviders ? data.StreamingProviders.Text : "");
@@ -576,7 +857,7 @@ define([
                 });
             }
 
-            if (options.showMissing && !options.isUserBasedTable) {
+            if (resolvedOptions.showMissing && !resolvedOptions.isUserBasedTable) {
                 columns.push({
                     title: "Search Locations",
                     field: "SearchLocation.SortBy",
@@ -584,6 +865,10 @@ define([
                     hozAlign: "left",
                     headerSort: false,
                     tooltip: createTextTooltip("SearchLocation"),
+                    /**
+                     * @param {any} cell
+                     * @returns {string}
+                     */
                     formatter: function (cell) {
                         const data = cell.getRow().getData();
                         return data.SearchLocation ? data.SearchLocation.Text : "";
@@ -591,14 +876,24 @@ define([
                 });
             }
 
-            if (options.showOnServer && options.showValidation) {
+            if (resolvedOptions.showOnServer && resolvedOptions.showValidation) {
                 columns.push({
                     title: "Validation",
                     field: "Validation",
                     sorter: "string",
                     minWidth: 195,
                     hozAlign: "left",
+                    headerSort: true,
+                    variableHeight: false,
                     headerFilterPlaceholder: `Validation issues...`,
+                    /**
+                     * @param {any} cell
+                     * @param {any} onRendered
+                     * @param {(val: any) => void} success
+                     * @param {any} cancel
+                     * @param {any} editorParams
+                     * @returns {HTMLElement}
+                     */
                     headerFilter: function (cell, onRendered, success, cancel, editorParams) {
                         const label = document.createElement("label");
                         label.className = "emby-checkbox-label";
@@ -611,11 +906,13 @@ define([
         <span class="checkboxLabel">Has Validation issue?</span>
     `;
 
-                        const checkbox = label.querySelector("input");
+                        const checkbox = /** @type {HTMLInputElement | null} */ (label.querySelector("input"));
 
-                        checkbox.addEventListener("change", function () {
-                            success(checkbox.checked ? "true" : "");
-                        });
+                        if (checkbox) {
+                            checkbox.addEventListener("change", function () {
+                                success(checkbox.checked ? "true" : "");
+                            });
+                        }
 
                         label.addEventListener("click", function (e) {
                             e.stopPropagation();
@@ -625,6 +922,10 @@ define([
                     },
                     headerFilterLiveFilter: false,
                     tooltip: createTextTooltip("Validation"),
+                    /**
+                     * @param {any} cell
+                     * @returns {any}
+                     */
                     formatter: function (cell) {
                         const data = cell.getRow().getData();
                         return data.Validation;
@@ -632,7 +933,7 @@ define([
                 });
             }
 
-            if (options.showOnServer && !options.isUserBasedTable) {
+            if (resolvedOptions.showOnServer && !resolvedOptions.isUserBasedTable) {
                 columns.push({
                     title: "Location on Server",
                     field: "ServerLocation.SortBy",
@@ -640,7 +941,13 @@ define([
                     headerFilter: "input",
                     headerFilterPlaceholder: `Filter location...`,
                     hozAlign: "left",
+                    headerSort: true,
+                    variableHeight: false,
                     tooltip: createTextTooltip("ServerLocation"),
+                    /**
+                     * @param {any} cell
+                     * @returns {string}
+                     */
                     formatter: function (cell) {
                         const data = cell.getRow().getData();
                         return data.ServerLocation ? data.ServerLocation.Text : "";
@@ -651,6 +958,12 @@ define([
             return columns;
         }
 
+        /**
+         * Requests system status details from the Statistics2026 backend.
+         *
+         * @async
+         * @returns {Promise<Record<string, any>>} System status response object.
+         */
         async function getSystemStatusAsync() {
             let urlText = `/Statistics2026/get_system_status`;
             console.info("get_system_status - '" + urlText + "'");
@@ -660,13 +973,23 @@ define([
             return response;
         }
 
+        /**
+         * Fetches system status and renders its HTML or error message into a target element.
+         *
+         * @async
+         * @param {HTMLElement|Document} view - Root view container element.
+         * @param {string} div - Element ID (without `#`) where status content is inserted.
+         * @returns {Promise<void>}
+         */
         async function insertSystemStatus(view, div) {
             let errorMessage = "";
+            /** @type {any} */
             let systemStatusObj = null;
 
             systemStatusObj = await getSystemStatusAsync().catch(error => {
                 errorMessage = `'${error}'`;
                 console.error("getSystemStatus failed:", errorMessage);
+                return null;
             });
 
             let message = '';
@@ -685,9 +1008,19 @@ define([
                 message += errorMessage;
             }
 
-            view.querySelector("#" + div).innerHTML = message;
+            const targetEl = view.querySelector("#" + div);
+            if (targetEl) {
+                targetEl.innerHTML = message;
+            }
         }
 
+        /**
+         * Fetches last-run information for the specified background task keys.
+         *
+         * @async
+         * @param {Array<string>} whichRuns - Task identifiers to query.
+         * @returns {Promise<Record<string, any>>} Last-run status payload from the server.
+         */
         async function getLastRunInfo(whichRuns) {
             var param = whichRuns.join(',');
             var urlText = `/Statistics2026/last_run_info?whichRuns=${param}`;
@@ -698,26 +1031,48 @@ define([
             return response;
         }
 
+        /**
+         * Conditionally fetches and inserts last-run task info if enabled in user plugin settings.
+         *
+         * @async
+         * @param {HTMLElement|Document} view - Root view container element.
+         * @param {Array<string>} whichRuns - Task identifiers to query.
+         * @param {string} div - Element ID (without `#`) to populate or hide.
+         * @returns {Promise<void>}
+         */
         async function insertGetLastRunInfo(view, whichRuns, div) {
-            getUserPluginConfig().then(function (config) {
-                var item = view.querySelector("#" + div);
+            await getUserPluginConfig().then(function (config) {
+                var item = /** @type {HTMLElement | null} */ (view.querySelector("#" + div));
+                if (!item) {
+                    return;
+                }
+
+                const targetItem = item;
+
                 if (config.showLastRunInfo) {
-                    item.style.display = '';
+                    targetItem.style.display = '';
                     getLastRunInfo(whichRuns).then(response => {
-                        item.innerHTML = response.html;
+                        targetItem.innerHTML = response.html;
                     }).catch(error => {
                         var errorMessage = "'" + error + "' - '" + div + "' - '" + whichRuns.join(',') + "'";
                         console.error("insertGetLastRunInfo failed:", errorMessage);
-                        item.innerHTML = `<tr><td colspan="2">Error loading ${whichRuns} status</td></tr>`;
+                        targetItem.innerHTML = `<tr><td colspan="2">Error loading ${whichRuns} status</td></tr>`;
                     });
                 }
                 else {
-                    item.innerHTML = '';
-                    item.style.display = 'none';
+                    targetItem.innerHTML = '';
+                    targetItem.style.display = 'none';
                 }
             });
         }
-
+        /**
+         * Returns a placeholder container element and asynchronously populates it with a summary widget.
+         *
+         * @param {HTMLElement|Document} view - Root view container element.
+         * @param {string} whichSummary - Summary endpoint name under `/emby/Statistics2026/`.
+         * @param {{ user?: string, parameters?: string, div?: string, promises?: Array<Promise<any>> | null }} [options={}] - Optional request and container settings.
+         * @returns {string} HTML string for the placeholder `<div>` element.
+         */
         function getSummaryInfo(view, whichSummary, { user = "", parameters = "", div = "", promises = null } = {}) {
             var urlText = "/emby/Statistics2026/" + whichSummary;
             if (user != "" && user !== undefined) {
@@ -732,14 +1087,22 @@ define([
             }
 
             var requestPromise = ApiClient.getJSON(url).then(response => {
-                view.querySelector("#" + div).innerHTML = response.html;
+                const targetDiv = view.querySelector("#" + div);
+                if (targetDiv) {
+                    targetDiv.innerHTML = response.html;
+                }
 
-                response.dynamicButtons.forEach((btn) => {
-                    view.querySelector("#" + btn.id).addEventListener("click",
-                        function () {
-                            showInfo(btn.title, btn.info, true);
-                        });
-                });
+                if (Array.isArray(response.dynamicButtons)) {
+                    response.dynamicButtons.forEach((/** @type {any} */ btn) => {
+                        const btnEl = view.querySelector("#" + btn.id);
+                        if (btnEl) {
+                            btnEl.addEventListener("click",
+                                function () {
+                                    showInfo(btn.title, btn.info, true);
+                                });
+                        }
+                    });
+                }
 
                 injectImageProxy(div, view);
             }).catch(error => {
@@ -754,23 +1117,36 @@ define([
             return `<div name="${div}" id="${div}"></div>`;
         }
 
+        /**
+         * Appends the current API access token to proxied images (`img.image-proxy`) within a target scope.
+         *
+         * @param {string|Node} target - Element ID/selector string or DOM node containing target images.
+         * @param {HTMLElement|Document|ParentNode|null} [view] - Root container used when resolving a string selector.
+         * @returns {void}
+         */
         function injectImageProxy(target, view) {
+            /** @type {ParentNode | null} */
             let root = view || document;
 
             if (typeof target === 'string') {
                 // Supports passing either "myDivId", "#myDivId", or ".myClass"
                 const selector = (target.startsWith('#') || target.startsWith('.')) ? target : '#' + target;
-                root = root.querySelector(selector);
+                root = root ? root.querySelector(selector) : null;
                 if (!root) {
                     return;
                 }
-            } else if (target instanceof Node) {
-                root = target;
+            } else if (target instanceof Node && 'querySelectorAll' in target) {
+                root = /** @type {ParentNode} */ (target);
+            }
+
+            if (!root || !('querySelectorAll' in root)) {
+                return;
             }
 
             const token = ApiClient.accessToken();
 
-            root.querySelectorAll('img.image-proxy:not([data-proxy-injected="true"])').forEach(function (img) {
+            root.querySelectorAll('img.image-proxy:not([data-proxy-injected="true"])').forEach(function (imgNode) {
+                const img = /** @type {HTMLImageElement} */ (imgNode);
                 const baseUrl = img.dataset.src;
                 if (!baseUrl || img.getAttribute('src')) {
                     return;
@@ -782,7 +1158,18 @@ define([
             });
         }
 
+        /**
+         * Cached user ID selected across Statistics2026 admin pages.
+         * @type {string|null}
+         */
         let adminPagesSelectedUserId = sessionStorage.getItem("Statistics2026_AdminPages_SelectedUserId");
+
+        /**
+         * Stores the selected user ID in memory and `sessionStorage` for admin pages.
+         *
+         * @param {string} userId - Emby user identifier to persist.
+         * @returns {void}
+         */
         function setAdminPagesSelectedUserId(userId) {
             adminPagesSelectedUserId = userId;
             if (userId) {
@@ -790,47 +1177,80 @@ define([
             }
         }
 
+        /**
+         * Returns the currently selected user ID for Statistics2026 admin pages.
+         *
+         * @returns {string|null} Selected user ID, or null if none is set.
+         */
         function getAdminPagesSelectedUserId() {
             return adminPagesSelectedUserId;
         }
 
+        /**
+         * Populates a `<select>` element with Emby users, restores selection, and triggers data loading.
+         *
+         * @param {HTMLElement|Document} view - Root view container element.
+         * @param {string} comboBoxId - CSS selector for the target `<select>` element.
+         * @param {(view: HTMLElement|Document, userId: string) => void} [loadDataFunc] - Optional callback invoked as `loadDataFunc(view, select.value)`.
+         * @returns {void}
+         */
         function loadUsers(view, comboBoxId, loadDataFunc) {
-            ApiClient.getUsers().then(function (users) {
+            ApiClient.getUsers().then(function (/** @type {Array<any>} */ users) {
                 console.log(`users: ${users}`);
-                var select = view.querySelector(comboBoxId);
+                var select = /** @type {HTMLSelectElement | null} */ (view.querySelector(comboBoxId));
                 if (!select)
                     return;
+
+                const targetSelect = select;
 
                 users.forEach((user) => {
                     var option = document.createElement(`option`);
                     option.value = user.Id;
                     option.innerHTML = user.Name;
-                    select.appendChild(option);
+                    targetSelect.appendChild(option);
                 });
 
-                if (adminPagesSelectedUserId && select.querySelector(`option[value="${adminPagesSelectedUserId}"]`)) {
-                    select.value = adminPagesSelectedUserId;
+                if (adminPagesSelectedUserId && targetSelect.querySelector(`option[value="${adminPagesSelectedUserId}"]`)) {
+                    targetSelect.value = adminPagesSelectedUserId;
                 } else if (users.length > 0) {
                     setAdminPagesSelectedUserId(users[0].Id);
                 }
 
-                if (typeof loadDataFunc === 'function' && select.value) {
-                    loadDataFunc(view, select.value);
+                if (typeof loadDataFunc === 'function' && targetSelect.value) {
+                    loadDataFunc(view, targetSelect.value);
                 }
             });
         }
 
+        /**
+         * Binds click-to-sort handlers to table header cells for a legacy HTML table.
+         *
+         * @param {HTMLElement|Document|null} view - Root view container element; defaults to `document`.
+         * @param {string} baseId - Prefix ID used for `#${baseId}_table`.
+         * @param {() => void} showLoadingFunc - Callback invoked when sorting starts.
+         * @param {() => void} hideLoadingFunc - Callback invoked when sorting finishes.
+         * @returns {void}
+         */
         function setupSortability(view, baseId, showLoadingFunc, hideLoadingFunc) {
             const root = view || document;
-            root.querySelectorAll(`#${baseId}_table thead th`).forEach((header) => {
+            root.querySelectorAll(`#${baseId}_table thead th`).forEach((headerNode) => {
+                const header = /** @type {HTMLTableCellElement} */ (headerNode);
                 header.addEventListener('click', () => {
-                    const columnType = header.getAttribute('data-type');
+                    const columnType = header.getAttribute('data-type') || '';
                     let idx = header.cellIndex;
                     sortTable(idx, columnType, baseId, showLoadingFunc, hideLoadingFunc);
                 });
             });
         }
 
+        /**
+         * Displays a single-button information dialog using `showInfoEx`.
+         *
+         * @param {string} title - Dialog title text.
+         * @param {string} message - Message body (plain text or HTML).
+         * @param {boolean} [isHtml=false] - Whether `message` should be treated as raw HTML instead of escaped text.
+         * @returns {Promise<boolean>} Resolves when the dialog is dismissed.
+         */
         function showInfo(title, message, isHtml = false) {
             let htmlContent = message;
 
@@ -847,10 +1267,17 @@ define([
             });
         }
 
+        /**
+         * Opens a customizable Emby modal dialog and resolves when confirmed, cancelled, or closed.
+         *
+         * @param {{ title?: string, html?: string, confirmText?: string, cancelText?: string }} [options={}] - Dialog configuration options.
+         * @returns {Promise<boolean>} Resolves to `true` on confirm, or `false` on cancel/close.
+         */
         function showInfoEx(options = {}) {
             return new Promise(function (resolve) {
                 let isResolved = false;
 
+                /** @param {boolean} result */
                 function finish(result) {
                     if (isResolved) {
                         return;
@@ -883,10 +1310,22 @@ define([
 
                 const containerDiv = document.createElement('div');
                 containerDiv.innerHTML = dialogTemplate.trim();
-                const targetDialog = containerDiv.querySelector('.dialog');
+                const targetDialog = /** @type {HTMLElement | null} */ (containerDiv.querySelector('.dialog'));
 
-                targetDialog.querySelector('.dialogTitle').textContent = options.title || 'Notification';
-                targetDialog.querySelector('.dialogContent').innerHTML = options.html || '';
+                if (!targetDialog) {
+                    finish(false);
+                    return;
+                }
+
+                const titleEl = targetDialog.querySelector('.dialogTitle');
+                if (titleEl) {
+                    titleEl.textContent = options.title || 'Notification';
+                }
+
+                const contentEl = targetDialog.querySelector('.dialogContent');
+                if (contentEl) {
+                    contentEl.innerHTML = options.html || '';
+                }
 
                 injectImageProxy(targetDialog);
 
@@ -917,11 +1356,28 @@ define([
             });
         }
 
+        /**
+         * Tracks last-used sort directions per table ID and column index.
+         * @type {Map<string, Map<number, 'asc'|'desc'>>}
+         */
         const sortDirections = new Map();
+
+        /**
+         * Sorts rows of a legacy HTML table in place, updates header state, and persists sort preferences.
+         *
+         * @async
+         * @param {number} columnIndex - Zero-based index of the column to sort by.
+         * @param {string} dataType - Data type hint (`'number'`, `'date'`, `'progress'`, `'checkbox'`, or string).
+         * @param {string} baseId - Prefix ID used for `#${baseId}_table` and `#${baseId}_status`.
+         * @param {() => void} showLoadingFunc - Callback invoked when sorting starts.
+         * @param {() => void} hideLoadingFunc - Callback invoked once sorting finishes.
+         * @param {'asc'|'desc'} [forcedDir] - Optional explicit sort direction overriding toggle behavior.
+         * @returns {Promise<void>}
+         */
         async function sortTable(columnIndex, dataType, baseId, showLoadingFunc, hideLoadingFunc, forcedDir) {
             showLoadingFunc();
 
-            var load_status = document.querySelector('#' + baseId + '_status');
+            var load_status = /** @type {HTMLElement | null} */ (document.querySelector('#' + baseId + '_status'));
             if (load_status !== undefined && load_status != null) {
                 load_status.innerHTML = "Sorting Data...";
                 load_status.style.display = '';
@@ -930,8 +1386,16 @@ define([
             await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
             var tableId = baseId + '_table';
-            const table = document.getElementById(tableId);
-            const tbody = table.querySelector("tbody");
+            const table = /** @type {HTMLTableElement | null} */ (document.getElementById(tableId));
+            const tbody = table ? table.querySelector("tbody") : null;
+            if (!table || !tbody) {
+                if (load_status !== undefined && load_status != null) {
+                    load_status.style.display = 'none';
+                }
+                hideLoadingFunc();
+                return;
+            }
+
             const rows = Array.from(tbody.querySelectorAll("tr"));
 
             let currentMap = sortDirections.get(tableId);
@@ -940,30 +1404,42 @@ define([
                 currentMap = sortDirections.get(tableId);
             }
 
-            let currentDirection = currentMap.get(columnIndex);
+            /** @type {'asc'|'desc'} */
+            let currentDirection = 'asc';
             if (forcedDir === undefined) {
-                currentDirection = currentMap.get(columnIndex);
-                if (currentDirection === undefined) {
+                const existingDir = currentMap ? currentMap.get(columnIndex) : undefined;
+                if (existingDir === undefined) {
                     currentDirection = 'asc';
                 } else {
-                    currentDirection = currentDirection === 'asc' ? 'desc' : 'asc';
+                    currentDirection = existingDir === 'asc' ? 'desc' : 'asc';
                 }
             } else {
                 currentDirection = forcedDir;
             }
 
-            sortDirections.get(tableId).set(columnIndex, currentDirection);
+            if (currentMap) {
+                currentMap.set(columnIndex, currentDirection);
+            }
 
-            table.querySelectorAll("th").forEach(th => th.classList.remove("asc", "desc"));
-            table.querySelectorAll("th")[columnIndex].classList.add(currentDirection);
+            const headers = table.querySelectorAll("th");
+            headers.forEach(th => th.classList.remove("asc", "desc"));
+            if (headers[columnIndex]) {
+                headers[columnIndex].classList.add(currentDirection);
+            }
 
             getUserPluginConfig().then(function (config) {
-                let columnName = table.querySelectorAll("th")[columnIndex].getAttribute('data-column');
+                const targetHeader = headers[columnIndex];
+                let columnName = targetHeader ? targetHeader.getAttribute('data-column') : null;
+                const resolvedColumnName = columnName || "";
+
+                if (!Array.isArray(config.TableSortEntries)) {
+                    config.TableSortEntries = [];
+                }
 
                 let found = false;
-                config.TableSortEntries.forEach(entry => {
+                config.TableSortEntries.forEach((/** @type {any} */ entry) => {
                     if (entry.TableId == baseId) {
-                        entry.SortBy = columnName;
+                        entry.SortBy = resolvedColumnName;
                         entry.SortOrder = currentDirection;
                         found = true;
                     }
@@ -972,7 +1448,7 @@ define([
                 if (!found) {
                     config.TableSortEntries.push({
                         TableId: baseId,
-                        SortBy: columnName,
+                        SortBy: resolvedColumnName,
                         SortOrder: currentDirection
                     });
                 }
@@ -981,14 +1457,13 @@ define([
 
             setTimeout(() => {
                 rows.sort((rowA, rowB) => {
-                    let cellA = rowA.children[columnIndex].getAttribute('sort-value');
-                    if (cellA == null || cellA == '')
-                        cellA = rowA.children[columnIndex].textContent;
+                    const cellElA = /** @type {HTMLElement | undefined} */ (rowA.children[columnIndex]);
+                    const cellElB = /** @type {HTMLElement | undefined} */ (rowB.children[columnIndex]);
+
+                    let cellA = cellElA ? (cellElA.getAttribute('sort-value') || cellElA.textContent || '') : '';
                     cellA = cellA.trim();
 
-                    let cellB = rowB.children[columnIndex].getAttribute('sort-value');
-                    if (cellB == null || cellB == '')
-                        cellB = rowB.children[columnIndex].textContent;
+                    let cellB = cellElB ? (cellElB.getAttribute('sort-value') || cellElB.textContent || '') : '';
                     cellB = cellB.trim();
 
                     if ((dataType != 'checkbox') && cellA == '' && cellB != '') {
@@ -1004,20 +1479,20 @@ define([
                         const numB = parseFloat(cellB.replace(/[^0-9.-]+/g, ""));
                         diff = currentDirection === 'asc' ? numA - numB : numB - numA;
                     } else if (dataType == 'date') {
-                        const dateA = new Date(cellA);
-                        const dateB = new Date(cellB);
+                        const dateA = new Date(cellA).getTime();
+                        const dateB = new Date(cellB).getTime();
                         diff = currentDirection === 'asc' ? dateA - dateB : dateB - dateA;
                     } else if (dataType == 'progress') {
                         const matchA = cellA.match(/(?<percent>\d+)\%/);
                         const matchB = cellB.match(/(?<percent>\d+)\%/);
 
-                        const numA = matchA ? +matchA.groups.percent : 0;
-                        const numB = matchB ? +matchB.groups.percent : 0;
+                        const numA = (matchA && matchA.groups) ? +matchA.groups.percent : 0;
+                        const numB = (matchB && matchB.groups) ? +matchB.groups.percent : 0;
 
                         diff = currentDirection === 'asc' ? numA - numB : numB - numA;
                     } else if (dataType == 'checkbox') {
-                        const inputA = rowA.children[columnIndex].querySelector('input');
-                        const inputB = rowB.children[columnIndex].querySelector('input');
+                        const inputA = cellElA ? /** @type {HTMLInputElement | null} */ (cellElA.querySelector('input')) : null;
+                        const inputB = cellElB ? /** @type {HTMLInputElement | null} */ (cellElB.querySelector('input')) : null;
 
                         const valA = inputA ? (inputA.checked ? 1 : 0) : 0;
                         const valB = inputB ? (inputB.checked ? 1 : 0) : 0;
@@ -1040,8 +1515,14 @@ define([
             }, 10);
         }
 
+        /**
+         * Configures a clickable table container so rows toggle adjacent `.detail-row` panels.
+         *
+         * @param {string} containerId - DOM element ID of the collapsible table wrapper.
+         * @returns {void}
+         */
         function initCollapsibleTable(containerId) {
-            const container = document.getElementById(containerId);
+            const container = /** @type {HTMLElement | null} */ (document.getElementById(containerId));
             if (!container)
                 return;
             if (container.getAttribute("data-is-clickable") !== "true")
@@ -1050,9 +1531,9 @@ define([
             if (container.dataset.listenerAttached === "true")
                 return;
 
-            container.dataset.listenerAttached = true;
+            container.dataset.listenerAttached = "true";
 
-            const thead = container.querySelector(`table thead`);
+            const thead = /** @type {HTMLElement | null} */ (container.querySelector(`table thead`));
             if (thead) {
                 const width = thead.getBoundingClientRect().width;
                 container.style.minWidth = `${width}px`;
@@ -1060,12 +1541,15 @@ define([
             }
 
             container.addEventListener("click", (event) => {
-                const target = event.target;
+                const target = /** @type {Element | null} */ (event.target);
+                if (!target) {
+                    return;
+                }
 
                 const clickableMetric = target.closest(".is-clickable");
                 if (clickableMetric) {
                     event.stopPropagation();
-                    console.log("Emby Metric Clicked:", clickableMetric.textContent.trim());
+                    console.log("Emby Metric Clicked:", (clickableMetric.textContent || "").trim());
                     return;
                 }
 
@@ -1085,6 +1569,11 @@ define([
             });
         }
 
+        /**
+         * Extracts the requested configuration page `name` parameter from the URL hash or query string.
+         *
+         * @returns {string} Requested configuration page name, or an empty string if absent.
+         */
         function getRequestedConfigurationPageName() {
             const hash = window.location.hash || '';
             const hashQueryIndex = hash.indexOf('?');
@@ -1100,16 +1589,24 @@ define([
             return searchParams.get('name') || '';
         }
 
+        /**
+         * Horizontally aligns `#dynamicSubTabs` with the active top navigation tab within `.content-primary`.
+         *
+         * @param {HTMLElement|Document} [view] - Root view container element; defaults to `document`.
+         * @returns {void}
+         */
         function alignSubTabsToHeader(view) {
             const root = (view && typeof view.querySelector === 'function') ? view : document;
-            const subTabsWrapper = root.querySelector('#dynamicSubTabs');
-            const contentPrimary = root.querySelector('.content-primary');
+            const subTabsWrapper = /** @type {HTMLElement | null} */ (root.querySelector('#dynamicSubTabs'));
+            const contentPrimary = /** @type {HTMLElement | null} */ (root.querySelector('.content-primary'));
 
             const allActiveTopTabs = document.querySelectorAll('.skinHeader .emby-tab-button-active');
+            /** @type {HTMLElement | null} */
             let activeTopTab = null;
             for (let ii = 0; ii < allActiveTopTabs.length; ii++) {
-                if (allActiveTopTabs[ii].offsetParent !== null) {
-                    activeTopTab = allActiveTopTabs[ii];
+                const tabEl = /** @type {HTMLElement} */ (allActiveTopTabs[ii]);
+                if (tabEl.offsetParent !== null) {
+                    activeTopTab = tabEl;
                     break;
                 }
             }
@@ -1147,6 +1644,12 @@ define([
             subTabsWrapper.style.setProperty('margin-right', 'auto', 'important');
         }
 
+        /**
+         * Maps a tab hierarchy definition into `{ href, name }` items for `mainTabsManager`.
+         *
+         * @param {Array<Record<string, any>>} hierarchy - Top-level tab group definitions.
+         * @returns {Array<{href: string, name: string}>} Normalized top-level tab descriptors.
+         */
         function getTabsForHierarchy(hierarchy) {
             return hierarchy.map(function (group) {
                 return {
@@ -1156,6 +1659,14 @@ define([
             });
         }
 
+        /**
+         * Initializes top-level tabs and dynamic sub-tabs for a Statistics2026 view and keeps alignment synced.
+         *
+         * @param {HTMLElement & { _subTabResizeObserver?: ResizeObserver, _subTabResizeHandler?: () => void }} view - View element containing `.content-primary`.
+         * @param {() => Array<Record<string, any>>} hierarchyFn - Factory returning an array of tab group objects (`{ name, href, subTabs }`).
+         * @param {(pageName: string) => string} getTabUrlFn - Function `(pageName) => string` returning the route URL for a sub-tab page.
+         * @returns {void}
+         */
         function initTabSystem(view, hierarchyFn, getTabUrlFn) {
             const hierarchy = hierarchyFn();
             let activeGroupIndex = 0;
@@ -1180,12 +1691,12 @@ define([
 
             mainTabsManager.setTabs(view, activeGroupIndex, getTabs);
 
-            const contentPrimary = view.querySelector('.content-primary');
+            const contentPrimary = /** @type {HTMLElement | null} */ (view.querySelector('.content-primary'));
             if (!contentPrimary) {
                 return;
             }
 
-            let subTabsWrapper = view.querySelector('#dynamicSubTabs');
+            let subTabsWrapper = /** @type {HTMLElement | null} */ (view.querySelector('#dynamicSubTabs'));
             if (subTabsWrapper) {
                 subTabsWrapper.remove();
             }
@@ -1196,10 +1707,12 @@ define([
             }
 
             const allHeaderSliders = document.querySelectorAll('.skinHeader .emby-tabs-slider');
+            /** @type {HTMLElement | null} */
             let headerSlider = null;
             for (let ii = 0; ii < allHeaderSliders.length; ii++) {
-                if (allHeaderSliders[ii].offsetParent !== null) {
-                    headerSlider = allHeaderSliders[ii];
+                const sliderEl = /** @type {HTMLElement} */ (allHeaderSliders[ii]);
+                if (sliderEl.offsetParent !== null) {
+                    headerSlider = sliderEl;
                     break;
                 }
             }
@@ -1294,6 +1807,10 @@ define([
             scheduleAlign();
         }
 
+        /**
+         * Injects Statistics2026 Tabulator and main CSS stylesheets into `document.head` if not already present.
+         * @returns {void}
+         */
         (function injectStyleSheets() {
             const cssId = 'statistics2026-tabulator-stylesheet';
             if (!document.getElementById(cssId)) {
@@ -1324,13 +1841,21 @@ define([
             }
         })();
 
+        /**
+         * Adds a synchronized top horizontal scrollbar to a Tabulator table container when needed.
+         *
+         * @param {HTMLElement} container - Tabulator table container element.
+         * @param {any} table - Tabulator table instance.
+         * @returns {void}
+         */
         function attachTopScrollbar(container, table) {
-            const tableHolder = container.querySelector('.tabulator-tableholder');
-            const header = container.querySelector('.tabulator-header');
-            if (!tableHolder || !header) {
+            const tableHolder = /** @type {HTMLElement | null} */ (container.querySelector('.tabulator-tableholder'));
+            const header = /** @type {HTMLElement | null} */ (container.querySelector('.tabulator-header'));
+            if (!tableHolder || !header || !header.parentNode) {
                 return;
             }
 
+            const holderEl = tableHolder;
             const topScroll = document.createElement('div');
             topScroll.className = 'tabulator-top-scrollbar';
 
@@ -1345,22 +1870,22 @@ define([
             topScroll.addEventListener('scroll', function () {
                 if (isSyncing) return;
                 isSyncing = true;
-                tableHolder.scrollLeft = topScroll.scrollLeft;
+                holderEl.scrollLeft = topScroll.scrollLeft;
                 isSyncing = false;
             });
 
-            tableHolder.addEventListener('scroll', function () {
+            holderEl.addEventListener('scroll', function () {
                 if (isSyncing) return;
                 isSyncing = true;
-                topScroll.scrollLeft = tableHolder.scrollLeft;
+                topScroll.scrollLeft = holderEl.scrollLeft;
                 isSyncing = false;
             });
 
             function syncWidth() {
-                const tableEl = tableHolder.querySelector('.tabulator-table');
-                const contentWidth = tableEl ? tableEl.scrollWidth : tableHolder.scrollWidth;
+                const tableEl = /** @type {HTMLElement | null} */ (holderEl.querySelector('.tabulator-table'));
+                const contentWidth = tableEl ? tableEl.scrollWidth : holderEl.scrollWidth;
                 topScrollInner.style.width = contentWidth + 'px';
-                topScroll.style.display = contentWidth > tableHolder.clientWidth ? 'block' : 'none';
+                topScroll.style.display = contentWidth > holderEl.clientWidth ? 'block' : 'none';
             }
 
             table.on('renderComplete', syncWidth);
@@ -1368,13 +1893,20 @@ define([
             window.addEventListener('resize', syncWidth);
         }
 
+        /**
+         * Updates or inserts a table state entry in `TableSortEntries` and persists the user config.
+         *
+         * @param {string} baseId - Table identifier matching `TableId`.
+         * @param {Record<string, any>} updates - Partial state fields to merge (such as `SortBy`, `SortOrder`, or `PageSize`).
+         * @returns {void}
+         */
         function saveTableSortEntry(baseId, updates) {
             getUserPluginConfig().then(function (config) {
                 if (!config.TableSortEntries) {
                     config.TableSortEntries = [];
                 }
 
-                let entry = config.TableSortEntries.find(function (item) {
+                let entry = config.TableSortEntries.find(function (/** @type {any} */ item) {
                     return item.TableId === baseId;
                 });
 
@@ -1388,13 +1920,21 @@ define([
             });
         }
 
+        /**
+         * Extracts saved Tabulator pagination size and initial sort options for a table from plugin config.
+         *
+         * @param {Record<string, any> | null | undefined} config - User plugin configuration object.
+         * @param {string} baseId - Table identifier matching `TableId`.
+         * @returns {{paginationSize?: number, initialSort?: Array<{column: string, dir: 'asc'|'desc'}>}} Saved options.
+         */
         function getSavedTabulatorOptions(config, baseId) {
+            /** @type {{paginationSize?: number, initialSort?: Array<{column: string, dir: 'asc'|'desc'}>}} */
             const savedOptions = {};
             if (!config || !config.TableSortEntries) {
                 return savedOptions;
             }
 
-            const entry = config.TableSortEntries.find(function (item) {
+            const entry = config.TableSortEntries.find(function (/** @type {any} */ item) {
                 return item.TableId === baseId;
             });
 
@@ -1406,7 +1946,7 @@ define([
                     savedOptions.initialSort = [
                         {
                             column: entry.SortBy,
-                            dir: (entry.SortOrder || '').toLowerCase() === 'descending' ? 'desc' : 'asc'
+                            dir: /** @type {'asc'|'desc'} */ ((entry.SortOrder || '').toLowerCase() === 'descending' ? 'desc' : 'asc')
                         }
                     ];
                 }
@@ -1415,23 +1955,36 @@ define([
             return savedOptions;
         }
 
+        /**
+         * Creates and configures a remote-paginated, remote-sorted, remote-filtered Tabulator table.
+         *
+         * @param {HTMLElement|Document} view - Root view container element.
+         * @param {string} baseId - Prefix ID used to locate `#${baseId}_table` and persist table state.
+         * @param {string} endpoint - Backend API endpoint path queried for table rows.
+         * @param {Array<Record<string, any>>} columns - Tabulator column definition objects.
+         * @param {((reqParams: any) => Record<string, any>) | null} [getExtraParamsFn] - Optional callback `(reqParams) => Object` adding extra query parameters.
+         * @param {Record<string, any>} [customOptions] - Optional Tabulator options overriding defaults.
+         * @returns {any} Created Tabulator instance, or `null` if the target container is not found.
+         */
         function loadTabulatorTable(view, baseId, endpoint, columns, getExtraParamsFn, customOptions) {
             const selector = `#${baseId}_table`;
-            const container = view.querySelector(selector);
+            const container = /** @type {HTMLElement | null} */ (view.querySelector(selector));
             if (!container) {
                 console.error(`loadTabulatorTable: Could not find container '${selector}' in view`, view);
                 return null;
             }
 
+            /** @type {any} */
             let table = null;
             let isInitialLoad = true;
             let isApplyingSavedState = false;
+            /** @type {{paginationSize?: number, initialSort?: Array<{column: string, dir: 'asc'|'desc'}>} | null} */
             let pendingSavedState = null;
 
             const configPromise = getUserPluginConfig().then(function (config) {
                 return getSavedTabulatorOptions(config, baseId);
             }).catch(function () {
-                return {};
+                return /** @type {{paginationSize?: number, initialSort?: Array<{column: string, dir: 'asc'|'desc'}>}} */ ({});
             });
 
             const baseFirstColTitle = (columns && columns.length > 0 && columns[0].title) ? columns[0].title : "";
@@ -1448,6 +2001,11 @@ define([
                 layout: 'fitDataFill',
                 placeholder: 'No records found',
                 columns: columns,
+                /**
+                 * @param {string} url
+                 * @param {any} config
+                 * @param {any} reqParams
+                 */
                 ajaxRequestFunc: async function (url, config, reqParams) {
                     let effectivePageSize = reqParams.size;
                     let effectiveSort = reqParams.sort;
@@ -1476,6 +2034,7 @@ define([
                         }
                     }
 
+                    /** @type {Record<string, any>} */
                     const queryParams = {
                         StartIndex: (reqParams.page - 1) * effectivePageSize,
                         Limit: effectivePageSize
@@ -1487,8 +2046,9 @@ define([
                     }
 
                     if (reqParams.filter && reqParams.filter.length > 0) {
+                        /** @type {Record<string, string>} */
                         const filterMap = {};
-                        reqParams.filter.forEach(function (f) {
+                        reqParams.filter.forEach(function (/** @type {any} */ f) {
                             if (f.value !== undefined && f.value !== null && f.value !== false && String(f.value).trim() !== '') {
                                 filterMap[f.field] = String(f.value).trim();
                             }
@@ -1551,6 +2111,7 @@ define([
                 }
             });
 
+            /** @param {Array<any>} sorters */
             table.on('dataSorting', function (sorters) {
                 if (isApplyingSavedState) {
                     return;
@@ -1563,6 +2124,7 @@ define([
                 }
             });
 
+            /** @param {number} pageSize */
             table.on('pageSizeChanged', function (pageSize) {
                 if (isApplyingSavedState) {
                     return;
@@ -1575,21 +2137,31 @@ define([
             return table;
         }
 
+        /**
+         * Polls Emby scheduled tasks for matching keys or names, updates UI targets, and reports running state.
+         *
+         * @async
+         * @param {HTMLElement|Document} view - Root view container element.
+         * @param {Array<string>} taskKeys - Task keys or names to monitor.
+         * @param {Array<{buttonId?: string, statusId?: string}>} uiTargets - UI elements to update with task state.
+         * @returns {Promise<boolean>} True if at least one matching task is running or cancelling.
+         */
         async function checkTaskStatus(view, taskKeys, uiTargets) {
             try {
                 const tasks = await ApiClient.getJSON(ApiClient.getUrl('ScheduledTasks'));
 
                 // Find all matching tasks from the provided taskKeys list
                 const matchedTasks = tasks.filter(
-                    task => taskKeys.includes(task.Key) || taskKeys.includes(task.Name)
+                    (/** @type {any} */ task) => taskKeys.includes(task.Key) || taskKeys.includes(task.Name)
                 );
 
                 // Check if any of the matched tasks are actively running or cancelling
+                /** @type {any} */
                 let activeTask = null;
                 for (let ii = 0; ii < taskKeys.length; ii++) {
                     const key = taskKeys[ii];
-                    const match = tasks.find(
-                        task => (task.Key === key || task.Name === key) &&
+                    const match = matchedTasks.find(
+                        (/** @type {any} */ task) => (task.Key === key || task.Name === key) &&
                             (task.State === 'Running' || task.State === 'Cancelling')
                     );
 
@@ -1609,18 +2181,27 @@ define([
             }
         }
 
+        /**
+         * Updates action button disabled states and status text elements based on task execution state.
+         *
+         * @param {HTMLElement|Document} view - Root view container element.
+         * @param {boolean} isRunning - Whether an active task is currently running.
+         * @param {Record<string, any> | null} activeTask - Active scheduled task object, if running.
+         * @param {Array<{buttonId?: string, statusId?: string}>} [uiTargets=[]] - Target button and status IDs.
+         * @returns {void}
+         */
         function updateTaskUI(view, isRunning, activeTask, uiTargets = []) {
             uiTargets.forEach(function (target) {
-                const actionBtn = target.buttonId ? view.querySelector(`#${target.buttonId}`) : null;
-                const statusText = target.statusId ? view.querySelector(`#${target.statusId}`) : null;
+                const actionBtn = /** @type {HTMLButtonElement | null} */ (target.buttonId ? view.querySelector(`#${target.buttonId}`) : null);
+                const statusText = /** @type {HTMLElement | null} */ (target.statusId ? view.querySelector(`#${target.statusId}`) : null);
 
                 if (actionBtn) {
                     actionBtn.disabled = isRunning;
                 }
 
                 if (statusText) {
-                    if (isRunning) {
-                        const progress = activeTask && activeTask.CurrentProgressPercentage != null
+                    if (isRunning && activeTask) {
+                        const progress = activeTask.CurrentProgressPercentage != null
                             ? ` (${Math.round(activeTask.CurrentProgressPercentage)}%)`
                             : '';
                         statusText.textContent = `Task '${activeTask.Name}' is running${progress}...`;
@@ -1630,7 +2211,20 @@ define([
                 }
             });
         }
+
+        /**
+         * Interval ID for periodic scheduled task polling.
+         * @type {ReturnType<typeof setInterval> | null}
+         */
         let taskPollTimer = null;
+
+        /**
+         * Starts interval polling for scheduled task status updates after stopping any prior timer.
+         *
+         * @param {HTMLElement|Document} view - Root view container element.
+         * @param {{ taskKeys?: Array<string>, uiTargets?: Array<{buttonId?: string, statusId?: string}>, pollIntervalMs?: number }} [options] - Polling configuration options.
+         * @returns {void}
+         */
         function startTaskPolling(view, options) {
             const {
                 taskKeys = [],
@@ -1639,14 +2233,20 @@ define([
             } = options || {};
 
             stopTaskPolling();
-            checkTaskStatus(taskKeys, uiTargets);
+            checkTaskStatus(view, taskKeys, uiTargets);
             taskPollTimer = setInterval(
                 () => checkTaskStatus(view, taskKeys, uiTargets),
                 pollIntervalMs
             );
         }
+
+        /**
+         * Stops any active scheduled task polling interval.
+         *
+         * @returns {void}
+         */
         function stopTaskPolling() {
-            if (taskPollTimer) {
+            if (taskPollTimer !== null) {
                 clearInterval(taskPollTimer);
                 taskPollTimer = null;
             }
@@ -1679,7 +2279,6 @@ define([
             getMediaTabulatorColumns,
             createTextTooltip,
             formatHtmlWithImages,
-            checkTaskStatus,
             updateTaskUI,
             startTaskPolling,
             stopTaskPolling
