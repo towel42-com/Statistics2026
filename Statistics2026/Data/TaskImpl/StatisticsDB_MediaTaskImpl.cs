@@ -1,7 +1,5 @@
 ﻿using MediaBrowser.Controller.Entities;
 using ServiceStack;
-using SQLitePCL.pretty;
-using Statistics2026.Configuration;
 using Statistics2026.Utilities;
 using System.Collections.Concurrent;
 using System.Text.Json;
@@ -133,6 +131,7 @@ namespace Statistics2026.Data
                     ", TotalBitrate\n" +
                     ", PremiereDate\n" +
                     ", DateAdded\n" +
+                    ", Validation\n" +
                 ")\n" +
                 " VALUES \n" +
                 "(\n" +
@@ -165,6 +164,7 @@ namespace Statistics2026.Data
                     ", @TotalBitrate\n" +
                     ", @PremiereDate\n" +
                     ", @DateAdded\n" +
+                    ", @Validation\n" +
                ")\n" +
                 " ON CONFLICT(ItemId) \n" +
                 " DO UPDATE \n" +
@@ -196,7 +196,8 @@ namespace Statistics2026.Data
                     ", Rating=@Rating\n" +
                     ", TotalBitrate=@TotalBitrate\n" +
                     ", PremiereDate=@PremiereDate\n" +
-                    ", DateAdded=@DateAdded"
+                    ", DateAdded=@DateAdded" +
+                    ", Validation=@Validation\n"
                     ;
 
             var retVal = new SQLCmdDef( sql,
@@ -230,6 +231,7 @@ namespace Statistics2026.Data
                 ("@TotalBitrate", mediaInfo.TotalBitrate),
                 ("@PremiereDate", HelperFuncs.ToDateTimeParamValue( mediaInfo.PremiereDate ) ),
                 ("@DateAdded", HelperFuncs.ToDateTimeParamValue( mediaInfo.DateAdded ) ),
+                ("@Validation", mediaInfo.Validation.IsEmpty() ? null : mediaInfo.Validation ),
             ] );
 
             return retVal;

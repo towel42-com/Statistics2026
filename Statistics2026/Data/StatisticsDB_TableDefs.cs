@@ -86,7 +86,8 @@ namespace Statistics2026.Data
                         new TableColDef( "Rating", "REAL", false ),
                         new TableColDef( "TotalBitrate", "INT", false ),
                         new TableColDef( "PremiereDate", "DATETIME", false ),
-                        new TableColDef( "DateAdded", "DATETIME", false )
+                        new TableColDef( "DateAdded", "DATETIME", false ),
+                        new TableColDef( "Validation", "TEXT", false )
                     ]
                 ),
 

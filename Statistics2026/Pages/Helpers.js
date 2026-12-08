@@ -410,7 +410,7 @@ define([
             };
         }
 
-        function getMediaTabulatorColumns(parentName, showOnServer, showMissing, showStreaming, isUserBasedTable = false) {
+        function getMediaTabulatorColumns(parentName, showOnServer, showMissing, showStreaming, isUserBasedTable = false, showValidation = false) {
             const columns = [
                 {
                     title: "Name",
@@ -543,6 +543,23 @@ define([
                     }
                 });
             }
+
+            if (showOnServer && showValidation) {
+                if (showValidation) {
+                    columns.push({
+                        title: "Validation",
+                        field: "Validation",
+                        sorter: "string",
+                        headerFilter: "input",
+                        headerFilterPlaceholder: `Validation issues...`,
+                        hozAlign: "left",
+                        tooltip: createTextTooltip("Validation"),
+                        formatter: function (cell) {
+                            const data = cell.getRow().getData();
+                            return data.Validation;
+                        }
+                    });
+                }
 
             if (showOnServer && !isUserBasedTable) {
                 columns.push({

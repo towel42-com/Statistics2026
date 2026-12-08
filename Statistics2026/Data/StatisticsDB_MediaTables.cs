@@ -71,6 +71,7 @@ namespace Statistics2026.Data
             eParentName,
             eResolutionWidth,
             eResolutionHeight,
+            eValidation
         };
 
         private string getMediaTableResponseMissingCmd( EWhichMediaList whichMedia, bool filterOutFuture )
@@ -112,6 +113,7 @@ namespace Statistics2026.Data
             columns.Add( $"{parentTableName}.Name AS ParentName" );
             columns.Add( "0 AS ResolutionWidth" );
             columns.Add( "0 AS ResolutionHeight" );
+            columns.Add( "'' AS Validation" );
 
             string from = "Missing";
             List<string> joins = [];
@@ -180,6 +182,7 @@ namespace Statistics2026.Data
             columns.Add( $"{parentTableName}.Name AS ParentName" );
             columns.Add( "ResolutionWidth AS ResolutionWidth" );
             columns.Add( "ResolutionHeight AS ResolutionHeight" );
+            columns.Add( "Validation AS Validation" );
 
             string from = "Media";
             List<string> joins = [];
@@ -231,6 +234,7 @@ namespace Statistics2026.Data
             columns.Add( $"Series.Name AS ParentName" );
             columns.Add( "0 AS ResolutionWidth" );
             columns.Add( "0 AS ResolutionHeight" );
+            columns.Add( "'' AS Validation" );
 
             string from = "Series";
             List<string> joins = [];
@@ -269,6 +273,7 @@ namespace Statistics2026.Data
             columns.Add( "Collections.Name AS ParentName" );
             columns.Add( "0 AS ResolutionWidth" );
             columns.Add( "0 AS ResolutionHeight" );
+            columns.Add( "'' AS Validation" );
 
             string from = "Collections";
             List<string> joins = [];

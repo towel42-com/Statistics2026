@@ -26,6 +26,7 @@ namespace Statistics2026.Responses
         public SortByText ServerLocation { get; set; } = new();
         public SortByText SearchLocation { get; set; } = new();
         public SortByText ParentName { get; set; } = new();
+        public string Validation { get; set; } = string.Empty;
         public List<string> ParentIds { get; set; } = [];
         public string Extra { get; set; } = string.Empty;
         public string Extra2 { get; set; } = string.Empty;
@@ -359,6 +360,7 @@ namespace Statistics2026.Responses
             string serverLocation = row.GetString( col++ ); // blank for missing
             string itemId = row.GetString( col++ ); // blank for missing
             string itemImageUrl = row.GetString( col++ ); // blank for missing
+            string validation = row.GetString( (int)EMediaTableResponseColumns.eValidation );  // blank for missing none 
 
             var retVal = new MediaItemResponse();
             retVal.DisplayName = new SortByText( title );
@@ -369,13 +371,13 @@ namespace Statistics2026.Responses
             retVal.SubtitleCodec = subtitleCodec;
             retVal.Codec = codec;
             retVal.DolbyVisionProfile = dolbyVisionProfile;
+            retVal.Validation = validation;
             if( retVal.Codec.IsNullOrEmpty() || ( retVal.Codec != "hevc" && retVal.Codec != "av1" ) )
                 retVal.DolbyVisionProfile = string.Empty;
             retVal.ServerLocation = new SortByText( serverLocation );
             retVal.ItemId = itemId;
             if( itemId != null && !itemId.IsEmpty() )
                 retVal.ItemUrl = GetItemImageUrl.ItemHtmlFromItemId( itemId, itemImageUrl, text: title, showImage: await Plugin.Instance!.Configuration.ShowImagesAsync( user, ( isEpisode ?? true ) ? EReportType.eTVReport : EReportType.eMovieReport ).ConfigureAwait( false ) );
-
 
             string parentInfoJSON = row.GetString( col++ );
             int seasonNum = row.GetInt( (int)EMediaTableResponseColumns.eSeasonNum );
