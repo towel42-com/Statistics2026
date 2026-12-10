@@ -142,7 +142,7 @@ define([
          */
         applyConfig(config) {
             let found = false;
-            const entries = (config && Array.isArray(config.TableSortEntries)) ? config.TableSortEntries : [];
+            const entries = (config && Array.isArray(config.TableInfoEntries)) ? config.TableInfoEntries : [];
 
             for (let ii = 0; ii < entries.length; ii++) {
                 const entry = entries[ii];
@@ -190,13 +190,13 @@ define([
             const selectedValue = inputEl ? inputEl.value : this.getValue();
 
             Helpers.getUserPluginConfig().then((config) => {
-                if (!Array.isArray(config.TableSortEntries)) {
-                    config.TableSortEntries = [];
+                if (!Array.isArray(config.TableInfoEntries)) {
+                    config.TableInfoEntries = [];
                 }
                 let found = false;
 
-                for (let ii = 0; ii < config.TableSortEntries.length; ii++) {
-                    const entry = config.TableSortEntries[ii];
+                for (let ii = 0; ii < config.TableInfoEntries.length; ii++) {
+                    const entry = config.TableInfoEntries[ii];
                     if (entry && entry.TableId == this.options.baseId) {
                         entry.ExtraFilter = selectedValue;
                         found = true;
@@ -205,7 +205,7 @@ define([
                 }
 
                 if (!found) {
-                    config.TableSortEntries.push({
+                    config.TableInfoEntries.push({
                         TableId: this.options.baseId,
                         ExtraFilter: selectedValue
                     });

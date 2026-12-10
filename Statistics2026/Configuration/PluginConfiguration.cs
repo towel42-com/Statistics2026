@@ -7,15 +7,16 @@ using System.Reflection;
 
 namespace Statistics2026.Configuration
 {
-    public class SortEntry
+    public class TableInfoEntry
     {
         public string TableId { get; set; } = string.Empty;
         public string SortBy { get; set; } = string.Empty;
         public string SortOrder { get; set; } = string.Empty;
         public string ExtraFilter { get; set; } = string.Empty;
         public int PageSize { get; set; } = 0;
+        public List<string> ColumnOrder { get; set; } = [];
 
-        public SortEntry Clone() => new()
+        public TableInfoEntry Clone() => new()
         {
             TableId = TableId,
             SortBy = SortBy,
@@ -586,7 +587,7 @@ namespace Statistics2026.Configuration
     {
         public string UserId { get; set; } = string.Empty;
         public string UserName { get; set; } = string.Empty;
-        public List<SortEntry> TableSortEntries { get; set; } = [];
+        public List<TableInfoEntry> TableInfoEntries { get; set; } = [];
 
         public SystemSettings systemSettings { get; set; } = new();
         public MovieSettings movieSettings { get; set; } = new();
@@ -602,8 +603,8 @@ namespace Statistics2026.Configuration
 
             ( (IDataForConfig)this ).CopyData( dataSource );
 
-            TableSortEntries = [];
-            TableSortEntries.AddRange( dataSource.TableSortEntries.Select( entry => entry.Clone() ) );
+            TableInfoEntries = [];
+            TableInfoEntries.AddRange( dataSource.TableInfoEntries.Select( entry => entry.Clone() ) );
         }
     }
 

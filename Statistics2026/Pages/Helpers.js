@@ -1432,12 +1432,12 @@ define([
                 let columnName = targetHeader ? targetHeader.getAttribute('data-column') : null;
                 const resolvedColumnName = columnName || "";
 
-                if (!Array.isArray(config.TableSortEntries)) {
-                    config.TableSortEntries = [];
+                if (!Array.isArray(config.TableInfoEntries)) {
+                    config.TableInfoEntries = [];
                 }
 
                 let found = false;
-                config.TableSortEntries.forEach((/** @type {any} */ entry) => {
+                config.TableInfoEntries.forEach((/** @type {any} */ entry) => {
                     if (entry.TableId == baseId) {
                         entry.SortBy = resolvedColumnName;
                         entry.SortOrder = currentDirection;
@@ -1446,7 +1446,7 @@ define([
                 });
 
                 if (!found) {
-                    config.TableSortEntries.push({
+                    config.TableInfoEntries.push({
                         TableId: baseId,
                         SortBy: resolvedColumnName,
                         SortOrder: currentDirection
@@ -1894,7 +1894,7 @@ define([
         }
 
         /**
-         * Updates or inserts a table state entry in `TableSortEntries` and persists the user config.
+         * Updates or inserts a table state entry in `TableInfoEntries` and persists the user config.
          *
          * @param {string} baseId - Table identifier matching `TableId`.
          * @param {Record<string, any>} updates - Partial state fields to merge (such as `SortBy`, `SortOrder`, or `PageSize`).
@@ -1902,17 +1902,17 @@ define([
          */
         function saveTableSortEntry(baseId, updates) {
             getUserPluginConfig().then(function (config) {
-                if (!config.TableSortEntries) {
-                    config.TableSortEntries = [];
+                if (!config.TableInfoEntries) {
+                    config.TableInfoEntries = [];
                 }
 
-                let entry = config.TableSortEntries.find(function (/** @type {any} */ item) {
+                let entry = config.TableInfoEntries.find(function (/** @type {any} */ item) {
                     return item.TableId === baseId;
                 });
 
                 if (!entry) {
                     entry = { TableId: baseId };
-                    config.TableSortEntries.push(entry);
+                    config.TableInfoEntries.push(entry);
                 }
 
                 Object.assign(entry, updates);
@@ -1920,21 +1920,22 @@ define([
             });
         }
 
+
         /**
          * Extracts saved Tabulator pagination size and initial sort options for a table from plugin config.
          *
          * @param {Record<string, any> | null | undefined} config - User plugin configuration object.
          * @param {string} baseId - Table identifier matching `TableId`.
-         * @returns {{paginationSize?: number, initialSort?: Array<{column: string, dir: 'asc'|'desc'}>}} Saved options.
+         * @returns {{paginationSize?: number, initialSort?: Array<{column: string, dir: 'asc'|'desc'}>, columnOrder?: Array<string>}} Saved options.
          */
         function getSavedTabulatorOptions(config, baseId) {
-            /** @type {{paginationSize?: number, initialSort?: Array<{column: string, dir: 'asc'|'desc'}>}} */
+            /** @type {{paginationSize?: number, initialSort?: Array<{column: string, dir: 'asc'|'desc'}>, columnOrder?: Array<string>}} */
             const savedOptions = {};
-            if (!config || !config.TableSortEntries) {
+            if (!config || !config.TableInfoEntries) {
                 return savedOptions;
             }
 
-            const entry = config.TableSortEntries.find(function (/** @type {any} */ item) {
+            const entry = config.TableInfoEntries.find(function (/** @type {any} */ item) {
                 return item.TableId === baseId;
             });
 
@@ -1950,9 +1951,53 @@ define([
                         }
                     ];
                 }
+                if (entry.ColumnOrder) {
+                    savedOptions.columnOrder = entry.ColumnOrder;
+                }
             }
 
             return savedOptions;
+        }
+
+        /**
+         * Reorders a Tabulator column definition array to match a saved list of field names.
+         * Any new or toggle-enabled columns not in savedOrder are appended in their default order,
+         * and any stale saved field names are ignored.
+         *
+         * @param {Array<Record<string, any>>} colDefs
+         * @param {Array<string> | null | undefined} savedOrder
+         * @returns {Array<Record<string, any>>}
+         */
+        function applySavedColumnOrder(colDefs, savedOrder) {
+            if (!Array.isArray(colDefs) || !Array.isArray(savedOrder) || savedOrder.length === 0) {
+                return colDefs;
+            }
+
+            const byField = new Map();
+            const withoutField = [];
+
+            colDefs.forEach(function (col) {
+                if (col && col.field) {
+                    byField.set(col.field, col);
+                } else {
+                    withoutField.push(col);
+                }
+            });
+
+            const ordered = [];
+            savedOrder.forEach(function (field) {
+                if (byField.has(field)) {
+                    ordered.push(byField.get(field));
+                    byField.delete(field);
+                }
+            });
+
+            // Append any columns added later or currently enabled that weren't in savedOrder
+            byField.forEach(function (col) {
+                ordered.push(col);
+            });
+
+            return ordered.concat(withoutField);
         }
 
         /**
@@ -1977,14 +2022,34 @@ define([
             /** @type {any} */
             let table = null;
             let isInitialLoad = true;
+            let isTableBuilt = false;
             let isApplyingSavedState = false;
-            /** @type {{paginationSize?: number, initialSort?: Array<{column: string, dir: 'asc'|'desc'}>} | null} */
+            /** @type {Array<string> | null} */
+            let pendingColumnOrder = null;
+            /** @type {{paginationSize?: number, initialSort?: Array<{column: string, dir: 'asc'|'desc'}>, columnOrder?: Array<string>} | null} */
             let pendingSavedState = null;
+
+            function applyPendingColumnOrder() {
+                if (!table || !isTableBuilt || !Array.isArray(pendingColumnOrder) || pendingColumnOrder.length === 0) {
+                    return;
+                }
+
+                const orderToApply = pendingColumnOrder;
+                pendingColumnOrder = null;
+
+                isApplyingSavedState = true;
+                try {
+                    const reorderedCols = applySavedColumnOrder(columns, orderToApply);
+                    table.setColumns(reorderedCols);
+                } finally {
+                    isApplyingSavedState = false;
+                }
+            }
 
             const configPromise = getUserPluginConfig().then(function (config) {
                 return getSavedTabulatorOptions(config, baseId);
             }).catch(function () {
-                return /** @type {{paginationSize?: number, initialSort?: Array<{column: string, dir: 'asc'|'desc'}>}} */ ({});
+                return /** @type {{paginationSize?: number, initialSort?: Array<{column: string, dir: 'asc'|'desc'}>, columnOrder?: Array<string>}} */ ({});
             });
 
             const defaultOptions = {
@@ -1999,6 +2064,7 @@ define([
                 headerFilterLiveFilterDelay: 350,
                 layout: 'fitDataFill',
                 placeholder: 'No records found',
+                movableColumns: true,
                 columns: columns,
                 /**
                  * @param {string} url
@@ -2013,6 +2079,12 @@ define([
                     if (isInitialLoad) {
                         isInitialLoad = false;
                         const saved = await configPromise;
+
+                        const savedOrder = saved.columnOrder;
+                        if (Array.isArray(savedOrder) && savedOrder.length > 0) {
+                            pendingColumnOrder = savedOrder;
+                            applyPendingColumnOrder();
+                        }
 
                         if (saved.paginationSize) {
                             effectivePageSize = saved.paginationSize;
@@ -2079,7 +2151,9 @@ define([
             table = new Tabulator(container, Object.assign({}, defaultOptions, customOptions || {}));
 
             table.on('tableBuilt', function () {
+                isTableBuilt = true;
                 attachTopScrollbar(container, table);
+                applyPendingColumnOrder();
             });
 
             // Sync Tabulator's UI sort arrow & page size dropdown after the initial request finishes
@@ -2123,6 +2197,25 @@ define([
                 }
                 saveTableSortEntry(baseId, {
                     PageSize: pageSize
+                });
+            });
+
+
+            table.on('columnMoved', function (column) {
+                if (isApplyingSavedState) {
+                    return;
+                }
+
+                const currentOrder = table.getColumns()
+                    .map(function (/** @type {any} */ col) {
+                        return col.getField();
+                    })
+                    .filter(function (/** @type {any} */ field) {
+                        return Boolean(field);
+                    });
+
+                saveTableSortEntry(baseId, {
+                    ColumnOrder: currentOrder
                 });
             });
 
