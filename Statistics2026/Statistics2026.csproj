@@ -15,7 +15,31 @@
 		<OldServerLocation Condition="'$(OldServerLocation)' == ''">""</OldServerLocation>
 		<NewServerLocation Condition="'$(NewServerLocation)' == ''">""</NewServerLocation>
 		<LimitDBUsersTo Condition="'$(LimitDBUsersTo)' == ''">""</LimitDBUsersTo>
+		<IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 	</PropertyGroup>
+
+	<Target Name="SetGitVersions" BeforeTargets="GetAssemblyVersion;GenerateAssemblyInfo">
+		<!-- Get full 40-char commit hash -->
+		<Exec Command="git rev-parse HEAD" ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="Low">
+			<Output TaskParameter="ConsoleOutput" PropertyName="_FullGitHash" />
+		</Exec>
+
+		<!-- Check if working tree has uncommitted changes -->
+		<Exec Command="git status --porcelain" ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="Low">
+			<Output TaskParameter="ConsoleOutput" PropertyName="_GitDirtyStatus" />
+		</Exec>
+
+		<PropertyGroup Condition="'$(_FullGitHash)' != ''">
+			<_GitDirtySuffix Condition="'$(_GitDirtyStatus)' != ''">*</_GitDirtySuffix>
+
+			<!-- Full 40-char hash + optional * -->
+			<SourceRevisionId>$(_FullGitHash)$(_GitDirtySuffix)</SourceRevisionId>
+
+			<!-- Short 7-char hash + optional * -->
+			<InformationalVersion>$(Version)+$(_FullGitHash.Substring(0, 8))$(_GitDirtySuffix)</InformationalVersion>
+		</PropertyGroup>
+	</Target>
+
 
 	<PropertyGroup>
 		<AnalysisLevel>latest-default</AnalysisLevel>
