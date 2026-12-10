@@ -1987,7 +1987,6 @@ define([
                 return /** @type {{paginationSize?: number, initialSort?: Array<{column: string, dir: 'asc'|'desc'}>}} */ ({});
             });
 
-            const baseFirstColTitle = (columns && columns.length > 0 && columns[0].title) ? columns[0].title : "";
             const defaultOptions = {
                 ajaxURL: endpoint,
                 pagination: true,
@@ -2068,13 +2067,6 @@ define([
 
                     const items = Array.isArray(response) ? response : (response.Items || []);
                     const totalCount = Array.isArray(response) ? response.length : (response.TotalRecordCount || 0);
-
-                    if (table && baseFirstColTitle) {
-                        const firstColTitleEl = container.querySelector('.tabulator-header .tabulator-col:first-child .tabulator-col-title');
-                        if (firstColTitleEl) {
-                            firstColTitleEl.innerHTML = `${baseFirstColTitle} <span style="opacity: 0.7; font-weight: normal;">(${totalCount.toLocaleString()})</span>`;
-                        }
-                    }
 
                     return {
                         last_page: Math.max(1, Math.ceil(totalCount / effectivePageSize)),
