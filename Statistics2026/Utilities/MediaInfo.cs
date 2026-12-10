@@ -7,7 +7,6 @@ using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Providers;
 using ServiceStack;
-using ServiceStack.Text;
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -56,8 +55,14 @@ namespace Statistics2026.Utilities
             }
         }
 
+        private static bool sIgnoreCache = true;
         private static MediaInfo? GetCachedValue( Video video, bool minimalOnly )
         {
+            if( sIgnoreCache )
+            {
+                return null;
+            }
+
             lock( _mediaInfoPadlock )
             {
                 if( DateCacheCreated == null || DateCacheCreated.Value.AddHours( 24 * 7 ) < DateTimeOffset.Now )
@@ -183,7 +188,6 @@ namespace Statistics2026.Utilities
             MediaInfo retVal = CreateMinimal( logger, video, false );
             if( !retVal.aOK || ( retVal.aOK && !retVal.IsMinimal ) )
                 return retVal;
-
             retVal.IsMinimal = false;
 
             List<MediaStream> mediaStreams = video.GetMediaStreams();
@@ -649,13 +653,13 @@ namespace Statistics2026.Utilities
                 List<string> verboseList = [];
                 compareData( fromNFO.Value, "NFO", fromFileName.Value, "FileName", ref htmlList, ref verboseList );
                 compareData( fromNFO.Value, "NFO", inDB, "DB", ref htmlList, ref verboseList );
-                compareData( fromFileName.Value, "FileName", inDB, "DB", ref htmlList, ref verboseList );
+                compareData( inDB, "DB", fromFileName.Value, "FileName", ref htmlList, ref verboseList );
 
                 verbose = verboseList.Join( ", " );
             }
 
             string html = string.Empty;
-            if ( htmlList.Count > 0 )
+            if( htmlList.Count > 0 )
             {
                 html = "<ul>";
                 foreach( string curr in htmlList )
