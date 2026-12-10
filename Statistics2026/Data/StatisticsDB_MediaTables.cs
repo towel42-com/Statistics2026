@@ -530,14 +530,14 @@ namespace Statistics2026.Data
 
         private static readonly Dictionary<string, string> MediaListFilterColumnMap = new( StringComparer.OrdinalIgnoreCase )
         {
-            [ "Name" ] = "Title",
-            [ "ParentName" ] = "ParentInfo",
-            [ "Resolution" ] = "ResolutionDetail",
+            [ "DisplayName.SortBy" ] = "Title",
+            [ "ParentName.SortBy" ] = "ParentInfo",
+            [ "ResolutionDetail" ] = "ResolutionDetail",
             [ "Codec" ] = "Codec",
             [ "DolbyVisionProfile" ] = "DolbyVisionProfile",
             [ "SubtitleCodec" ] = "SubtitleCodec",
-            [ "ServerLocation" ] = "ServerLocation",
-            [ "Validation" ] = "Validation"
+            [ "Validation" ] = "Validation",
+            [ "ServerLocation" ] = "ServerLocation"
         };
 
         private static List<string> BuildWhereClausesFromFilterMap(
