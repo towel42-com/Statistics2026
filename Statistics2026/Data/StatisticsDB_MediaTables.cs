@@ -504,7 +504,7 @@ namespace Statistics2026.Data
             // Map Tabulator's field names to your SQL SELECT column aliases
             string sqlColumn = ( sortBy ?? string.Empty ).ToLowerInvariant() switch
             {
-                "displayname.sortby" => "SortName",
+                "displayname.sortby" => "Title",
                 "parentname.sortby" => "ParentName",
                 "premieredate" => "PremiereDate",
                 "resolution" => $"ResolutionWidth {direction}, ResolutionHeight {direction}",
@@ -514,15 +514,17 @@ namespace Statistics2026.Data
                 "streamingproviders.sortby" => "StreamingProviders.SortBy",
                 //"searchlocation.sortby" => "SearchLocation",
                 "serverlocation.sortby" => "ServerLocation",
-                "validation" => "validation",
-                _ => "SortName"
+                "validation" => "Validation",
+                _ => "Title"
             };
 
             string retVal = $"ORDER BY {sqlColumn}";
             if( sortBy!.ToLowerInvariant() != "resolution" )
                 retVal += $" COLLATE NOCASE {direction}";
-            if( sqlColumn != "SortName" )
-                retVal += $", SortName COLLATE NOCASE {direction}";
+
+            string titleOrder = $"Title COLLATE NOCASE {direction}";
+            if( sqlColumn != "Title" )
+                retVal += $", {titleOrder}";
             return retVal;
         }
 
