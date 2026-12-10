@@ -99,15 +99,6 @@ namespace Statistics2026
             HelperFuncs.PreDebugRun( _embyInterfaces );
 
             _tableDefs = new TableDefs( _embyInterfaces );
-#if !DEBUG_PLUGIN
-            var debouncer = new Debouncer();
-
-            debouncer.RunLater( 500, async ( cancellationToken ) => {
-                await HelperFuncs.CheckForOODAsync( _embyInterfaces, [ "Startup" ], GetType(), true ).ConfigureAwait( false );
-                return false;
-            } );
-#endif
-
         }
 
         public IEnumerable<PluginPageInfo> GetPages()

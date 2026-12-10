@@ -1,4 +1,8 @@
-﻿using MediaBrowser.Common;
+﻿#if DEBUG
+#define DEBUG_PLUGIN
+#endif
+
+using MediaBrowser.Common;
 using MediaBrowser.Common.Net;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Configuration;
@@ -83,7 +87,11 @@ namespace Statistics2026.EventMonitorEntryPoints
                 try
                 {
                     _embyInterfaces.Logger().Info( $"Startup Timer Expired" );
+#if !DEBUG_PLUGIN
                     await HelperFuncs.CheckForOODAsync( _embyInterfaces, new List<string>() { "Startup" }, GetType(), true ).ConfigureAwait( false );
+#else
+                    _embyInterfaces.Logger().Info( $"Skipping running CheckForOODAsync in NON DEBUG_PLUGIN mode " );
+#endif
                 }
                 catch( Exception ex )
                 {
