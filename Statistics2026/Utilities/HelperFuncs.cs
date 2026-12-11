@@ -232,14 +232,15 @@ namespace Statistics2026.Utilities
         public static async Task<string> GetCountryCodeAsync( IRequest? request, EmbyInterfaces embyInterfaces, CancellationToken? _cancellationToken = null )
         {
             IPAddress? clientIp = await HelperFuncs.GetCurrentIPClientAddressAsync( request, embyInterfaces, _cancellationToken ).ConfigureAwait( false );
-            return GetCountryCodeAsync( clientIp?.ToString() ?? "", embyInterfaces, _cancellationToken ).ConfigureAwait( false ).GetAwaiter().GetResult();
+            return await GetCountryCodeAsync( clientIp?.ToString() ?? "", embyInterfaces, _cancellationToken ).ConfigureAwait( false );
         }
 
         public static async Task<string> GetCountryCodeAsync( string ipAddress, EmbyInterfaces embyInterfaces, CancellationToken? _cancellationToken = null )
         {
             RegionInfo currentRegion = RegionInfo.CurrentRegion;
             string defaultIsoCode = currentRegion.TwoLetterISORegionName;
-            (string countryCode, string tzOffset) retVal = await HelperFuncs.GetIPInfoAsync( ipAddress, embyInterfaces, defaultIsoCode, _cancellationToken ).ConfigureAwait( false );
+            string defaultTZOffset = DateTimeOffset.Now.ToString( "zzz" );
+            (string countryCode, string tzOffset) retVal = await HelperFuncs.GetIPInfoAsync( ipAddress, embyInterfaces, defaultIsoCode, defaultTZOffset, _cancellationToken ).ConfigureAwait( false );
 
             return retVal.countryCode;
         }
@@ -252,13 +253,16 @@ namespace Statistics2026.Utilities
             sIpLookup.Clear();
         }
 
-        private static async Task<(string countryCode, string tzOffset)> GetIPInfoAsync( string ipAddress, EmbyInterfaces embyInterfaces, string defaultCountryCode = "US", CancellationToken? _cancellationToken = null )
+        private static async Task<(string countryCode, string tzOffset)> GetIPInfoAsync( string ipAddress, EmbyInterfaces embyInterfaces, string defaultCountryCode, string defaultTZOffset, CancellationToken? _cancellationToken = null )
         {
             await _semaphore.WaitAsync( _cancellationToken ?? CancellationToken.None ).ConfigureAwait( false );
-            (string countryCode, string tzOffset) retVal = (defaultCountryCode, "-0500");
+            (string countryCode, string tzOffset) retVal = (defaultCountryCode, defaultTZOffset);
+            if( string.IsNullOrWhiteSpace( ipAddress ) )
+                return retVal;
+
             try
             {
-                if( sIpLookup.TryGetValue( ipAddress, out (string countryCode, string tzOffset) value ) )
+                if( sIpLookup.TryGetValue( ipAddress, out (string countryCode, string tzOffset) value ) && ( value.countryCode != null ) )
                     return value;
 
                 if( embyInterfaces == null || embyInterfaces.HttpClient() == null )
@@ -266,14 +270,15 @@ namespace Statistics2026.Utilities
                     return retVal;
                 }
 
+                bool found = false;
                 try
                 {
-                    string path = string.IsNullOrWhiteSpace( ipAddress ) ? "" : $"/{ipAddress}";
-                    path += "/json";
+                    embyInterfaces.Logger().Info( $"Determining location via ipwho.is for IP address '{ipAddress}'" );
+                    string path = $"/{ipAddress}";
                     var builder = new UriBuilder
                     {
                         Scheme = "https",
-                        Host = "ipapi.co",
+                        Host = "ipwho.is",
                         Path = path
                     };
 
@@ -290,16 +295,29 @@ namespace Statistics2026.Utilities
                             if( obj != null )
                             {
                                 retVal.countryCode = obj[ "country_code" ]?.GetValue<string>() ?? defaultCountryCode;
-                                retVal.tzOffset = obj[ "utc_offset " ]?.GetValue<string>() ?? "-0500";
+                                retVal.tzOffset = obj[ "timezone" ]?[ "utc" ]?.GetValue<string>() ?? defaultTZOffset;
+                                found = true;
                             }
                         }
                     }
                 }
-                catch( System.Exception )
+                catch( System.Exception ex )
                 {
+                    embyInterfaces.Logger().ErrorException( $"Error contacting ipapi.co for IP address '{ipAddress}'", ex );
                 }
 
-                sIpLookup.TryAdd( ipAddress, retVal );
+                if( found )
+                {
+                    embyInterfaces.Logger().Info( $"Location for '{ipAddress}' determined to be ISO Code: '{retVal.countryCode}' Timezone: '{retVal.tzOffset}'" );
+                }
+                else
+                {
+                    embyInterfaces.Logger().Warn( $"Location for '{ipAddress}' could not be determined" );
+                }
+                if( !sIpLookup.TryAdd( ipAddress, retVal ) )
+                {
+                    sIpLookup[ ipAddress ] = retVal;
+                }
             }
             finally
             {
@@ -1079,6 +1097,7 @@ namespace Statistics2026.Utilities
         {
             if( request == null )
                 return IPAddress.None;
+            embyInterfaces.Logger().Info( "Determining Client IP Address" );
 
             // Directly populated by Emby (handles reverse proxy headers if configured)
             IPAddress? clientIp = request.RemoteIp;
@@ -1086,12 +1105,17 @@ namespace Statistics2026.Utilities
             // Fallback: manually inspect headers if proxy forwarding isn't enabled in Emby settings
             if( clientIp == null && request.Headers != null )
             {
+                embyInterfaces.Logger().Debug( "The request is missing the remote IP: Checking forwarded data" );
+
                 string forwardedFor = request.Headers[ "X-Forwarded-For" ];
                 if( !string.IsNullOrWhiteSpace( forwardedFor ) )
                 {
                     // X-Forwarded-For can contain a comma-separated list; the first is the original client
                     string firrstIp = forwardedFor.Split( ',' )[ 0 ].Trim();
-                    TryParseClientIp( firrstIp, out clientIp );
+                    if( TryParseClientIp( firrstIp, out clientIp ) && ( clientIp != null ) )
+                    {
+                        embyInterfaces.Logger().Debug( $"Forwarded IP found to be '{clientIp}'" );
+                    }
                 }
             }
 
@@ -1103,14 +1127,21 @@ namespace Statistics2026.Utilities
             // Parse cleanly into an IPAddress (strips ports or IPv6-mapped IPv4 prefixes like ::ffff:)
             if( clientIp.IsIPv4MappedToIPv6 )
             {
+                embyInterfaces.Logger().Debug( $"ClientIP is IPv4 mapped to IPv6" );
                 clientIp = clientIp.MapToIPv4();
+                embyInterfaces.Logger().Debug( $"IPv4 from IPv6 '{clientIp}'" );
             }
 
             if( IsPrivateOrLoopbackIp( clientIp ) )
             {
-                return await GetServerPublicIpAsync( embyInterfaces, cancellationToken ).ConfigureAwait( false );
+                embyInterfaces.Logger().Debug( $"IP is Private or the Loopback, getting Public IP address" );
+                clientIp = await GetServerPublicIpAsync( embyInterfaces, cancellationToken ).ConfigureAwait( false );
+                if( clientIp == null )
+                {
+                    embyInterfaces.Logger().Debug( $"Public IP address could nto be determined.'" );
+                }
             }
-
+            embyInterfaces.Logger().Info( $"IP was determined to be {clientIp}" );
             return clientIp;
         }
 
