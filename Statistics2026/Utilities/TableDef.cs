@@ -102,7 +102,7 @@ namespace Statistics2026.Utilities
                 // if colInfo doesnt exist, previously it would have been created in the createTable() call, so no need to add an alter command for it
                 if( colInfo == null )
                 {
-                    retVal.Add( new SQLCmdDef( $"ALTER TABLE {tableDef.Name} ADD COLUMN {ToString( false )}", false ) );
+                    retVal.Add( new SQLCmdDef( $"ALTER TABLE {tableDef.Name} ADD COLUMN {ToString( false )}", true ) );
                 }
                 else if( colInfo != null && NeedsAltering( colInfo ) )
                 {
