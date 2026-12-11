@@ -589,8 +589,14 @@ namespace Statistics2026.Utilities
 
         public static async Task<(bool runFullAnalysis, bool runMissingAnalysis, List<string> reasons)> AnalysisOutOfDateAsync( EmbyInterfaces? embyInterfaces, Statistics2026DB db )
         {
-            if( embyInterfaces == null )
+            if( embyInterfaces == null || Plugin.Instance == null )
                 return (false, false, []);
+
+            if( Plugin.Instance.Configuration.systemSettings.disableOODChecks == true )
+            {
+                embyInterfaces.Logger().Info( "Skipping Out of Date Analysis due to options settings." );
+                return (false, false, []);
+            }
 
             ILogger? logger = embyInterfaces.LogManager().GetLogger( "Statistics2026 - OOD Analysis" ) ?? null;
             embyInterfaces._logger = logger;

@@ -684,7 +684,10 @@ namespace Statistics2026.Utilities
                         tasks.AddRange( TaskDef.GetKnownTasks( ETaskGroups.eRunAll ) );
                     }
 
-                    _ = TaskDef.ExecuteSubTasksAsync( embyInterfaces, tasks, reasons, null, false );
+                    if( tasks.Count != 0 )
+                    {
+                        _ = TaskDef.ExecuteSubTasksAsync( embyInterfaces, tasks, reasons, null, false );
+                    }
                 }
             }
             catch( Exception )

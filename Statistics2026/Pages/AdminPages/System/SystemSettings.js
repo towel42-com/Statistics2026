@@ -19,6 +19,7 @@
         function loadPage(view, params) {
             ApiClient.getPluginConfiguration(Helpers.pluginId).then(
                 function (config) {
+                    view.querySelector("#disableOODChecks").checked = config.systemSettings.disableOODChecks;
                     view.querySelector("#showDebugInfo").checked = config.systemSettings.showDebugInfo;
                     view.querySelector("#showDiagnosticInfo").checked = config.systemSettings.showDiagnosticInfo;
                     view.querySelector("#showLastRunInfo").checked = config.systemSettings.showLastRunInfo;
@@ -72,6 +73,18 @@
             view.addEventListener('viewdestroy', function (e) {
 
             });
+
+            view.querySelector("#disableOODChecks").addEventListener("click",
+                function () {
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(function (config) {
+                        config.systemSettings.disableOODChecks = view.querySelector("#disableOODChecks").checked;
+                        ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                    });
+                });
+            view.querySelector("#disableOODChecksHelp").addEventListener("click",
+                function () {
+                    Helpers.showInfo("Disable Out of Date Checking", "Normally on startup as well as when media or users are changed, a scan is done. If you are doing lots of additions, you can turn this off.");
+                });
 
             view.querySelector("#showDebugInfo").addEventListener("click",
                 function () {

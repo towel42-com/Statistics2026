@@ -28,6 +28,7 @@ namespace Statistics2026.Configuration
 
     public class SystemSettings
     {
+        public bool disableOODChecks { get; set; } = false;
         public bool showDebugInfo { get; set; } = false;
         public bool showDiagnosticInfo { get; set; } = false;
         public bool showLastRunInfo { get; set; } = false;
@@ -41,6 +42,7 @@ namespace Statistics2026.Configuration
         {
             resetPlayCount = dataSource.resetPlayCount;
             resetDBState = dataSource.resetDBState;
+            disableOODChecks = dataSource.disableOODChecks;
             showDebugInfo = dataSource.showDebugInfo;
             showDiagnosticInfo = dataSource.showDiagnosticInfo;
             showLastRunInfo = dataSource.showLastRunInfo;

@@ -1,6 +1,6 @@
-﻿#if DEBUG
-#define DEBUG_PLUGIN
-#endif
+﻿//#if DEBUG
+//#define DEBUG_PLUGIN
+//#endif
 
 using MediaBrowser.Common;
 using MediaBrowser.Common.Net;
