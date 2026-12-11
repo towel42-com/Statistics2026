@@ -107,7 +107,7 @@ namespace Statistics2026.Data
             columns.Add( $"{parentTableName}.Name AS ParentName" );
             columns.Add( "0 AS ResolutionWidth" );
             columns.Add( "0 AS ResolutionHeight" );
-            columns.Add( "'' AS Validation" );
+            columns.Add( "NULL AS Validation" );
 
             string from = "Missing";
             List<string> joins = [];
@@ -224,7 +224,7 @@ namespace Statistics2026.Data
             columns.Add( "'' AS ParentName" );
             columns.Add( "0 AS ResolutionWidth" );
             columns.Add( "0 AS ResolutionHeight" );
-            columns.Add( "'' AS Validation" );
+            columns.Add( "NULL AS Validation" );
             columns.Add( "NumEpisodes as NumEpisodes" );
             columns.Add( "(SELECT SUM(NumEpisodes) FROM Media WHERE Series.ItemId=Media.SeriesId AND Media.IsEpisode AND NOT Media.IsTVSpecial AND Media.Season > 0 AND Media.Episode > 0 AND ServerLocation NOT like '%featurettes%') AS EpisodesCollected" );
             columns.Add( "NumSpecials as NumSpecials" );
@@ -265,7 +265,7 @@ namespace Statistics2026.Data
             columns.Add( "Collections.Name AS ParentName" );
             columns.Add( "0 AS ResolutionWidth" );
             columns.Add( "0 AS ResolutionHeight" );
-            columns.Add( "'' AS Validation" );
+            columns.Add( "NULL AS Validation" );
             columns.Add( "NumMovies as NumMovies" );
             columns.Add( "(SELECT COUNT(*) FROM CollectionMembership WHERE Collections.ItemId=CollectionMembership.CollectionId ) AS collectedMovies" );
 
