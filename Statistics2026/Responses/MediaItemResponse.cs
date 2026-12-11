@@ -176,10 +176,15 @@ namespace Statistics2026.Responses
             return retVal;
         }
 
-        private static MediaItemResponse? SetMissingData( MediaItemResponse retVal, IResultSet row, ref int col, DateTimeOffset? premiereDate, bool isEpisode )
+        private static async Task<(MediaItemResponse? response, int col)> SetMissingDataAsync( User? user, MediaItemResponse? retVal, IResultSet row, int col, DateTimeOffset? premiereDate, bool isEpisode )
         {
             if( col != (int)Statistics2026DB.EMediaTableResponseColumns.ePosterPath )
                 throw new Exception( "SetMissingData called with the wrong column" );
+
+            if( retVal == null )
+            {
+                return (null, col);
+            }
 
             string tmdbPosterPath = row.GetString( col++ ); // blank for onServer
             int seasonNum = row.GetInt( col++ );
@@ -199,7 +204,7 @@ namespace Statistics2026.Responses
             {
                 if( retVal.ParentName.SortBy.IsNullOrEmpty() )
                 {
-                    return null;
+                    return (null, col);
                 }
 
                 searchKey = retVal.ParentName.SortBy;
@@ -234,7 +239,7 @@ namespace Statistics2026.Responses
             }
             else
             {
-                bool canSearch = Plugin.Instance!.Configuration.CanSearch( isEpisode ? EReportType.eTVReport : EReportType.eMovieReport );
+                bool canSearch = await Plugin.Instance!.Configuration.CanSearchAsync( user, isEpisode ? EReportType.eTVReport : EReportType.eMovieReport ).ConfigureAwait( false );
                 if( canSearch )
                 {
                     if( premiereDate != null )
@@ -251,14 +256,14 @@ namespace Statistics2026.Responses
                 }
 
                 List<SortByText> searchData = [];
-                if( Plugin.Instance!.Configuration.ShowSearchTheMovieDB( isEpisode ? EReportType.eTVReport : EReportType.eMovieReport ) )
+                if( await Plugin.Instance!.Configuration.ShowSearchTheMovieDBAsync( user, isEpisode ? EReportType.eTVReport : EReportType.eMovieReport ).ConfigureAwait( false ) )
                 {
                     searchData.Add( getSearchData( "https://www.themoviedb.org/search?query=", "The MovieDB", searchKey, string.Empty ) );
                 }
 
-                if( Plugin.Instance!.Configuration.HasCustomSearches( isEpisode ? EReportType.eTVReport : EReportType.eMovieReport ) )
+                if( await Plugin.Instance!.Configuration.HasCustomSearchesAsync( user, isEpisode ? EReportType.eTVReport : EReportType.eMovieReport ).ConfigureAwait( false ) )
                 {
-                    foreach( string curr in Plugin.Instance!.Configuration.CustomSearchLocations( isEpisode ? EReportType.eTVReport : EReportType.eMovieReport ) )
+                    foreach( string curr in await Plugin.Instance!.Configuration.CustomSearchLocationsAsync( user, isEpisode ? EReportType.eTVReport : EReportType.eMovieReport ).ConfigureAwait( false ) )
                     {
                         if( string.IsNullOrWhiteSpace( curr ) )
                         {
@@ -289,7 +294,7 @@ namespace Statistics2026.Responses
                 }
             }
 
-            return retVal;
+            return (retVal, col);
         }
 
         private static async Task<MediaItemResponse?> AddStreamingProvidersAsync( User? user, MediaItemResponse retVal, bool? isEpisode, string isoCode, string streamingProvidersString, EmbyInterfaces embyInterfaces, Statistics2026DB db, bool locked )
@@ -310,12 +315,13 @@ namespace Statistics2026.Responses
 
             PluginConfiguration? config = Plugin.Instance?.Configuration ?? null;
 
-            List<StreamingProvider> providerInfos = await db.GetStreamingProvidersAsync( streamingProviders, ( config?.AlwaysShowJustWatch( ( isEpisode ?? true ) ? EReportType.eTVReport : EReportType.eMovieReport ) ?? true ), locked ).ConfigureAwait( false );
+            bool alwaysShowJustWatch = ( config != null ) ? await config.AlwaysShowJustWatchAsync( user, ( isEpisode ?? true ) ? EReportType.eTVReport : EReportType.eMovieReport ).ConfigureAwait( false ) : true;
+            List<StreamingProvider> providerInfos = await db.GetStreamingProvidersAsync( streamingProviders, alwaysShowJustWatch, locked ).ConfigureAwait( false );
 
             int depth = 0;
             string html = HelperFuncs.addToHtml( depth++, "<ul>" );
             List<string> providerNames = [];
-            int maxNumProviders = config?.MaxNumStreamingProviders( ( isEpisode ?? true ) ? EReportType.eTVReport : EReportType.eMovieReport ) ?? 3;
+            int maxNumProviders = ( config != null ) ? await config.MaxNumStreamingProvidersAsync( user, ( isEpisode ?? true ) ? EReportType.eTVReport : EReportType.eMovieReport ).ConfigureAwait( false ) : 3;
             for( int ii = 0; ( ( maxNumProviders == -1 ) || ( ii < maxNumProviders ) ) && ii < providerInfos.Count(); ++ii )
             {
                 StreamingProvider provider = providerInfos[ ii ];
@@ -393,7 +399,7 @@ namespace Statistics2026.Responses
 
             if( isMissing && isEpisode != null )
             {
-                retVal = SetMissingData( retVal, row, ref col, premiereDate, isEpisode.Value );
+                (retVal, col) = await SetMissingDataAsync( user, retVal, row, col, premiereDate, isEpisode.Value ).ConfigureAwait( false );
                 if( retVal == null )
                     return null;
             }

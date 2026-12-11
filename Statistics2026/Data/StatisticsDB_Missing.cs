@@ -64,25 +64,9 @@ namespace Statistics2026.Data
                 ", StreamingProviders=@StreamingProviders"
                 ;
 
-        private static async Task<List<Regex>> GetCompiledCollectionFilterRegexesAsync( User? user, bool systemDefaultTable )
+        private static async Task<List<Regex>> GetCompiledCollectionFilterRegularExpressionsAsync( User? user, bool systemDefaultTable )
         {
-            List<string>? patterns = null;
-
-            if( !systemDefaultTable && user != null )
-            {
-                UserConfig? config = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
-                if( !config.reportSettings.useServerCollectionFilterDefaults )
-                {
-                    patterns = config.movieSettings.CollectionFiltersForMissingMovies;
-                }
-                else
-                    systemDefaultTable = true;
-            }
-
-            if( patterns == null && systemDefaultTable )
-            {
-                patterns = Plugin.Instance!.Configuration.movieSettings.CollectionFiltersForMissingMovies ?? [];
-            }
+            List<string>? patterns = await Plugin.Instance!.Configuration.CollectionFiltersForMissingMoviesAsync( systemDefaultTable ? null : user ).ConfigureAwait( false );
 
             if( patterns.IsNullOrEmpty() || patterns!.Count == 0 )
                 return [];
@@ -519,7 +503,7 @@ namespace Statistics2026.Data
                 }
             }
 
-            if ( seriesFilterList.Count != currFilterMap.Count )
+            if( seriesFilterList.Count != currFilterMap.Count )
             {
                 Logger().Debug( $"Duplicate series filter entries found for user: {user?.Name ?? "System"} - using the first entry for each series" );
                 seriesFilterList = currFilterMap.Values.ToList();

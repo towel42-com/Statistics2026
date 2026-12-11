@@ -35,7 +35,7 @@ namespace Statistics2026.Data
                     return kvp.Value.total;
                 }
             ).ToList();
-            for( int ii = 0; ( ii < sortedActors.Count() ) && ( ii < Plugin.Instance!.Configuration.NumActorsToReport( movies ? EReportType.eMovieReport : EReportType.eTVReport ) ); ++ii )
+            for( int ii = 0; ( ii < sortedActors.Count() ) && ( ii < await Plugin.Instance!.Configuration.NumActorsToReportAsync( user, movies ? EReportType.eMovieReport : EReportType.eTVReport ).ConfigureAwait( false ) ); ++ii )
             {
                 KeyValuePair<string, (int total, Dictionary<string, int> parentToChildMapping)> curr = sortedActors[ ii ];
                 try

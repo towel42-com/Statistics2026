@@ -556,9 +556,9 @@ namespace Statistics2026.Data
 
                 if( columnMap.TryGetValue( kvp.Key, out string? sqlColumn ) )
                 {
-                    if ( kvp.Key == "Validation")
+                    if( kvp.Key == "Validation" )
                     {
-                        if ( kvp.Value.ToLower() == "true" )
+                        if( kvp.Value.ToLower() == "true" )
                         {
                             conditions.Add( $"{sqlColumn} IS NOT NULL" );
                         }
@@ -586,12 +586,10 @@ namespace Statistics2026.Data
             if( _embyInterfaces == null )
                 return new QueryResult<MediaItemResponse>();
 
-            User? user = null;
-            if( !systemDefaultTable )
+            User? user = GetCurrentUser();
+            if( ( !systemDefaultTable == false ) && ( user == null ) )
             {
-                user = GetCurrentUser();
-                if( user == null )
-                    return new QueryResult<MediaItemResponse>();
+                return new QueryResult<MediaItemResponse>();
             }
 
             List<string> sqlCmds = [];
@@ -618,7 +616,7 @@ namespace Statistics2026.Data
 
 
             bool useSystemTable = systemDefaultTable;
-            if( !useSystemTable && user != null && !systemDefaultTable )
+            if( !useSystemTable && user != null )
             {
                 UserConfig? config = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
                 if( config != null )
@@ -626,7 +624,7 @@ namespace Statistics2026.Data
                     useSystemTable = config.reportSettings.useServerSeriesFilterDefaults;
                 }
             }
-            if( ( whichMedia & EWhichMediaList.eEpisodes ) != 0 && Plugin.Instance?.Configuration != null )
+            if( ( whichMedia & EWhichMediaList.eEpisodes ) != 0 )
             {
                 List<string> filterWhereSubClauses = new List<string>() { "sfl.SeriesId = ParentId" };
                 filterWhereSubClauses.Add( $"sfl.UserId = @UserId" );
@@ -642,7 +640,7 @@ namespace Statistics2026.Data
             }
             else if( ( whichMedia & EWhichMediaList.eMovies ) != 0 && ( whichMedia & EWhichMediaList.eMissing ) != 0 )
             {
-                List<Regex> compiledRegexes = await GetCompiledCollectionFilterRegexesAsync( user, systemDefaultTable ).ConfigureAwait( false );
+                List<Regex> compiledRegexes = await GetCompiledCollectionFilterRegularExpressionsAsync( user, systemDefaultTable ).ConfigureAwait( false );
                 if( compiledRegexes.Count > 0 )
                 {
                     List<string> excludedCollectionIds = [];

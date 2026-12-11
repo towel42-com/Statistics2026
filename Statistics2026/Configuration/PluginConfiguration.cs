@@ -382,8 +382,22 @@ namespace Statistics2026.Configuration
             return true;
         }
 
-        public static List<string> CustomSearchLocations( this IDataForConfig target, EReportType reportType )
+        public async static Task<List<string>> CollectionFiltersForMissingMoviesAsync( this IDataForConfig target, User? user )
         {
+            if( user != null )
+            {
+                target = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
+            }
+
+            return target?.movieSettings.CollectionFiltersForMissingMovies ?? [];
+        }
+
+        public async static Task<List<string>> CustomSearchLocationsAsync( this IDataForConfig target, User? user, EReportType reportType )
+        {
+            if( user != null )
+            {
+                target = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
+            }
             switch( reportType )
             {
                 case EReportType.eTVReport:
@@ -394,10 +408,10 @@ namespace Statistics2026.Configuration
             return [];
         }
 
-        public static bool HasCustomSearches( this IDataForConfig target, EReportType reportType )
+        public async static Task<bool> HasCustomSearchesAsync( this IDataForConfig target, User? user, EReportType reportType )
         {
             bool retVal = false;
-            List<string> searchLocations = target.CustomSearchLocations( reportType );
+            List<string> searchLocations = await target.CustomSearchLocationsAsync( user, reportType ).ConfigureAwait( false );
             for( int ii = 0; !retVal && ( ii < searchLocations.Count ); ++ii )
             {
                 retVal = !string.IsNullOrWhiteSpace( searchLocations[ ii ] );
@@ -405,8 +419,12 @@ namespace Statistics2026.Configuration
             return retVal;
         }
 
-        public static bool ShowSearchTheMovieDB( this IDataForConfig target, EReportType reportType )
+        public async static Task<bool> ShowSearchTheMovieDBAsync( this IDataForConfig target, User? user, EReportType reportType )
         {
+            if( user != null )
+            {
+                target = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
+            }
             switch( reportType )
             {
                 case EReportType.eTVReport:
@@ -417,8 +435,12 @@ namespace Statistics2026.Configuration
             return true;
         }
 
-        public static bool AlwaysShowJustWatch( this IDataForConfig target, EReportType reportType )
+        public async static Task<bool> AlwaysShowJustWatchAsync( this IDataForConfig target, User? user, EReportType reportType )
         {
+            if( user != null )
+            {
+                target = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
+            }
             switch( reportType )
             {
                 case EReportType.eTVReport:
@@ -429,8 +451,12 @@ namespace Statistics2026.Configuration
             return true;
         }
 
-        public static int MaxNumStreamingProviders( this IDataForConfig target, EReportType reportType )
+        public async static Task<int> MaxNumStreamingProvidersAsync( this IDataForConfig target, User? user, EReportType reportType )
         {
+            if( user != null )
+            {
+                target = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
+            }
             switch( reportType )
             {
                 case EReportType.eTVReport:
@@ -460,8 +486,12 @@ namespace Statistics2026.Configuration
             return 0;
         }
 
-        public static int NumActorsToReport( this IDataForConfig target, EReportType reportType )
+        public static async Task<int> NumActorsToReportAsync( this IDataForConfig target, User? user, EReportType reportType )
         {
+            if( user != null )
+            {
+                target = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
+            }
             switch( reportType )
             {
                 case EReportType.eTVReport:
@@ -510,8 +540,13 @@ namespace Statistics2026.Configuration
             return 0;
         }
 
-        public static bool CanSearch( this IDataForConfig target, EReportType reportType )
+        public async static Task<bool> CanSearchAsync( this IDataForConfig target, User? user, EReportType reportType )
         {
+            if( user != null )
+            {
+                target = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
+            }
+
             bool retVal = false;
             switch( reportType )
             {
@@ -523,7 +558,7 @@ namespace Statistics2026.Configuration
                     break;
             }
 
-            List<string> searchLocations = CustomSearchLocations( target, reportType );
+            List<string> searchLocations = await CustomSearchLocationsAsync( target, user, reportType ).ConfigureAwait( false );
             for( int ii = 0; !retVal && ( ii < searchLocations.Count ); ++ii )
             {
                 retVal = !string.IsNullOrWhiteSpace( searchLocations[ ii ] );
