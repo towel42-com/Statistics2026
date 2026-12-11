@@ -16,6 +16,7 @@ using MediaBrowser.Model.Services;
 using MediaBrowser.Model.Tasks;
 using Statistics2026.ScheduledTasks;
 using Statistics2026.Utilities;
+using static Statistics2026.Utilities.RepairValidationIssuesTracker;
 
 namespace Statistics2026.Services
 {
@@ -93,7 +94,7 @@ namespace Statistics2026.Services
                         if( currEpisode != null && info != null )
                         {
                             string name = info.ListDisplayName;
-                            report( ( ( ii ) / total ) * 100.0, $"Repairing item {name} - {ii} of {total}" );
+                            report( ( ( 1.0 * ii ) / total ) * 100.0, $"Repairing item {name} - {ii} of {total}" );
                             bool success = await EmbyHelperFuncs.RecomputeEpisodeNumbersAsync( currEpisode, name, _embyInterfaces, ct ).ConfigureAwait( false );
                             if( success )
                             {
@@ -116,7 +117,8 @@ namespace Statistics2026.Services
 
         public object Get( GetRepairValidationIssuesActionStatus _ )
         {
-            return Tracker.GetSnapshot();
+            JobStatusSnapshot retVal = Tracker.GetSnapshot();
+            return retVal;
         }
 
         public object Post( CancelRepairValidationIssuesAction _ )
