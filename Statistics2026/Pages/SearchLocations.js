@@ -10,7 +10,6 @@ define([
          * @param {string | HTMLElement | Element | null} container
          * @param {{
          *   settingsKey?: string,
-         *   isUserConfig?: boolean,
          *   label?: string,
          *   description?: string,
          *   helpTitle?: string,
@@ -36,7 +35,6 @@ define([
             /**
              * @type {{
              *   settingsKey: string,
-             *   isUserConfig: boolean,
              *   label: string,
              *   description: string,
              *   helpTitle: string,
@@ -49,7 +47,6 @@ define([
              */
             this.options = Object.assign({
                 settingsKey: 'mediaSettings',
-                isUserConfig: false,
                 label: 'URLS to search for missing Media (One per line):',
                 description: 'Enter each url on a line, end with an = as the search key will be added.',
                 helpTitle: 'Search Locations for Missing Videos',
@@ -171,7 +168,7 @@ define([
          */
         setValues(values) {
             if (this.textareaEl) {
-                this.textareaEl.value = Array.isArray(values) ? values.join('\n') : '';
+                this.textareaEl.value = Array.isArray(values) ? values.join('\n') : String(values ?? '' );
             }
         }
 
@@ -192,26 +189,10 @@ define([
                 });
             }
 
-            if (this.options.isUserConfig) {
-                return Helpers.getUserPluginConfig().then((config) => {
-                    const searchLocations = (config && config[settingsKey] && config[settingsKey].searchLocations) || [];
-                    const inputEl = /** @type {HTMLTextAreaElement | null} */ (
-                        targetView.querySelector('#searchLocations')
-                    );
-                    if (inputEl) {
-                        inputEl.value = searchLocations.join('\n');
-                    }
-                });
-            }
-
+            // its always based on the current user, but only for admins
             return Helpers.getUserPluginConfig().then((config) => {
                 const searchLocations = (config && config[settingsKey] && config[settingsKey].searchLocations) || [];
-                const inputEl = /** @type {HTMLTextAreaElement | null} */ (
-                    targetView.querySelector('#searchLocations')
-                );
-                if (inputEl) {
-                    inputEl.value = searchLocations.join('\n');
-                }
+                this.setValues(searchLocations)
             });
         }
 
@@ -251,14 +232,6 @@ define([
             const onSave = this.options.onSave;
             if (typeof onSave === 'function') {
                 return Promise.resolve(onSave(searchUrls)).then(onSaveComplete);
-            }
-
-            if (this.options.isUserConfig) {
-                return Helpers.getUserPluginConfig().then((config) => {
-                    config[settingsKey] = config[settingsKey] || {};
-                    config[settingsKey].searchLocations = searchUrls;
-                    return Helpers.updateUserPluginConfiguration(config);
-                }).then(onSaveComplete);
             }
 
             return Helpers.getUserPluginConfig().then((config) => {
