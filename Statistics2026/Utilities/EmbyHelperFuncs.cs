@@ -8,6 +8,7 @@ using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Plugins;
@@ -1050,6 +1051,208 @@ namespace Statistics2026.Utilities
             }
 
             return user;
+        }
+
+        public static T? GetItem<T>( string itemId, ILibraryManager libManager )
+             where T : BaseItem
+        {
+            if( libManager == null || string.IsNullOrWhiteSpace( itemId ) )
+                return null;
+
+            return libManager.GetItemById( itemId ) as T;
+        }
+
+        public static async Task<bool> RecomputeEpisodeNumbersAsync( Episode episode, string name, EmbyInterfaces embyInterfaces, CancellationToken cancellationToken )
+        {
+            Series? series = episode?.Series ?? null;
+            if( episode == null || series == null || embyInterfaces == null || string.IsNullOrEmpty( episode.Path ) )
+            {
+                return false;
+            }
+
+            (int season, List<int> episodes)? expectedValuesPair = MediaInfo.ParseSeasonAndEpisodes( episode.Path );
+            if( expectedValuesPair == null ) // should never happen
+            {
+                return false;
+            }
+
+            string fileName = Path.GetFileName( episode.Path );
+            void logit( bool before, StringBuilder? builder )
+            {
+                if( builder == null )
+                {
+                    builder = new StringBuilder();
+                    builder.AppendLine( $"Display Name: {name}" );
+                    builder.AppendLine( $"Path: {fileName}" );
+                }
+                builder.AppendLine( $"{( before ? "Before" : "After" )} Recomputing Episode's Season and Episode Number:" );
+                builder.AppendLine( $"    Season: {episode.ParentIndexNumber ?? -1}" );
+                if( episode.IndexNumberEnd == null )
+                    builder.AppendLine( $"    Episode: {episode.IndexNumber ?? -1}" );
+                else
+                    builder.AppendLine( $"    Episodes: {episode.IndexNumber ?? -1}-{episode.IndexNumberEnd}" );
+
+                embyInterfaces.Logger().LogMultiline( "Forced Recompute of Episode Numbers", LogSeverity.Info, builder );
+            }
+
+            void ClearEpisodeValuesAndPersist( MetadataRefreshOptions updateOptions )
+            {
+                // 1. Optional: Delete existing .nfo file so Emby does not read stale <season>, <episode>, or <episodenumberend> tags
+                string nfoPath = Path.ChangeExtension( episode.Path, ".nfo" );
+                if( embyInterfaces.FileSystem().FileExists( nfoPath ) )
+                {
+                    embyInterfaces.FileSystem().DeleteFile( nfoPath );
+                }
+
+                episode.ParentIndexNumber = null;
+                episode.IndexNumber = null;
+                episode.IndexNumberEnd = null;
+                episode.ProviderIds.Clear();
+
+                embyInterfaces.LibraryManager().UpdateItem( episode, episode.GetParent(), ItemUpdateType.MetadataEdit, updateOptions );
+            }
+
+            bool NumbersMatchExpected( (int season, int? episodeNum, int? episodeNumEnd) expectedValues )
+            {
+                bool aOK = episode.ParentIndexNumber == expectedValues.season;
+                aOK = aOK && episode.IndexNumber == expectedValues.episodeNum;
+                aOK = aOK && episode.IndexNumberEnd == expectedValues.episodeNumEnd;
+                return aOK;
+            }
+
+            (int season, int? episodeNum, int? episodeNumEnd) expectedValues = (expectedValuesPair.Value.season, null, null);
+            if( expectedValuesPair.Value.episodes.Count() >= 1 )
+            {
+                expectedValues.episodeNum = expectedValuesPair.Value.episodes[ 0 ];
+                expectedValues.episodeNumEnd = null;
+            }
+            if( expectedValuesPair.Value.episodes.Count() > 1 )
+            {
+                expectedValues.episodeNumEnd = expectedValuesPair.Value.episodes[ expectedValuesPair.Value.episodes.Count() - 1 ];
+            }
+
+
+            StringBuilder builder = new StringBuilder();
+            builder.AppendLine( $"Display Name: {name}" );
+            builder.AppendLine( $"Path: {fileName}" );
+            builder.AppendLine( $"Expected Season and Episode Number:" );
+            builder.AppendLine( $"    Season: {expectedValues.season}" );
+            if( expectedValues.episodeNum != null && expectedValues.episodeNumEnd == null )
+                builder.AppendLine( $"    Episode: {expectedValues.episodeNum}" );
+            else if( expectedValues.episodeNum != null && expectedValues.episodeNumEnd != null )
+                builder.AppendLine( $"    Episodes: {expectedValues.episodeNum}-{expectedValues.episodeNumEnd}" );
+
+            logit( true, builder );
+
+            var directoryService = new DirectoryService( embyInterfaces.FileSystem() );
+
+            var localOnlyOptions = new MetadataRefreshOptions( directoryService )
+            {
+                MetadataRefreshMode = MetadataRefreshMode.ValidationOnly,
+                ImageRefreshMode = MetadataRefreshMode.ValidationOnly,
+                ReplaceAllMetadata = false,
+                ForceSave = true
+            };
+
+            var fullReplaceOptions = new MetadataRefreshOptions( directoryService )
+            {
+                MetadataRefreshMode = MetadataRefreshMode.FullRefresh,
+                ImageRefreshMode = MetadataRefreshMode.Default,
+                ReplaceAllMetadata = true,
+                ForceSave = true
+            };
+
+            var fillMissingOptions = new MetadataRefreshOptions( directoryService )
+            {
+                MetadataRefreshMode = MetadataRefreshMode.FullRefresh,
+                ImageRefreshMode = MetadataRefreshMode.Default,
+                ReplaceAllMetadata = false,
+                ForceSave = true
+            };
+
+            SeriesDisplayOrder originalDisplayOrder = series.DisplayOrder;
+            bool matchedProviderOrder = false;
+            SeriesDisplayOrder[] displayOrdersToTry = new[]
+            {
+                SeriesDisplayOrder.Aired,
+                SeriesDisplayOrder.Dvd,
+                SeriesDisplayOrder.Absolute
+            };
+
+            try
+            {
+                try
+                {
+                    foreach( SeriesDisplayOrder displayOrder in displayOrdersToTry )
+                    {
+                        embyInterfaces.Logger().Debug( $"Attempting lookup by {displayOrder}" );
+
+                        if( series.DisplayOrder != displayOrder )
+                        {
+                            series.DisplayOrder = displayOrder;
+                            embyInterfaces.LibraryManager().UpdateItem( series, series.GetParent(), ItemUpdateType.MetadataEdit, localOnlyOptions );
+                        }
+
+                        ClearEpisodeValuesAndPersist( localOnlyOptions );
+                        await episode.RefreshMetadata( fullReplaceOptions, cancellationToken ).ConfigureAwait( false );
+
+                        if( NumbersMatchExpected( expectedValues ) )
+                        {
+                            embyInterfaces.Logger().Debug( $"    SUCCESS" );
+                            matchedProviderOrder = true;
+                            return true;
+                        }
+                        else
+                        {
+                            embyInterfaces.Logger().Debug( $"    NO MATCH" );
+                        }
+                    }
+                }
+                finally
+                {
+                    if( !matchedProviderOrder && series.DisplayOrder != originalDisplayOrder )
+                    {
+                        series.DisplayOrder = originalDisplayOrder;
+                        embyInterfaces.LibraryManager().UpdateItem( series, series.GetParent(), ItemUpdateType.MetadataEdit, localOnlyOptions );
+                    }
+                }
+
+                // 3. Recompute numbers locally from the filename (no remote provider fetch)
+                embyInterfaces.Logger().Debug( $"Forcing via filename extracted values" );
+                ClearEpisodeValuesAndPersist( localOnlyOptions );
+                await episode.RefreshMetadata( localOnlyOptions, cancellationToken ).ConfigureAwait( false );
+
+                if( !NumbersMatchExpected( expectedValues ) )
+                {
+                    episode.ParentIndexNumber = expectedValues.season;
+                    episode.IndexNumber = expectedValues.episodeNum;
+                    episode.IndexNumberEnd = expectedValues.episodeNumEnd;
+                }
+
+
+                // 4. Fetch online text/images using the newly computed filename numbers
+                episode.Name = null;
+                episode.Overview = null;
+                episode.PremiereDate = null;
+                embyInterfaces.LibraryManager().UpdateItem( episode, episode.GetParent(), ItemUpdateType.MetadataEdit, localOnlyOptions );
+
+                await episode.RefreshMetadata( fillMissingOptions, cancellationToken ).ConfigureAwait( false );
+
+                if( !NumbersMatchExpected( expectedValues ) )
+                {
+                    embyInterfaces.Logger().Debug( $"Forcing again since meta data provider wiped it out" );
+                    episode.ParentIndexNumber = expectedValues.season;
+                    episode.IndexNumber = expectedValues.episodeNum;
+                    episode.IndexNumberEnd = expectedValues.episodeNumEnd;
+
+                    embyInterfaces.LibraryManager().UpdateItem( episode, episode.GetParent(), ItemUpdateType.MetadataEdit, localOnlyOptions );
+                }
+            }
+            finally
+            {
+                logit( false, null );
+            }
+            return NumbersMatchExpected( expectedValues );
         }
     }
 }

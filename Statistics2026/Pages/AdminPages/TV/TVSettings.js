@@ -1,12 +1,81 @@
 ﻿define([
     'mainTabsManager',
+    'toast',
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js'),
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_SeriesFilter.js'),
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_SearchLocations.js')
 ],
-    function (mainTabsManager, AdminHelpers, Helpers, SeriesFilter, SearchLocations) {
+    function (mainTabsManager, toast, AdminHelpers, Helpers, SeriesFilter, SearchLocations) {
         'use strict';
+
+        /** @type {number | undefined} */
+        let pollTimer = undefined;
+        function getFixValidationStatus() {
+            return ApiClient.ajax({
+                type: 'GET',
+                url: ApiClient.getUrl('/Statistics2026/RepairValidationIssues/Status'),
+                dataType: 'json'
+            });
+        }
+
+        function startFixValidation() {
+            return ApiClient.ajax({
+                type: 'POST',
+                url: ApiClient.getUrl('/Statistics2026/RepairValidationIssues/Start'),
+                dataType: 'json'
+            });
+        }
+
+        function renderStatus(view, snap) {
+            const runBtn = view.querySelector('#repairValidationIssues');
+            const box = view.querySelector('#repairValidationIssuesBox');
+            const bar = view.querySelector('#repairValidationIssuesBar');
+            const label = view.querySelector('#repairValidationIssuesStatus');
+
+            if (!snap) return;
+
+            const isRunning = snap.State === 'Running';
+            runBtn.disabled = isRunning;
+
+            if (snap.State === 'Idle' && !snap.CompletedUtc) {
+                box.style.display = 'none';
+                return;
+            }
+
+            box.style.display = 'block';
+            const pct = Math.round(snap.Percent || 0);
+            bar.value = pct;
+
+            if (isRunning) {
+                label.textContent = snap.Message ? `${snap.Message} (${pct}%)` : `Running (${pct}%)`;
+            } else if (snap.State === 'Failed') {
+                label.textContent = `Failed: ${snap.Error || snap.Message || 'Unknown error'}`;
+            } else {
+                label.textContent = snap.Message || snap.State;
+            }
+        }
+
+        function refreshLoop(view) {
+            if (pollTimer !== undefined) {
+                clearTimeout(pollTimer);
+                pollTimer = undefined;
+            }
+
+            getFixValidationStatus().then(function (snap) {
+                renderStatus(view, snap);
+                if (snap && snap.State === 'Running') {
+                    pollTimer = setTimeout(function () {
+                        refreshLoop(view);
+                    }, 750);
+                }
+            }).catch(function () {
+                // Back off slightly on transient errors while running
+                pollTimer = setTimeout(function () {
+                    refreshLoop(view);
+                }, 2000);
+            });
+        }
 
         function stripSuffixFromList(str, suffixes) {
             for (const suffix of suffixes) {
@@ -57,6 +126,7 @@
             };
         }
 
+
         return function (view, params) {
             /** @type {any} */
             let seriesFilterWidget = null;
@@ -80,6 +150,8 @@
                     });
                 }
                 searchLocationsWidget.load();
+
+                refreshLoop(view);
             });
 
             view.addEventListener('viewdestroy', function (e) {
@@ -94,7 +166,7 @@
             });
 
             view.addEventListener('viewhide', function (e) {
-
+                clearTimeout(pollTimer);
             });
 
             view.querySelector("#numDaysFutureForMissing").addEventListener("input",
@@ -254,6 +326,28 @@
                 function () {
                     Helpers.showInfo("Number of Actors", "The default is 5, but when reporting a list of actors, how many should be shown?");
                 });
+
+            view.querySelector("#repairValidationIssues").addEventListener("click",
+                function () {
+                    Dashboard.showLoadingMsg();
+                    view.querySelector("#repairValidationIssues").disabled = true;
+
+                    startFixValidation().then(function (snap) {
+                        renderStatus(view, snap);
+                        refreshLoop(view);
+                    }).catch(function () {
+                        view.querySelector("#repairValidationIssues").disabled = false;
+                    });
+
+                    Dashboard.hideLoadingMsg();
+                    toast('Play count reset');
+                });
+
+            view.querySelector("#repairValidationIssuesHelp").addEventListener("click",
+                function () {
+                    Helpers.showInfo("Repair Validation Issues", "When the Emby database does not match the filename, or the NFO file doesnt match the filename your missing episodes will be off.  This will attempt to fix the problems.");
+                });
+
         };
     }
 );

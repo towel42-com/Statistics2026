@@ -1,4 +1,5 @@
 ﻿using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.TV;
 using ServiceStack;
 using SQLitePCL.pretty;
 using Statistics2026.Configuration;
@@ -675,6 +676,36 @@ namespace Statistics2026.Data
 
                 retVal.AddLine( ($"{range.start:F1}", $"{range.end:F1}{star}"), value, false );
             }
+
+            return retVal;
+        }
+
+        public async Task<List<Episode>> GetEpisodesWithValidationIssuesAsync()
+        {
+            CheckIsValid( ECheckLevel.eReport );
+
+            string sql =
+                "SELECT \n" +
+                "ItemId \n" +
+                "FROM Media \n" +
+                "WHERE \n" +
+                "    IsEpisode \n" +
+                "AND NOT IsTVSpecial\n" +
+                "AND Validation IS NOT NULL"
+                ;
+
+            List<Episode> retVal = [];
+            await ExecuteCommandAsync( new SQLCmdDef( sql ), statement =>
+            {
+                IResultSet row = statement.Current;
+                string itemid = row.GetString( 0 );
+                Episode? episode = EmbyHelperFuncs.GetItem<Episode>( itemid, _embyInterfaces.LibraryManager() );
+                if( episode != null )
+                {
+                    retVal.Add( episode );
+                }
+                return Task.FromResult( true );
+            } ).ConfigureAwait( false );
 
             return retVal;
         }

@@ -55,7 +55,16 @@ namespace Statistics2026.Utilities
             }
         }
 
-        private static bool sIgnoreCache = true;
+        private static bool sIgnoreCache = false;
+        public static void ClearCacheEntry( Video video )
+        {
+            (string, bool UserDataSet, bool minimalOnly) cacheKey = (KeyForVideo( video ), video.UserDataSet, true);
+            sMediaInfoCache.TryRemove( cacheKey, out _ );
+
+            cacheKey = (KeyForVideo( video ), video.UserDataSet, false);
+            sMediaInfoCache.TryRemove( cacheKey, out _ );
+        }
+
         private static MediaInfo? GetCachedValue( Video video, bool minimalOnly )
         {
             if( sIgnoreCache )
@@ -103,7 +112,6 @@ namespace Statistics2026.Utilities
             return copy;
         }
 
-
         public static MediaInfo CreateMinimal( ILogger logger, Video video )
         {
             return CreateMinimal( logger, video, true );
@@ -150,6 +158,8 @@ namespace Statistics2026.Utilities
 
             if( video is Episode episode )
             {
+                retVal.Season = video.ParentIndexNumber ?? 0;
+                retVal.Episode = video.IndexNumber ?? 0;
                 retVal.ListDisplayName = GetDisplayName( retVal.PrimaryName, secondaryName, retVal.Season, retVal.Episode );
                 if( episode.Series != null )
                 {

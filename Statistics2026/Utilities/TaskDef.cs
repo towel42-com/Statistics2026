@@ -175,7 +175,7 @@ namespace Statistics2026.Utilities
                 { typeof( RunAllTasksTask ),               (ETaskGroups.eRunAll,       () => { return new TaskDef(-1, $"Run all Tasks", "Run All Tasks.",                                                                          typeof( RunAllTasksTask ) ); } ) },
             };
 
-        private static TaskDef GetTaskDef( Type taskType )
+        public static TaskDef GetTaskDef( Type taskType )
         {
             if( !sTaskDefMap.TryGetValue( taskType, out (ETaskGroups taskGroup, Func<TaskDef> factory) value ) )
             {
