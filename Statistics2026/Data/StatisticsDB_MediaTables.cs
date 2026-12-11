@@ -624,6 +624,12 @@ namespace Statistics2026.Data
                     useSystemTable = config.reportSettings.useServerSeriesFilterDefaults;
                 }
             }
+
+            if( useSystemTable )
+            {
+                user = null;
+            }
+
             if( ( whichMedia & EWhichMediaList.eEpisodes ) != 0 )
             {
                 List<string> filterWhereSubClauses = new List<string>() { "sfl.SeriesId = ParentId" };
