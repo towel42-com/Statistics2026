@@ -615,26 +615,21 @@ namespace Statistics2026.Data
                 out List<(string name, object? value)> filterParams );
 
 
-            bool useSystemTable = systemDefaultTable;
-            if( !useSystemTable && user != null )
+            User? userForFilters = user;
+            if( systemDefaultTable || user == null )
+                userForFilters = null;
+            else
             {
                 UserConfig? config = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
-                if( config != null )
-                {
-                    useSystemTable = config.reportSettings.useServerSeriesFilterDefaults;
-                }
-            }
-
-            if( useSystemTable )
-            {
-                user = null;
+                if( config != null && config.reportSettings.useServerSeriesFilterDefaults )
+                    userForFilters = null;
             }
 
             if( ( whichMedia & EWhichMediaList.eEpisodes ) != 0 )
             {
                 List<string> filterWhereSubClauses = new List<string>() { "sfl.SeriesId = ParentId" };
                 filterWhereSubClauses.Add( $"sfl.UserId = @UserId" );
-                filterParams.Add( ("@UserId", user?.Id.ToString() ?? "<DEFAULT>") );
+                filterParams.Add( ("@UserId", userForFilters?.Id.ToString() ?? "<DEFAULT>") );
                 filterWhereSubClauses.Add(
                     "         ( sfl.TrackSeries = 0 ) " +
                     "      OR (SeasonNum = 0 AND sfl.TrackSpecials = 0)" +
@@ -646,7 +641,7 @@ namespace Statistics2026.Data
             }
             else if( ( whichMedia & EWhichMediaList.eMovies ) != 0 && ( whichMedia & EWhichMediaList.eMissing ) != 0 )
             {
-                List<Regex> compiledRegexes = await GetCompiledCollectionFilterRegularExpressionsAsync( user, systemDefaultTable ).ConfigureAwait( false );
+                List<Regex> compiledRegexes = await GetCompiledCollectionFilterRegularExpressionsAsync( userForFilters ).ConfigureAwait( false );
                 if( compiledRegexes.Count > 0 )
                 {
                     List<string> excludedCollectionIds = [];

@@ -64,9 +64,9 @@ namespace Statistics2026.Data
                 ", StreamingProviders=@StreamingProviders"
                 ;
 
-        private static async Task<List<Regex>> GetCompiledCollectionFilterRegularExpressionsAsync( User? user, bool systemDefaultTable )
+        private static async Task<List<Regex>> GetCompiledCollectionFilterRegularExpressionsAsync( User? user )
         {
-            List<string>? patterns = await Plugin.Instance!.Configuration.CollectionFiltersForMissingMoviesAsync( systemDefaultTable ? null : user ).ConfigureAwait( false );
+            List<string>? patterns = await Plugin.Instance!.Configuration.CollectionFiltersForMissingMoviesAsync( user ).ConfigureAwait( false );
 
             if( patterns.IsNullOrEmpty() || patterns!.Count == 0 )
                 return [];
