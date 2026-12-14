@@ -224,7 +224,11 @@ define([
         loadPage(view) {
             const targetView = view || this.view;
 
-            return Helpers.getUserPluginConfig().then((config) => {
+            const configPromise = this.options.isGlobalFilter
+                ? ApiClient.getPluginConfiguration(Helpers.pluginId)
+                : Helpers.getUserPluginConfig();
+
+            return Promise.resolve(configPromise).then((config) => {
                 const movieSettings = (config && config.movieSettings) || {};
                 const reportSettings = (config && config.reportSettings) || {};
                 const collectionFilters = movieSettings.CollectionFiltersForMissingMovies || [];
