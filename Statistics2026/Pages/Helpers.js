@@ -1590,7 +1590,7 @@ define([
         }
 
         /**
-         * Horizontally aligns `#dynamicSubTabs` with the active top navigation tab within `.content-primary`.
+         * Horizontally centers `#dynamicSubTabs` against the parent top navigation tab container.
          *
          * @param {HTMLElement|Document} [view] - Root view container element; defaults to `document`.
          * @returns {void}
@@ -1600,43 +1600,38 @@ define([
             const subTabsWrapper = /** @type {HTMLElement | null} */ (root.querySelector('#dynamicSubTabs'));
             const contentPrimary = /** @type {HTMLElement | null} */ (root.querySelector('.content-primary'));
 
-            const allActiveTopTabs = document.querySelectorAll('.skinHeader .emby-tab-button-active');
+            const allHeaderTabs = document.querySelectorAll('.skinHeader .emby-tabs');
             /** @type {HTMLElement | null} */
-            let activeTopTab = null;
-            for (let ii = 0; ii < allActiveTopTabs.length; ii++) {
-                const tabEl = /** @type {HTMLElement} */ (allActiveTopTabs[ii]);
-                if (tabEl.offsetParent !== null) {
-                    activeTopTab = tabEl;
+            let activeHeaderTabs = null;
+            for (let ii = 0; ii < allHeaderTabs.length; ii++) {
+                const tabsEl = /** @type {HTMLElement} */ (allHeaderTabs[ii]);
+                if (tabsEl.offsetParent !== null) {
+                    activeHeaderTabs = tabsEl;
                     break;
                 }
             }
 
-            const headerSlider = activeTopTab ? activeTopTab.closest('.emby-tabs-slider') : null;
-
-            if (!subTabsWrapper || !contentPrimary || !activeTopTab || !subTabsWrapper.isConnected) {
+            if (!subTabsWrapper || !contentPrimary || !activeHeaderTabs || !subTabsWrapper.isConnected) {
                 return;
             }
 
             subTabsWrapper.style.setProperty('margin-left', '0px', 'important');
 
-            const topTabRect = activeTopTab.getBoundingClientRect();
+            const headerTabsRect = activeHeaderTabs.getBoundingClientRect();
             const containerRect = contentPrimary.getBoundingClientRect();
             const subBarWidth = subTabsWrapper.getBoundingClientRect().width;
 
-            if (containerRect.width === 0 || topTabRect.width === 0) {
+            if (containerRect.width === 0 || headerTabsRect.width === 0) {
                 return;
             }
 
-            const headerRight = headerSlider
-                ? Math.min(headerSlider.getBoundingClientRect().right, containerRect.right)
-                : containerRect.right;
+            // Find the center point of the parent tab bar relative to .content-primary
+            const headerCenterRelative = (headerTabsRect.left - containerRect.left) + (headerTabsRect.width / 2);
 
-            let offsetLeft = topTabRect.left - containerRect.left;
+            // Shift left by half the sub-tab bar's width to align centers
+            let offsetLeft = headerCenterRelative - (subBarWidth / 2);
 
-            if (topTabRect.left + subBarWidth > headerRight) {
-                offsetLeft = topTabRect.right - subBarWidth - containerRect.left;
-            }
-
+            // Clamp so the sub-tabs never overflow the left or right bounds of .content-primary
             const maxOffset = Math.max(0, containerRect.width - subBarWidth);
             offsetLeft = Math.max(0, Math.min(offsetLeft, maxOffset));
 
