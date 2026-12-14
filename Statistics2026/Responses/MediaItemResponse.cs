@@ -352,7 +352,7 @@ namespace Statistics2026.Responses
         }
 
         // if isEpisode is null its a series item, true its an episode item, false movie
-        public static async Task<MediaItemResponse?> CreateFromStatementRowAsync( User? user, IResultSet row, bool allowEmptyParent, bool? isEpisode, string isoCode, EmbyInterfaces? embyInterfaces, Statistics2026DB db )
+        public static async Task<MediaItemResponse?> CreateFromStatementRowAsync( User? user, IResultSet row, bool? isEpisode, string isoCode, EmbyInterfaces? embyInterfaces, Statistics2026DB db )
         {
             if( embyInterfaces == null )
                 return null;
@@ -398,7 +398,7 @@ namespace Statistics2026.Responses
 
             if( parentInfo == null || parentInfo.Count == 0 )
             {
-                if( !allowEmptyParent )
+                if( isMissing )
                     return null;
             }
             if( isEpisode != null )

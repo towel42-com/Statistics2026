@@ -330,7 +330,6 @@ namespace Statistics2026.Data
                 MediaItemResponse? mediaInfoResponse = await MediaItemResponse.CreateFromStatementRowAsync(
                     user,
                     row,
-                    true,
                     false,
                     isoCode,
                     _embyInterfaces,
@@ -430,7 +429,6 @@ namespace Statistics2026.Data
                 MediaItemResponse? mediaInfoResponse = await MediaItemResponse.CreateFromStatementRowAsync(
                     user,
                     row,
-                    true,
                     null,
                     isoCode,
                     _embyInterfaces,
@@ -700,7 +698,12 @@ namespace Statistics2026.Data
 
                     if( exclusionParts.Count > 0 )
                     {
-                        whereClauses.Add( $"(IsMissing = 0 OR NOT ({string.Join( " OR ", exclusionParts )}))" );
+                        if ( ( whichMedia & EWhichMediaList.eOnServer ) != 0 )
+                        {
+                            whereClauses.Add( $"((IsMissing==0) OR (NOT ({string.Join( " OR ", exclusionParts )})))" );
+                        }
+                        else
+                            whereClauses.Add( $"IsMissing=1 AND NOT ({string.Join( " OR ", exclusionParts )})" );
                     }
                 }
             }
@@ -734,7 +737,6 @@ namespace Statistics2026.Data
                 MediaItemResponse? mediaInfoResponse = await MediaItemResponse.CreateFromStatementRowAsync(
                     user,
                     row,
-                    false,
                     episodes,
                     isoCode,
                     _embyInterfaces,
