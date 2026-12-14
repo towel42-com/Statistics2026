@@ -159,8 +159,15 @@ namespace Statistics2026.Responses
             {
                 if( !string.IsNullOrWhiteSpace( searchLink ) )
                 {
-                    var uri = new System.Uri( searchLink );
-                    searchLocationName = uri.Host;
+                    try
+                    {
+                        var uri = new System.Uri( searchLink );
+                        searchLocationName = uri.Host;
+                    }
+                    catch
+                    {
+                        return new SortByText();
+                    }
                 }
             }
 
