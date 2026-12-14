@@ -370,7 +370,7 @@ namespace Statistics2026.Data
 
         private static readonly Dictionary<string, string> CollectionListFilterColumnMap = new( StringComparer.OrdinalIgnoreCase )
         {
-            [ "Name" ] = "Title"
+            [ "DisplayName.SortBy" ] = "Title"
         };
 
         private static string BuildCollectionOrderByClause( string sortBy, string sortOrder )
