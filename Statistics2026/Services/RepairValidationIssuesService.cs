@@ -21,16 +21,19 @@ using static Statistics2026.Utilities.RepairValidationIssuesTracker;
 namespace Statistics2026.Services
 {
     [Route( "/Statistics2026/RepairValidationIssues/Start", "POST" )]
+    [Authenticated( Roles = "admin" )]
     public class StartRepairValidationIssuesAction : IReturn<RepairValidationIssuesTracker.JobStatusSnapshot>
     {
     }
 
     [Route( "/Statistics2026/RepairValidationIssues/Status", "GET" )]
+    [Authenticated( Roles = "admin" )]
     public class GetRepairValidationIssuesActionStatus : IReturn<RepairValidationIssuesTracker.JobStatusSnapshot>
     {
     }
 
     [Route( "/Statistics2026/RepairValidationIssues/Cancel", "POST" )]
+    [Authenticated( Roles = "admin" )]
     public class CancelRepairValidationIssuesAction : IReturn<RepairValidationIssuesTracker.JobStatusSnapshot>
     {
     }
