@@ -160,17 +160,22 @@ namespace Statistics2026.Data
                 {
                     await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
 
-                    if( HelperFuncs.InvalidDateForMissingAnalysis( tmdbEpisode.AirDate(), Plugin.Instance!.Configuration.tvSettings.numDaysFutureForMissing ) )
-                        continue;
-
                     string episodeTmdbId = tmdbEpisode.Id;
                     string episodeIdent = $"S{tmdbSeason.SeasonNumber:D2}E{tmdbEpisode.EpisodeNumber:D2}";
-                    Logger().Debug( $"         Checking for episode {episodeIdent} for {series.Name} on server" );
+                    string episodeAirDate = $"Episode Air Date: Text '{tmdbEpisode.AirDateStr}' - Evaluated '{( tmdbEpisode.AirDate()?.ToString() ?? "Invalid Air Date" )}'";
+                    Logger().Debug( $"         Checking for episode {episodeIdent} for {series.Name} on server - {episodeAirDate} " );
+
+                    if( HelperFuncs.InvalidDateForMissingAnalysis( tmdbEpisode.AirDate(), Plugin.Instance!.Configuration.tvSettings.numDaysFutureForMissing ) )
+                    {
+                        Logger().Warn( $"         Episode {episodeIdent} for {series.Name} air date from Tmdb could not be computed - {episodeAirDate} " );
+                        continue;
+                    }
+
                     Episode? embyEpisode = ( embySeason != null ) ? EmbyHelperFuncs.GetEpisodeFromTmdbId( LibraryManager(), embySeason, episodeTmdbId, tmdbEpisode.EpisodeNumber ) : null;
 
                     if( embyEpisode == null )
                     {
-                        Logger().Info( $"             {series.Name} - {episodeIdent} is missing - Series ID: {series.Id.ToString()}" );
+                        Logger().Info( $"             {series.Name} - {episodeIdent} is missing - Series ID: {series.Id.ToString()} - {episodeAirDate}" );
 
                         string key = $"{tmdbSeries.Id}-{tmdbSeason.Id}-{tmdbEpisode.Id}";
 

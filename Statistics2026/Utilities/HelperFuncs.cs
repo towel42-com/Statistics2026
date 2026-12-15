@@ -169,8 +169,6 @@ namespace Statistics2026.Utilities
             if( dateValue == null )
                 return null;
 
-            string tmp = dateValue.Value.DateTime.ToString( "o", CultureInfo.InvariantCulture );
-
             return dateValue.Value.UtcDateTime.ToString( GetDateTimeKindFormat( DateTimeKind.Utc ) );
         }
 
