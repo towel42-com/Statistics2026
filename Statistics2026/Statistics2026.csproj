@@ -1,10 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
-		<TargetFrameworks>netstandard2.0;</TargetFrameworks>
+		<TargetFrameworks>netstandard2.0</TargetFrameworks>
 		<Version>1.1.35.0</Version>
 		<AssemblyVersion>$(Version)</AssemblyVersion>
 		<FileVersion>$(Version)</FileVersion>
-		<TargetName>$(AssemblyName).$(Version)</TargetName>        
 		<LangVersion>latest</LangVersion>
 		<Nullable>enable</Nullable>
 		<NoWarn>$(NoWarn);SYSLIB1030;CS0436;CS0618</NoWarn>
@@ -18,28 +17,66 @@
 		<IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 	</PropertyGroup>
 
-	<Target Name="SetGitVersions" BeforeTargets="GetAssemblyVersion;GenerateAssemblyInfo">
-		<!-- Get full 40-char commit hash -->
-		<Exec Command="git rev-parse HEAD" ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="Low">
+	<Target Name="SetGitVersionAndTargetName"
+			BeforeTargets="PrepareForBuild;AssignTargetPaths;GetTargetPath;GetAssemblyVersion;GenerateAssemblyInfo;CoreCompile">
+		<Exec Command="git rev-parse --short HEAD"
+			  ConsoleToMSBuild="true"
+			  IgnoreExitCode="true"
+			  StandardOutputImportance="Low">
+			<Output TaskParameter="ConsoleOutput" PropertyName="_GitShortHash" />
+		</Exec>
+		<PropertyGroup Condition="'$(_GitShortHash)' != ''">
+			<_GitShortHash>$(_GitShortHash.Trim())</_GitShortHash>
+		</PropertyGroup>
+
+		<Exec Command="git rev-parse HEAD"
+			  ConsoleToMSBuild="true"
+			  IgnoreExitCode="true"
+			  StandardOutputImportance="Low">
 			<Output TaskParameter="ConsoleOutput" PropertyName="_FullGitHash" />
 		</Exec>
+		<PropertyGroup Condition="'$(_FullGitHash)' != ''">
+			<_FullGitHash>$(_FullGitHash.Trim())</_FullGitHash>
+		</PropertyGroup>
 
-		<!-- Check if working tree has uncommitted changes -->
-		<Exec Command="git status --porcelain" ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="Low">
+		<Exec Command="git status --porcelain"
+			  ConsoleToMSBuild="true"
+			  IgnoreExitCode="true"
+			  StandardOutputImportance="Low">
 			<Output TaskParameter="ConsoleOutput" PropertyName="_GitDirtyStatus" />
 		</Exec>
-
-		<PropertyGroup Condition="'$(_FullGitHash)' != ''">
-			<_GitDirtySuffix Condition="'$(_GitDirtyStatus)' != ''">*</_GitDirtySuffix>
-
-			<!-- Full 40-char hash + optional * -->
-			<SourceRevisionId>$(_FullGitHash)$(_GitDirtySuffix)</SourceRevisionId>
-
-			<!-- Short 7-char hash + optional * -->
-			<InformationalVersion>$(Version)+$(_FullGitHash.Substring(0, 8))$(_GitDirtySuffix)</InformationalVersion>
+		<PropertyGroup Condition="'$(_GitDirtyStatus)' != ''">
+			<_GitDirtyStatus>$(_GitDirtyStatus.Trim())</_GitDirtyStatus>
 		</PropertyGroup>
-	</Target>
 
+		<PropertyGroup Condition="'$(_GitShortHash)' != '' or '$(_FullGitHash)' != ''">
+			<_GitDirtySuffix Condition="'$(_GitDirtyStatus)' != ''">*</_GitDirtySuffix>
+		</PropertyGroup>
+
+		<PropertyGroup Condition="'$(_GitShortHash)' != ''">
+			<_VersionPrefix Condition="$([System.String]::Copy('$(Version)').EndsWith('.0'))">$([System.String]::Copy('$(Version)').Substring(0, $([MSBuild]::Subtract($([System.String]::Copy('$(Version)').Length), 2))))</_VersionPrefix>
+			<_VersionPrefix Condition="'$(_VersionPrefix)' == ''">$(Version)</_VersionPrefix>
+
+			<TargetName>$(MSBuildProjectName).$(_VersionPrefix).$(_GitShortHash)</TargetName>
+			<TargetFileName>$(TargetName).dll</TargetFileName>
+			<TargetPath>$(TargetDir)$(TargetFileName)</TargetPath>
+			<InformationalVersion>$(Version)+$(_GitShortHash)$(_GitDirtySuffix)</InformationalVersion>
+		</PropertyGroup>
+
+		<!-- Rename the intermediate assembly item so csc and CopyFilesToOutputDirectory use the new name -->
+		<ItemGroup Condition="'$(_GitShortHash)' != '' and '@(IntermediateAssembly)' != ''">
+			<_OldIntermediateAssembly Include="@(IntermediateAssembly)" />
+			<IntermediateAssembly Remove="@(IntermediateAssembly)" />
+			<IntermediateAssembly Include="$([System.IO.Path]::Combine($([System.IO.Path]::GetDirectoryName('%(_OldIntermediateAssembly.Identity)')), '$(TargetFileName)'))" />
+		</ItemGroup>
+		
+		<PropertyGroup Condition="'$(_FullGitHash)' != ''">
+			<SourceRevisionId>$(_FullGitHash)$(_GitDirtySuffix)</SourceRevisionId>
+		</PropertyGroup>
+		<Message Importance="High" Text="_GitShortHash='$(_GitShortHash)' _FullGitHash='$(_FullGitHash)' _GitDirtySuffix='$(_GitDirtySuffix)'" />
+		<Message Importance="High" Text="_VersionPrefix='$(_VersionPrefix)' TargetName='$(TargetName)' InformationalVersion='$(InformationalVersion)' SourceRevisionId='$(SourceRevisionId)'" />
+		<Message Importance="High" Text="TargetName='$(TargetName)' TargetPath='$(TargetPath)'" />
+	</Target>
 
 	<PropertyGroup>
 		<AnalysisLevel>latest-default</AnalysisLevel>
@@ -70,9 +107,9 @@
 		<Exec Command="call $(InstallAndLaunchPath) -Build -TargetPath &quot;$(TargetPath)&quot; -EmbyRoot $(EmbyServerRoot)" />
 	</Target>
 
-    <Target Name="CheckJavaScript" BeforeTargets="PostBuild">
-        <Exec Command="tsc --noEmit --pretty false" WorkingDirectory="$(ProjectDir)" />
-    </Target>
+	<Target Name="CheckJavaScript" BeforeTargets="PostBuild">
+		<Exec Command="tsc --noEmit --pretty false" WorkingDirectory="$(ProjectDir)" />
+	</Target>
 
 	<PropertyGroup>
 		<TargetLaunchDependsOn>$(TargetLaunchDependsOn);DetermineEmbyRoot</TargetLaunchDependsOn>
@@ -167,11 +204,11 @@
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|netstandard2.0|AnyCPU'">
-	  <DebugType>embedded</DebugType>
+		<DebugType>embedded</DebugType>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|netstandard2.0|AnyCPU'">
-	  <DebugType>embedded</DebugType>
+		<DebugType>embedded</DebugType>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -183,8 +220,8 @@
 	</ItemGroup>
 	<ItemGroup>
 		<PackageReference Include="AsyncFixer" Version="2.1.0">
-		  <PrivateAssets>all</PrivateAssets>
-		  <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
 		<PackageReference Include="Microsoft.VisualStudio.Threading.Analyzers" Version="17.13.2">
 			<PrivateAssets>all</PrivateAssets>
