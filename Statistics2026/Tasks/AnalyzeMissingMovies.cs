@@ -79,7 +79,7 @@ namespace Statistics2026.ScheduledTasks
                     throw new Exception( "Statistics 2026 task is running" );
                 }
 
-                string taskName = "Analyze Missing";
+                string taskName = "Analyze Missing Movies";
                 _embyInterfaces.Logger().Info( $"Starting Statistics 2026 {taskName} task" );
 
                 Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( _embyInterfaces, null, GetType().Name ).ConfigureAwait( false );
