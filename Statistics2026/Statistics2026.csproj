@@ -73,9 +73,9 @@
 		<PropertyGroup Condition="'$(_FullGitHash)' != ''">
 			<SourceRevisionId>$(_FullGitHash)$(_GitDirtySuffix)</SourceRevisionId>
 		</PropertyGroup>
-		<Message Importance="High" Text="_GitShortHash='$(_GitShortHash)' _FullGitHash='$(_FullGitHash)' _GitDirtySuffix='$(_GitDirtySuffix)'" />
-		<Message Importance="High" Text="_VersionPrefix='$(_VersionPrefix)' TargetName='$(TargetName)' InformationalVersion='$(InformationalVersion)' SourceRevisionId='$(SourceRevisionId)'" />
-		<Message Importance="High" Text="TargetName='$(TargetName)' TargetPath='$(TargetPath)'" />
+		<!--<Message Importance="High" Text="_GitShortHash='$(_GitShortHash)' _FullGitHash='$(_FullGitHash)' _GitDirtySuffix='$(_GitDirtySuffix)'" />-->
+		<!--<Message Importance="High" Text="_VersionPrefix='$(_VersionPrefix)' TargetName='$(TargetName)' InformationalVersion='$(InformationalVersion)' SourceRevisionId='$(SourceRevisionId)'" />-->
+		<!--<Message Importance="High" Text="TargetName='$(TargetName)' TargetPath='$(TargetPath)'" />-->
 	</Target>
 
 	<PropertyGroup>
@@ -103,8 +103,8 @@
 		<InstallAndLaunchPath>$(SolutionDir)\\..\\EmbyPluginUtils\\InstallAndLaunch.bat</InstallAndLaunchPath>
 	</PropertyGroup>
 
-	<Target Name="PostBuild" AfterTargets="PostBuildEvent" DependsOnTargets="DetermineEmbyRoot">
-		<Exec Command="call $(InstallAndLaunchPath) -Build -TargetPath &quot;$(TargetPath)&quot; -EmbyRoot $(EmbyServerRoot)" />
+	<Target Name="PostBuild" AfterTargets="PostBuildEvent" DependsOnTargets="DetermineDebugInfo">
+		<Exec Command="call $(InstallAndLaunchPath) -Build -DebugInfoCache $(DebugInfoCacheFile)" />
 	</Target>
 
 	<Target Name="CheckJavaScript" BeforeTargets="PostBuild">
@@ -112,10 +112,10 @@
 	</Target>
 
 	<PropertyGroup>
-		<TargetLaunchDependsOn>$(TargetLaunchDependsOn);DetermineEmbyRoot</TargetLaunchDependsOn>
+		<TargetLaunchDependsOn>$(TargetLaunchDependsOn);DetermineDebugInfo</TargetLaunchDependsOn>
 	</PropertyGroup>
 
-	<Target Name="DetermineEmbyRoot" BeforeTargets="BeforeBuild">
+	<Target Name="DetermineDebugInfo" AfterTargets="SetGitVersionAndTargetName;DetermineEmbyRoot">
 		<PropertyGroup Condition="'$(ActiveDebugProfile)' == 'Default'">
 			<EmbyServerRoot>$(APPDATA)\Emby-Server</EmbyServerRoot>
 		</PropertyGroup>
@@ -132,9 +132,27 @@
 			<EmbyServerRoot>###Set Debug Profile###</EmbyServerRoot>
 		</PropertyGroup>
 
+		<!--<TargetFileName>$(TargetName).dll</TargetFileName>
+		<TargetPath>$(TargetDir)$(TargetFileName)</TargetPath>-->
+
+		<PropertyGroup>
+			<_JsonEmbyServerRoot>$(EmbyServerRoot.Replace('\', '\\'))</_JsonEmbyServerRoot>
+			<_JsonTargetPath>$(TargetPath.Replace('\', '\\'))</_JsonTargetPath>
+			<_BuildCacheJson>{ "EmbyServerRoot": "$(_JsonEmbyServerRoot)", "TargetPath": "$(_JsonTargetPath)" }</_BuildCacheJson>
+			<DebugInfoCacheFile>$(MSBuildProjectDirectory)/.vs/$(ProjectName)/$(Configuration)/debuginfo.cache</DebugInfoCacheFile>
+		</PropertyGroup>
+
+		<Message Importance="High" Text="TargetPath='$(TargetPath)'" />
+		<Message Importance="High" Text="TargetDir='$(TargetDir)'" />
+		<Message Importance="High" Text="TargetFileName='$(TargetFileName)'" />
+
 		<MakeDir Directories="$(MSBuildProjectDirectory)\.vs\$(ProjectName)\$(Configuration)" />
-		<WriteLinesToFile File="$(MSBuildProjectDirectory)/.vs/$(ProjectName)/$(Configuration)/embyroot.cache" Lines="$(EmbyServerRoot)" Overwrite="true" WriteOnlyWhenDifferent="true" />
-	</Target>
+		<WriteLinesToFile 
+			      File="$(DebugInfoCacheFile)"
+                  Lines="$(_BuildCacheJson)"
+                  Overwrite="true"
+                  WriteOnlyWhenDifferent="true" />
+    </Target>
 
 	<ItemGroup>
 		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
