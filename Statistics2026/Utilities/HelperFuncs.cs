@@ -148,20 +148,78 @@ namespace Statistics2026.Utilities
             return ( kind == DateTimeKind.Utc ) ? _datetimeFormatUtc : _datetimeFormatLocal;
         }
 
-        public static DateTimeOffset? ReadDateTime( string dateText )
+        private static bool TryParseUtcOffset( string tzOffset, out TimeSpan offset )
         {
+            offset = TimeSpan.Zero;
+
+            if( string.IsNullOrWhiteSpace( tzOffset ) )
+            {
+                return false;
+            }
+
+            // Handles "-08:00" (negative) and "+05:30" (explicit positive sign)
+            string[] offsetFormats = { @"\+hh\:mm", @"\-hh\:mm" };
+
+            if( TimeSpan.TryParseExact( tzOffset.Trim(), offsetFormats, CultureInfo.InvariantCulture, out offset ) )
+            {
+                // TimeSpan.TryParseExact ignores the leading '-' when escaped with '\-', so reapply the sign
+                if( tzOffset.TrimStart().StartsWith( "-", StringComparison.Ordinal ) )
+                {
+                    offset = -offset;
+                }
+
+                return offset >= TimeSpan.FromHours( -14 ) && offset <= TimeSpan.FromHours( 14 );
+            }
+
+            return false;
+        }
+
+        public static DateTimeOffset? ReadDateTime( string? dateText, string tzOffset = "" ) // tzOffset of +-HH:mm
+        {
+            if( dateText == null )
+                return null;
+
             try
             {
-                return DateTimeOffset.ParseExact(
-                    dateText,
-                    _datetimeFormats,
-                    DateTimeFormatInfo.InvariantInfo,
-                    DateTimeStyles.None ).ToUniversalTime();
+                foreach( string format in _datetimeFormats )
+                {
+                    bool hasTimeComponent = format.IndexOfAny( new[] { 'H', 'h', 'm', 's', 't', 'f', 'F' } ) >= 0;
+
+                    if( !hasTimeComponent )
+                    {
+                        if( DateTime.TryParseExact(
+                            dateText,
+                            format,
+                            DateTimeFormatInfo.InvariantInfo,
+                            DateTimeStyles.None,
+                            out DateTime parsedDate ) )
+                        {
+                            // 1. Date-only + tzInfo provided -> midnight on parsedDate in tzInfo's offset
+                            if( TryParseUtcOffset( tzOffset, out TimeSpan offset ) )
+                            {
+                                return new DateTimeOffset( parsedDate, offset );
+                            }
+
+                            // 2. Date-only + tzInfo unset -> midnight on parsedDate in the local timezone
+                            TimeSpan localOffset = TimeZoneInfo.Local.GetUtcOffset( parsedDate );
+                            return new DateTimeOffset( parsedDate, localOffset );
+                        }
+                    }
+                    else if( DateTimeOffset.TryParseExact(
+                        dateText,
+                        format,
+                        DateTimeFormatInfo.InvariantInfo,
+                        DateTimeStyles.None,
+                        out DateTimeOffset parsed ) )
+                    {
+                        return parsed;
+                    }
+                }
             }
             catch
             {
-                return null;
             }
+            return null;
         }
 
         public static string? ToDateTimeParamValue( DateTimeOffset? dateValue )
@@ -229,6 +287,15 @@ namespace Statistics2026.Utilities
 
         public static async Task<string> GetCountryCodeAsync( IRequest? request, EmbyInterfaces embyInterfaces, CancellationToken? _cancellationToken = null )
         {
+            if( request != null )
+            {
+                embyInterfaces.Logger().Debug( $"GetCountryCodeAsync - request: {request}" );
+            }
+            else
+            {
+                embyInterfaces.Logger().Debug( $"GetCountryCodeAsync - request: null request" );
+            }
+
             IPAddress? clientIp = await HelperFuncs.GetCurrentIPClientAddressAsync( request, embyInterfaces, _cancellationToken ).ConfigureAwait( false );
             return await GetCountryCodeAsync( clientIp?.ToString() ?? "", embyInterfaces, _cancellationToken ).ConfigureAwait( false );
         }
@@ -238,6 +305,7 @@ namespace Statistics2026.Utilities
             RegionInfo currentRegion = RegionInfo.CurrentRegion;
             string defaultIsoCode = currentRegion.TwoLetterISORegionName;
             string defaultTZOffset = DateTimeOffset.Now.ToString( "zzz" );
+            embyInterfaces.Logger().Debug( $"GetCountryCodeAsync - ipaddress: {ipAddress} - default ISO Code: {defaultIsoCode} - default TZ Offset: {defaultTZOffset}" );
             (string countryCode, string tzOffset) retVal = await HelperFuncs.GetIPInfoAsync( ipAddress, embyInterfaces, defaultIsoCode, defaultTZOffset, _cancellationToken ).ConfigureAwait( false );
 
             return retVal.countryCode;
@@ -261,7 +329,10 @@ namespace Statistics2026.Utilities
             try
             {
                 if( sIpLookup.TryGetValue( ipAddress, out (string countryCode, string tzOffset) value ) && ( value.countryCode != null ) )
+                {
+                    embyInterfaces.Logger().Debug( $"Using Cached Value" );
                     return value;
+                }
 
                 if( embyInterfaces == null || embyInterfaces.HttpClient() == null )
                 {

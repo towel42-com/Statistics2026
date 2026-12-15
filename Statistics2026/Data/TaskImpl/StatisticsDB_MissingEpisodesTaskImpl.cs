@@ -162,10 +162,10 @@ namespace Statistics2026.Data
 
                     string episodeTmdbId = tmdbEpisode.Id;
                     string episodeIdent = $"S{tmdbSeason.SeasonNumber:D2}E{tmdbEpisode.EpisodeNumber:D2}";
-                    string episodeAirDate = $"Episode Air Date: Text '{tmdbEpisode.AirDateStr}' - Evaluated '{( tmdbEpisode.AirDate()?.ToString() ?? "Invalid Air Date" )}'";
+                    string episodeAirDate = $"Episode Air Date: Text '{tmdbEpisode.AirDateStr}' - Evaluated '{( tmdbEpisode.AirDate?.ToString() ?? "Invalid Air Date" )}'";
                     Logger().Debug( $"         Checking for episode {episodeIdent} for {series.Name} on server - {episodeAirDate} " );
 
-                    if( HelperFuncs.InvalidDateForMissingAnalysis( tmdbEpisode.AirDate(), Plugin.Instance!.Configuration.tvSettings.numDaysFutureForMissing ) )
+                    if( HelperFuncs.InvalidDateForMissingAnalysis( tmdbEpisode.AirDate, Plugin.Instance!.Configuration.tvSettings.numDaysFutureForMissing ) )
                     {
                         Logger().Warn( $"         Episode {episodeIdent} for {series.Name} air date from Tmdb could not be computed - {episodeAirDate} " );
                         continue;
@@ -180,7 +180,7 @@ namespace Statistics2026.Data
                         string key = $"{tmdbSeries.Id}-{tmdbSeason.Id}-{tmdbEpisode.Id}";
 
                         string title = $"{tmdbSeries.Name} - S{tmdbSeason.SeasonNumber:D2}E{tmdbEpisode.EpisodeNumber:D2} - {tmdbEpisode.Name}";
-                        if( tmdbEpisode.AirDate()?.LocalDateTime.Date == DateTimeOffset.Now.Date )
+                        if( tmdbEpisode.AirDate?.LocalDateTime.Date == DateTimeOffset.Now.Date )
                         {
                             episodesNowAvailable.Add( title );
                         }
@@ -190,7 +190,7 @@ namespace Statistics2026.Data
                             ("@TmdbId", tmdbEpisode.Id ),
                             ("@Title", title ),
                             ("@OriginalTitle", string.Empty ),
-                            ("@ReleaseDate", HelperFuncs.ToDateTimeParamValue( tmdbEpisode.AirDate() ) ),
+                            ("@ReleaseDate", HelperFuncs.ToDateTimeParamValue( tmdbEpisode.AirDate ) ),
                             ("@Overview", tmdbEpisode.Overview ),
                             ("@PosterPath", tmdbEpisode.StillPath ),
                             ("@ParentId", series.Id.ToString() ),

@@ -163,10 +163,10 @@ namespace Statistics2026.Utilities
                     if( movie == null )
                         continue;
 
-                    if( movie.ReleaseDate() == null )
+                    if( movie.ReleaseDate == null )
                         continue;
 
-                    if( movie.ReleaseDate() > lastDayToCountTowardsCollection )
+                    if( movie.ReleaseDate > lastDayToCountTowardsCollection )
                         continue;
 
                     try
@@ -746,8 +746,8 @@ namespace Statistics2026.Utilities
         {
             Movies = Movies.Where( movie =>
                    ( movie != null )
-                && ( movie.ReleaseDate() != null )
-                && ( movie.ReleaseDate() <= lastValidDate ) ).ToList();
+                && ( movie.ReleaseDate != null )
+                && ( movie.ReleaseDate <= lastValidDate ) ).ToList();
         }
     }
 
@@ -838,13 +838,7 @@ namespace Statistics2026.Utilities
             return false;
         }
 
-        public DateTimeOffset? ReleaseDate()
-        {
-            if( string.IsNullOrEmpty( ReleaseDateText ) )
-                return null;
-
-            return HelperFuncs.ReadDateTime( ReleaseDateText );
-        }
+        public DateTimeOffset? ReleaseDate => HelperFuncs.ReadDateTime( ReleaseDateText, "+00:00" );
 
         public string StudioNames()
         {
@@ -973,13 +967,7 @@ namespace Statistics2026.Utilities
         public List<TmdbEpisode> Episodes { get; set; } = [];
 
         // Helper method for safely parsing the date string
-        public DateTimeOffset? AirDate()
-        {
-            if( string.IsNullOrEmpty( AirDateStr ) )
-                return null;
-
-            return HelperFuncs.ReadDateTime( AirDateStr );
-        }
+        public DateTimeOffset? AirDate => HelperFuncs.ReadDateTime( AirDateStr, "+00:00" );
     }
 
     [DataContract]
@@ -1004,12 +992,6 @@ namespace Statistics2026.Utilities
         public int EpisodeNumber { get; set; } = 0;
 
         // Helper method for safely parsing the date string
-        public DateTimeOffset? AirDate()
-        {
-            if( string.IsNullOrEmpty( AirDateStr ) )
-                return null;
-
-            return HelperFuncs.ReadDateTime( AirDateStr );
-        }
+        public DateTimeOffset? AirDate => HelperFuncs.ReadDateTime( AirDateStr, "+00:00" );
     }
 }

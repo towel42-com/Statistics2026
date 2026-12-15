@@ -132,10 +132,10 @@ namespace Statistics2026.Data
             {
                 await YieldIfHighPriorityActiveAsync().ConfigureAwait( false );
 
-                if( HelperFuncs.InvalidDateForMissingAnalysis( tmdbMovie.ReleaseDate(), Plugin.Instance!.Configuration.tvSettings.numDaysFutureForMissing ) )
+                if( HelperFuncs.InvalidDateForMissingAnalysis( tmdbMovie.ReleaseDate, Plugin.Instance!.Configuration.tvSettings.numDaysFutureForMissing ) )
                     continue;
 
-                if( ( tmdbMovie.ReleaseDate() != null ) && ( tmdbMovie.ReleaseDate() >= daysAgo ) && !tmdbMovie.HasWatchProvider( isoCode ) )
+                if( ( tmdbMovie.ReleaseDate != null ) && ( tmdbMovie.ReleaseDate >= daysAgo ) && !tmdbMovie.HasWatchProvider( isoCode ) )
                     continue;
 
                 string movieTmdbId = tmdbMovie.Id;
@@ -164,7 +164,7 @@ namespace Statistics2026.Data
                         ("@TmdbId", tmdbMovie.Id ),
                         ("@Title", tmdbMovie.Title ),
                         ("@OriginalTitle", tmdbMovie.OriginalTitle ),
-                        ("@ReleaseDate", HelperFuncs.ToDateTimeParamValue( tmdbMovie.ReleaseDate() ) ),
+                        ("@ReleaseDate", HelperFuncs.ToDateTimeParamValue( tmdbMovie.ReleaseDate ) ),
                         ("@Overview", tmdbMovie.Overview ),
                         ("@PosterPath", tmdbMovie.PosterPath ),
                         ("@ParentId", collection.Id.ToString() ),
