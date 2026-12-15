@@ -175,6 +175,10 @@ namespace Statistics2026.Data
                     ] ) );
                     missingTMDBids.Add( tmdbMovie.Id );
                 }
+                else
+                {
+                    Logger().Debug( $"        Found movie {tmdbMovie.Title} for {collection.Name} on server" );
+                }
             }
 
             return (cmds, missingTMDBids);

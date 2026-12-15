@@ -202,6 +202,10 @@ namespace Statistics2026.Data
                         ] ) );
                         missingTMDBids.Add( tmdbEpisode.Id );
                     }
+                    else
+                    {
+                        Logger().Debug( $"         Found episode {episodeIdent} for {series.Name} on server" );
+                    }
 
                     _CancellationToken?.ThrowIfCancellationRequested();
                 }
