@@ -620,14 +620,14 @@ namespace Statistics2026.Utilities
         public string LogoPath { get; set; } = string.Empty;
         public int DisplayPriority { get; set; } = int.MaxValue; // Pushes uninitialized items to the end of custom sorting layouts
         public string ProviderType { get; set; } = string.Empty;
-        public string UrlTemplate { get; set; } = string.Empty;
+        public string ProviderUrl { get; set; } = string.Empty;
 
         public string? TargetUrl()
         {
-            if( string.IsNullOrWhiteSpace( UrlTemplate ) )
+            if( string.IsNullOrWhiteSpace( ProviderUrl ) )
                 return null;
 
-            return UrlTemplate;
+            return ProviderUrl;
         }
 
         public (string imageUrl, string itemText) ImageUrl( bool showImage = true )
@@ -703,8 +703,6 @@ namespace Statistics2026.Utilities
 
         public List<SQLCmdDef> GetAddProviderCmds()
         {
-            string templateUrl = HelperFuncs.GetProviderTemplateUrl( ProviderId );
-
             List<(string name, object? value)> parameters =
                 [
                     ("@ProviderId", ProviderId),
@@ -712,7 +710,6 @@ namespace Statistics2026.Utilities
                     ("@Name", ProviderName.Trim()),
                     ("@LogoPath", LogoPath.Trim()),
                     ("@DisplayPriority", DisplayPriority),
-                    ("@UrlTemplate", templateUrl)
                 ];
 
             TableDef? tableDef = Plugin.Instance?._tableDefs.getTableDef( "StreamingProviders" ) ?? null;

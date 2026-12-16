@@ -224,7 +224,7 @@ namespace Statistics2026.Data
                     new TableColDef( "Name", "TEXT", true, false ),
                     new TableColDef( "LogoPath", "TEXT", false, false ),
                     new TableColDef( "DisplayPriority", "INT", true, false, "32767" ),
-                    new TableColDef( "UrlTemplate", "TEXT", false )
+                    new TableColDef( "UrlTemplate", "TEXT", false ){ DeprecatedColumn=true }
                 ])
             ];
 

@@ -39,7 +39,7 @@ namespace Statistics2026.Data
                     LogoPath = logoPath,
                     DisplayPriority = displayPriority,
                     ProviderType = string.Empty,
-                    UrlTemplate = url ?? string.Empty
+                    ProviderUrl = url ?? string.Empty
                 };
                 retVal.Add( currProvider );
                 return Task.FromResult( true );
