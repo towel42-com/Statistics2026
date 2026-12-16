@@ -142,9 +142,9 @@
 			<DebugInfoCacheFile>$(MSBuildProjectDirectory)/.vs/$(ProjectName)/$(Configuration)/debuginfo.cache</DebugInfoCacheFile>
 		</PropertyGroup>
 
-		<Message Importance="High" Text="TargetPath='$(TargetPath)'" />
-		<Message Importance="High" Text="TargetDir='$(TargetDir)'" />
-		<Message Importance="High" Text="TargetFileName='$(TargetFileName)'" />
+		<!--<Message Importance="High" Text="TargetPath='$(TargetPath)'" />-->
+		<!--<Message Importance="High" Text="TargetDir='$(TargetDir)'" />-->
+		<!--<Message Importance="High" Text="TargetFileName='$(TargetFileName)'" />-->
 
 		<MakeDir Directories="$(MSBuildProjectDirectory)\.vs\$(ProjectName)\$(Configuration)" />
 		<WriteLinesToFile 
