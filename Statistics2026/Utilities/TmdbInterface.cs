@@ -543,36 +543,27 @@ namespace Statistics2026.Utilities
             Dictionary<int, string> providerIds = [];
             List<SQLCmdDef> sqlCmds = [];
 
-
-            //Dictionary<string, Dictionary<int, string>> newAllProviders = new();
-            //foreach( KeyValuePair<string, Dictionary<int, string>> item in retVal.allProviders )
-            //{
-            //    Dictionary<int, string> newMap = new();
-            //    foreach( int id in item.Value.Keys )
-            //    {
-            //        if( shortNames.TryGetValue( id, out string shortName ) )
-            //        {
-            //            newMap[ id ] = shortName;
-            //        }
-            //    }
-            //    newAllProviders[ item.Key ] = newMap;
-            //}
-
-
-            Dictionary<int, string> shortNames = await JustWatchProviderHelper.GetProviderShortNamesAsync( embyInterfaces, countryCode ).ConfigureAwait( false );
+            Dictionary<int, string> shortNames = await JustWatchInterface.GetProviderShortNamesAsync( embyInterfaces, countryCode ).ConfigureAwait( false );
 
             List<TmdbStreamingProvider> allProviders = GetAllProviders();
-            foreach( TmdbStreamingProvider tmdbProvider in allProviders )
+            for( int ii = 0; ii < allProviders.Count; ++ii )
             {
-                (int providerId, List<SQLCmdDef> sqlCmds) current = tmdbProvider.GetProvidersAndSqlForProviders();
+                TmdbStreamingProvider tmdbProvider = allProviders[ ii ];
+                if ( tmdbProvider.ProviderId != 0 && tmdbProvider.ProviderTLA.IsEmpty() )
+                {
+                    if( shortNames.TryGetValue( tmdbProvider.ProviderId, out string shortName ) )
+                    {
+                        tmdbProvider.ProviderTLA = shortName;
+                        allProviders[ ii ] = tmdbProvider;
+                    }
+                }
+
+                (int providerId, string providerTLA, List<SQLCmdDef> sqlCmds) current = tmdbProvider.GetProvidersAndSqlForProviders();
                 if( current.providerId != -1 )
                 {
-                    if( shortNames.TryGetValue( current.providerId, out string shortName ) )
-                    {
-                        providerIds[ current.providerId ] = shortName;
-                    }
-
+                    providerIds[ current.providerId ] = current.providerTLA;
                 }
+
                 if( current.sqlCmds != null && current.sqlCmds.Count() > 0 )
                 {
                     sqlCmds.AddRange( current.sqlCmds );
@@ -631,14 +622,12 @@ namespace Statistics2026.Utilities
         public string ProviderType { get; set; } = string.Empty;
         public string UrlTemplate { get; set; } = string.Empty;
 
-        public string TargetUrl( string title, string isoCode )
+        public string? TargetUrl()
         {
-            if( UrlTemplate.IsNullOrEmpty() )
-                return string.Empty;
+            if( string.IsNullOrWhiteSpace( UrlTemplate ) )
+                return null;
 
-            string encodedTitle = System.Uri.EscapeDataString( title );
-
-            return UrlTemplate.Replace( "{searchInfo}", encodedTitle ).Replace( "{isoCode}", isoCode );
+            return UrlTemplate;
         }
 
         public (string imageUrl, string itemText) ImageUrl( bool showImage = true )
@@ -675,49 +664,41 @@ namespace Statistics2026.Utilities
         private void InitializeDefaults( StreamingContext context )
         {
             ProviderId = -1;
+            ProviderTLA = string.Empty;
             ProviderName = string.Empty;
             LogoPath = string.Empty;
             DisplayPriority = int.MaxValue;
         }
 
         public string ProviderType { get; set; } = string.Empty;
-        static public ConcurrentDictionary<string, (int providerId, List<SQLCmdDef> sqlCmds)> sProviderCache = [];
+        static public ConcurrentDictionary<string, (int providerId, string providerTLA, List<SQLCmdDef> sqlCmds)> sProviderCache = [];
 
-        public string key() { return $"{ProviderName.Trim()}_{LogoPath.Trim()}"; }
+        public string key() { return $"{ProviderName.Trim()}_{ProviderTLA.Trim()}_{LogoPath.Trim()}"; }
+        public string ProviderTLA { get; set; } = string.Empty;
 
         static public void ClearCache()
         {
             sProviderCache.Clear();
         }
 
-        public (int providerId, List<SQLCmdDef> sqlCmds) GetProvidersAndSqlForProviders()
+        public (int providerId, string providerTLA, List<SQLCmdDef> sqlCmds) GetProvidersAndSqlForProviders()
         {
             if( ProviderId < 0 )
             {
-                return (-1, []);
+                return (-1, string.Empty, []);
             }
 
             string key = this.key();
-            if( sProviderCache.TryGetValue( key, out (int providerId, List<SQLCmdDef> sqlCmds) retVal ) )
+            if( sProviderCache.TryGetValue( key, out (int providerId, string providerTLA, List<SQLCmdDef> sqlCmds) retVal ) )
             {
-                return (retVal.providerId, []);
+                return (retVal.providerId, retVal.providerTLA, []);
             }
 
             string templateUrl = HelperFuncs.GetProviderTemplateUrl( ProviderId );
 
-            List<(string name, object? value)> parameters =
-                [
-                    ("@ProviderId", ProviderId),
-                    ("@Name", ProviderName.Trim()),
-                    ("@LogoPath", LogoPath.Trim()),
-                    ("@DisplayPriority", DisplayPriority),
-                    ("@UrlTemplate", templateUrl)
-                ];
-
-
             List<SQLCmdDef> cmds = GetAddProviderCmds();
-            sProviderCache[ key ] = (ProviderId, cmds);
-            return (ProviderId, cmds);
+            sProviderCache[ key ] = (ProviderId, ProviderTLA, cmds);
+            return (ProviderId, ProviderTLA, cmds);
         }
 
         public List<SQLCmdDef> GetAddProviderCmds()
@@ -727,6 +708,7 @@ namespace Statistics2026.Utilities
             List<(string name, object? value)> parameters =
                 [
                     ("@ProviderId", ProviderId),
+                    ("@ProviderTLA", ProviderTLA),
                     ("@Name", ProviderName.Trim()),
                     ("@LogoPath", LogoPath.Trim()),
                     ("@DisplayPriority", DisplayPriority),
@@ -736,7 +718,7 @@ namespace Statistics2026.Utilities
             TableDef? tableDef = Plugin.Instance?._tableDefs.getTableDef( "StreamingProviders" ) ?? null;
             if( tableDef == null )
             {
-                throw new Exception( "Could not find table defintion for StreamingProviders" );
+                throw new Exception( "Could not find table definition for StreamingProviders" );
             }
 
             List<SQLCmdDef> addProviderCmds = tableDef.GetSQLCommands( TableDef.EAction.eInsertUpdateOnConflict, null, parameters );

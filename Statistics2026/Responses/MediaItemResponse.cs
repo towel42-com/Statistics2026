@@ -1,6 +1,7 @@
 ﻿using MediaBrowser.Controller.Entities;
 using ServiceStack;
 using ServiceStack.Text;
+using SQLitePCL;
 using SQLitePCL.pretty;
 using Statistics2026.Configuration;
 using Statistics2026.Data;
@@ -306,15 +307,21 @@ namespace Statistics2026.Responses
 
         private static async Task<MediaItemResponse?> AddStreamingProvidersAsync( User? user, MediaItemResponse retVal, bool? isEpisode, string isoCode, string streamingProvidersString, EmbyInterfaces embyInterfaces, Statistics2026DB db, bool locked )
         {
-            List<int>? streamingProviders = null;
+            List<(int, string)>? streamingProviders = null;
 
-            Dictionary<string, List<int>> allStreamingProviders = embyInterfaces.JsonSerializer().DeserializeFromString<Dictionary<string, List<int>>>( streamingProvidersString );
-            if( allStreamingProviders != null )
+            try
             {
-                if( allStreamingProviders.TryGetValue( isoCode, out List<int>? streamingProvidersList ) )
+                Dictionary<string, Dictionary<int, string>> allStreamingProviders = embyInterfaces.JsonSerializer().DeserializeFromString<Dictionary<string, Dictionary<int, string>>>( streamingProvidersString );
+                if( allStreamingProviders != null )
                 {
-                    streamingProviders = streamingProvidersList;
+                    if( allStreamingProviders.TryGetValue( isoCode, out Dictionary<int, string>? streamingProvidersMap ) )
+                    {
+                        streamingProviders = streamingProvidersMap.Select( kvp => (kvp.Key, kvp.Value) ).ToList();
+                    }
                 }
+            }
+            catch
+            {
             }
 
             if( streamingProviders == null )
@@ -323,16 +330,30 @@ namespace Statistics2026.Responses
             PluginConfiguration? config = Plugin.Instance?.Configuration ?? null;
 
             bool alwaysShowJustWatch = ( config != null ) ? await config.AlwaysShowJustWatchAsync( user, ( isEpisode ?? true ) ? EReportType.eTVReport : EReportType.eMovieReport ).ConfigureAwait( false ) : true;
-            List<StreamingProvider> providerInfos = await db.GetStreamingProvidersAsync( streamingProviders, alwaysShowJustWatch, locked ).ConfigureAwait( false );
+
+            string[] tmp = retVal.DisplayName.SortBy.Split( '-' );
+            string primName = string.Empty;
+            string secName = string.Empty;
+            if( tmp.Count() > 0 )
+                primName = tmp[ 0 ].Trim();
+            if( isEpisode != null && isEpisode.Value )
+            {
+                if( tmp.Count() > 1 )
+                    secName = tmp[ 1 ].Trim();
+            }
+
+            List<StreamingProvider> providerInfos = await db.GetStreamingProvidersAsync( streamingProviders, alwaysShowJustWatch, isoCode, primName, secName, locked ).ConfigureAwait( false );
 
             int depth = 0;
             string html = HelperFuncs.addToHtml( depth++, "<ul>" );
             List<string> providerNames = [];
             int maxNumProviders = ( config != null ) ? await config.MaxNumStreamingProvidersAsync( user, ( isEpisode ?? true ) ? EReportType.eTVReport : EReportType.eMovieReport ).ConfigureAwait( false ) : 3;
-            for( int ii = 0; ( ( maxNumProviders == -1 ) || ( ii < maxNumProviders ) ) && ii < providerInfos.Count(); ++ii )
+            for( int ii = 0; ( ( maxNumProviders == -1 ) || ( providerNames.Count < maxNumProviders ) ) && ii < providerInfos.Count(); ++ii )
             {
                 StreamingProvider provider = providerInfos[ ii ];
-                string providerUrl = provider.TargetUrl( retVal.DisplayName.SortBy, isoCode );
+                string? providerUrl = provider.TargetUrl();
+                if( providerUrl == null )
+                    continue;
 
                 providerNames.Add( provider.ProviderName );
 

@@ -40,7 +40,7 @@ namespace Statistics2026.Data
             int completedCount = 0;
 
             TmdbStreamingProvider.ClearCache();
-            JustWatchProviderHelper.ClearCache();
+            JustWatchInterface.ClearCache();
 
             SetProgress( 0 );
             var existing = new ConcurrentDictionary<string, bool>();
@@ -48,6 +48,7 @@ namespace Statistics2026.Data
             TmdbStreamingProvider justWatchProvider = new()
             {
                 ProviderId = 0,
+                ProviderTLA = string.Empty,
                 ProviderName = "JustWatch Store",
                 LogoPath = "/aaFIYn2NGPCo0rpLiWokbvNqNJd.png",
                 DisplayPriority = -1,
