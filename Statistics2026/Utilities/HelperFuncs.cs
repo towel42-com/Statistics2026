@@ -1,5 +1,6 @@
 ﻿#if DEBUG
 #define DEBUG_PLUGIN
+#define DEBUG_COUNTRY_CODE
 //#define DEBUG_PLUGIN_ASYNC
 //#define DEBUG_DB
 #endif
@@ -383,6 +384,10 @@ namespace Statistics2026.Utilities
                 {
                     embyInterfaces.Logger().Warn( $"Location for '{ipAddress}' could not be determined" );
                 }
+#if DEBUG_COUNTRY_CODE
+                retVal.countryCode = "DE";
+                retVal.tzOffset = "+01:00";
+#endif
                 if( !sIpLookup.TryAdd( ipAddress, retVal ) )
                 {
                     sIpLookup[ ipAddress ] = retVal;
@@ -509,20 +514,6 @@ namespace Statistics2026.Utilities
             { 2187, "https://screambox.com" },
             { 2188, "https://cinehouse.tv" },
         };
-
-        public static string GetProviderSearchUrl( int providerId, string isoCode, string title )
-        {
-            string encodedTitle = System.Uri.EscapeDataString( title );
-
-            if( ProviderTemplates.TryGetValue( providerId, out string? template ) )
-            {
-                return template.Replace( "{searchInfo}", encodedTitle ).Replace( "{isoCode}", isoCode );
-            }
-
-            encodedTitle = System.Uri.EscapeDataString( title );
-            return $"https://justwatch.com/{isoCode}/search?q={encodedTitle}";
-        }
-
 
         public static string GetProviderTemplateUrl( int providerId )
         {
