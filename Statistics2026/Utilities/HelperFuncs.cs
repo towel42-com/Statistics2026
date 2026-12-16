@@ -746,10 +746,9 @@ namespace Statistics2026.Utilities
                     await db.InitializeAsync( null, null, null, false ).ConfigureAwait( false );
 
                     ILogger currLogger = embyInterfaces.Logger();
-                    (bool runFullAnalysis, bool runMissingAnalysis, List<string>? oodReasons) = await EmbyHelperFuncs.AnalysisOutOfDateAsync( embyInterfaces, db ).ConfigureAwait( false );
+                    (bool runFullAnalysis, bool runMissingAnalysis, reasons) = await EmbyHelperFuncs.AnalysisOutOfDateAsync( embyInterfaces, reasons, db ).ConfigureAwait( false );
 
                     embyInterfaces._logger = currLogger;
-                    reasons.AddRange( oodReasons );
                     embyInterfaces.Logger().Debug( $"runFullAnalysis=${runFullAnalysis} runMissingAnalysis=${runMissingAnalysis} reasons={string.Join( ", ", reasons )}" );
 
                     List<TaskDef?> tasks = [];

@@ -588,23 +588,22 @@ namespace Statistics2026.Utilities
             return (latestItem, msg);
         }
 
-        public static async Task<(bool runFullAnalysis, bool runMissingAnalysis, List<string> reasons)> AnalysisOutOfDateAsync( EmbyInterfaces? embyInterfaces, Statistics2026DB db )
+        public static async Task<(bool runFullAnalysis, bool runMissingAnalysis, List<string> reasons)> AnalysisOutOfDateAsync( EmbyInterfaces? embyInterfaces, List<string> reasons, Statistics2026DB db )
         {
             if( embyInterfaces == null || Plugin.Instance == null )
-                return (false, false, []);
+                return (false, false, reasons);
 
             if( Plugin.Instance.Configuration.systemSettings.disableOODChecks == true )
             {
                 embyInterfaces.Logger().Info( "Skipping Out of Date Analysis due to options settings." );
-                return (false, false, []);
+                return (false, false, reasons);
             }
 
             ILogger? logger = embyInterfaces.LogManager().GetLogger( "Statistics2026 - OOD Analysis" ) ?? null;
             embyInterfaces._logger = logger;
 
-            logger?.Info( $"Starting OOD Analysis" );
+            logger?.Info( $"Starting OOD Analysis - Reasons: {string.Join( ", ", reasons )}" );
 
-            List<string> reasons = [];
             bool runFullAnalysis = false;
 
             EDBState dbState = Plugin.Instance!.CurrDBState();
@@ -652,7 +651,7 @@ namespace Statistics2026.Utilities
                 {
                     if( lastAnalysisAdded < latestItem.DateCreated )
                     {
-                        string msg = $"Last analysys was run before the latest item was added, running Missing Analysis";
+                        string msg = $"Last analysis was run before the latest item was added, running Missing Analysis";
                         logger?.Info( msg );
                         reasons.Add( reason );
                         reasons.Add( msg );
@@ -722,6 +721,8 @@ namespace Statistics2026.Utilities
                     runMissingAnalysis = true;
                 }
             }
+
+            logger?.Info( $" OOD Analysis Results -: Run Full Analysis: {runFullAnalysis} Run Missing Analysis: {runMissingAnalysis}" );
 
             return (runFullAnalysis, runMissingAnalysis, reasons);
         }
