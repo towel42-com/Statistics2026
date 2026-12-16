@@ -4,7 +4,7 @@
 #endif
 
 global using AddStreamingProvidersInfo = (
-    System.Collections.Generic.Dictionary<string, System.Collections.Generic.HashSet<int>> allProviders,
+    System.Collections.Generic.Dictionary<string, System.Collections.Generic.Dictionary<int, string>> allProviders,
     System.Collections.Generic.List<Statistics2026.Utilities.SQLCmdDef> addProviderCmds
     );
 using MediaBrowser.Common.Net;
@@ -15,7 +15,6 @@ using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Logging;
 using MediaBrowser.Model.Serialization;
 using ServiceStack;
-using ServiceStack.Text.Common;
 using Statistics2026.Secrets;
 using System.Collections.Concurrent;
 using System.Collections.Specialized;
@@ -327,6 +326,7 @@ namespace Statistics2026.Utilities
         {
             _ProviderCache.Clear();
         }
+
         public async Task<AddStreamingProvidersInfo> GetStreamingProvidersAsync( ILogger logger, BaseItem baseItem, string language = "en-US" )
         {
             if( baseItem == null )
@@ -433,7 +433,7 @@ namespace Statistics2026.Utilities
             if( providerResponse == null )
                 return new AddStreamingProvidersInfo();
 
-            (Dictionary<string, HashSet<int>> allProviders, List<SQLCmdDef> addProviderCmds) retVal = providerResponse.GetProvidersAndSqlForProviders();
+            (Dictionary<string, Dictionary<int, string>> allProviders, List<SQLCmdDef> addProviderCmds) retVal = await providerResponse.GetProvidersAndSqlForProvidersAsync( _embyInterfaces ).ConfigureAwait( false );
             return retVal;
         }
     }
@@ -460,18 +460,18 @@ namespace Statistics2026.Utilities
             Results = new Dictionary<string, TmdbStreamingProviderRegion>();
         }
 
-        public AddStreamingProvidersInfo GetProvidersAndSqlForProviders()
+        public async Task<AddStreamingProvidersInfo> GetProvidersAndSqlForProvidersAsync( EmbyInterfaces embyInterfaces )
         {
-            Dictionary<string, HashSet<int>> currServiceMap = [];
+            Dictionary<string, Dictionary<int, string>> currServiceMap = [];
             List<SQLCmdDef> cmds = [];
 
             foreach( KeyValuePair<string, TmdbStreamingProviderRegion> regionKeyValuePair in Results )
             {
                 if( regionKeyValuePair.Value != null )
                 {
-                    string key = regionKeyValuePair.Key;
-                    (HashSet<int> providerIds, List<SQLCmdDef> sqlCmds) value = regionKeyValuePair.Value.GetProvidersAndSqlForProviders();
-                    currServiceMap.Add( key, value.providerIds );
+                    string countryCode = regionKeyValuePair.Key;
+                    (Dictionary<int, string> providerIds, List<SQLCmdDef> sqlCmds) value = await regionKeyValuePair.Value.GetProvidersAndSqlForProvidersAsync( embyInterfaces, countryCode ).ConfigureAwait( false );
+                    currServiceMap.Add( countryCode, value.providerIds );
                     cmds.AddRange( value.sqlCmds );
                 }
             }
@@ -537,11 +537,29 @@ namespace Statistics2026.Utilities
         }
 
 
-        public (HashSet<int> providerIds, List<SQLCmdDef> sqlCmds) GetProvidersAndSqlForProviders()
+        public async Task<(Dictionary<int, string> providerIds, List<SQLCmdDef> sqlCmds)> GetProvidersAndSqlForProvidersAsync( EmbyInterfaces embyInterfaces, string countryCode )
         {
             UpdateProviderTypes();
-            HashSet<int> providerIds = [];
+            Dictionary<int, string> providerIds = [];
             List<SQLCmdDef> sqlCmds = [];
+
+
+            //Dictionary<string, Dictionary<int, string>> newAllProviders = new();
+            //foreach( KeyValuePair<string, Dictionary<int, string>> item in retVal.allProviders )
+            //{
+            //    Dictionary<int, string> newMap = new();
+            //    foreach( int id in item.Value.Keys )
+            //    {
+            //        if( shortNames.TryGetValue( id, out string shortName ) )
+            //        {
+            //            newMap[ id ] = shortName;
+            //        }
+            //    }
+            //    newAllProviders[ item.Key ] = newMap;
+            //}
+
+
+            Dictionary<int, string> shortNames = await JustWatchProviderHelper.GetProviderShortNamesAsync( embyInterfaces, countryCode ).ConfigureAwait( false );
 
             List<TmdbStreamingProvider> allProviders = GetAllProviders();
             foreach( TmdbStreamingProvider tmdbProvider in allProviders )
@@ -549,7 +567,11 @@ namespace Statistics2026.Utilities
                 (int providerId, List<SQLCmdDef> sqlCmds) current = tmdbProvider.GetProvidersAndSqlForProviders();
                 if( current.providerId != -1 )
                 {
-                    providerIds.Add( current.providerId );
+                    if( shortNames.TryGetValue( current.providerId, out string shortName ) )
+                    {
+                        providerIds[ current.providerId ] = shortName;
+                    }
+
                 }
                 if( current.sqlCmds != null && current.sqlCmds.Count() > 0 )
                 {
@@ -619,13 +641,13 @@ namespace Statistics2026.Utilities
             return UrlTemplate.Replace( "{searchInfo}", encodedTitle ).Replace( "{isoCode}", isoCode );
         }
 
-        public (string imageUrl, string itemText) ImageUrl( bool showImage=true )
+        public (string imageUrl, string itemText) ImageUrl( bool showImage = true )
         {
-            (string imageUrl, string itemText, string itemUrl) retVal = HelperFuncs.GetTMDBLink( LogoPath, ProviderName, showImage:showImage );
+            (string imageUrl, string itemText, string itemUrl) retVal = HelperFuncs.GetTMDBLink( LogoPath, ProviderName, showImage: showImage );
             return (retVal.imageUrl, retVal.itemText);
         }
 
-        public (string imageUrl, string itemText, string itemUrl) ImageUrl( string targetUrl, string targetHtml, string posterSize = "w300", string? imageHeight = "105px", string? imageWidth = null, bool showImage=true ) //html uses <TARGET_URL> and <TARGET_TEXT> as placeholders
+        public (string imageUrl, string itemText, string itemUrl) ImageUrl( string targetUrl, string targetHtml, string posterSize = "w300", string? imageHeight = "105px", string? imageWidth = null, bool showImage = true ) //html uses <TARGET_URL> and <TARGET_TEXT> as placeholders
         {
             return HelperFuncs.GetTMDBLink( LogoPath, ProviderName, (targetUrl, targetHtml), posterSize, imageHeight, imageWidth, showImage );
         }

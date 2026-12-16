@@ -40,6 +40,7 @@ namespace Statistics2026.Data
             int completedCount = 0;
 
             TmdbStreamingProvider.ClearCache();
+            JustWatchProviderHelper.ClearCache();
 
             SetProgress( 0 );
             var existing = new ConcurrentDictionary<string, bool>();
@@ -122,7 +123,7 @@ namespace Statistics2026.Data
                 if( streamingProviders == null )
                     return [];
 
-                Dictionary<string, HashSet<int>> allProviders = streamingProviders?.allProviders ?? [];
+                Dictionary<string, Dictionary<int,string>> allProviders = streamingProviders?.allProviders ?? [];
                 retVal.AddRange( streamingProviders?.addProviderCmds ?? [] );
 
                 string allProvidersJSON = JsonSerializer.Serialize( allProviders );
