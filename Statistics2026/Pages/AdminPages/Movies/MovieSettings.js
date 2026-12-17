@@ -100,7 +100,7 @@
             );
             view.querySelector("#showSearchTheMovieDBHelp").addEventListener("click",
                 function () {
-                    Helpers.showInfo("Search The Movie DB", "Enable searching for the media on The MovieDB");
+                    Helpers.showInfo("Search The Movie DB", "Enable searching for the media on The Movie DB");
                 });
 
             view.querySelector("#showFilteredMissingSummaries").addEventListener("click",

@@ -191,7 +191,7 @@ namespace Statistics2026.Configuration
     public class TVSettings : IEquatable<TVSettings>
     {
         public int numDaysFutureForMissing { get; set; } = 0;
-        public bool showSearchTheMovieDB { get; set; } = true;
+        public bool showSearchTheTVDB { get; set; } = true;
         public List<string> searchLocations { get; set; } = [];
         public bool showFilteredMissingSummaries { get; set; } = true;
         public bool reportOnMissingSpecials { get; set; } = false;
@@ -228,7 +228,7 @@ namespace Statistics2026.Configuration
                      && searchLocations.SequenceEqual( other.searchLocations ) );
 
             return AnalysisEquals( other )
-                && showSearchTheMovieDB == other.showSearchTheMovieDB
+                && showSearchTheTVDB == other.showSearchTheTVDB
                 && searchLocationsEqual
                 && showFilteredMissingSummaries == other.showFilteredMissingSummaries
                 && alwaysShowJustWatch == other.alwaysShowJustWatch
@@ -255,7 +255,7 @@ namespace Statistics2026.Configuration
             int hash = 17;
 
             hash = ( hash * 23 ) + numDaysFutureForMissing.GetHashCode();
-            hash = ( hash * 23 ) + showSearchTheMovieDB.GetHashCode();
+            hash = ( hash * 23 ) + showSearchTheTVDB.GetHashCode();
 
             if( searchLocations is not null )
             {
@@ -283,7 +283,7 @@ namespace Statistics2026.Configuration
         public void CopyData( TVSettings dataSource )
         {
             numDaysFutureForMissing = dataSource.numDaysFutureForMissing;
-            showSearchTheMovieDB = dataSource.showSearchTheMovieDB;
+            showSearchTheTVDB = dataSource.showSearchTheTVDB;
 
             searchLocations = [];
             if( dataSource.searchLocations != null )
@@ -419,20 +419,22 @@ namespace Statistics2026.Configuration
             return retVal;
         }
 
-        public async static Task<bool> ShowSearchTheMovieDBAsync( this IDataForConfig target, User? user, EReportType reportType )
+        public async static Task<bool> ShowSearchTheMovieDBAsync( this IDataForConfig target, User? user )
         {
             if( user != null )
             {
                 target = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
             }
-            switch( reportType )
+            return target.movieSettings.showSearchTheMovieDB;
+        }
+
+        public async static Task<bool> ShowSearchTheTVDBAsync( this IDataForConfig target, User? user )
+        {
+            if( user != null )
             {
-                case EReportType.eTVReport:
-                    return target.tvSettings.showSearchTheMovieDB;
-                case EReportType.eMovieReport:
-                    return target.movieSettings.showSearchTheMovieDB;
+                target = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
             }
-            return true;
+            return target.tvSettings.showSearchTheTVDB;
         }
 
         public async static Task<bool> AlwaysShowJustWatchAsync( this IDataForConfig target, User? user, EReportType reportType )
@@ -551,7 +553,7 @@ namespace Statistics2026.Configuration
             switch( reportType )
             {
                 case EReportType.eTVReport:
-                    retVal = target.tvSettings.showSearchTheMovieDB;
+                    retVal = target.tvSettings.showSearchTheTVDB;
                     break;
                 case EReportType.eMovieReport:
                     retVal = target.movieSettings.showSearchTheMovieDB;

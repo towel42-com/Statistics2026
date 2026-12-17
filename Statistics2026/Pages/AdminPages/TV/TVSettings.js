@@ -90,7 +90,7 @@
             Helpers.getUserPluginConfig().then(
                 function (config) {
                     view.querySelector("#numDaysFutureForMissing").value = config.tvSettings.numDaysFutureForMissing;
-                    view.querySelector("#showSearchTheMovieDB").checked = config.tvSettings.showSearchTheMovieDB;
+                    view.querySelector("#showSearchTheTVDB").checked = config.tvSettings.showSearchTheTVDB;
 
                     view.querySelector("#showFilteredMissingSummaries").checked = config.tvSettings.showFilteredMissingSummaries;
                     view.querySelector("#reportOnMissingSpecials").checked = config.tvSettings.reportOnMissingSpecials;
@@ -182,17 +182,17 @@
                     Helpers.showInfo("Number of Days in the Future to list Upcoming Videos", "How many days in the future should upcoming episodes and movies be searched for (limited by published schedules).");
                 });
 
-            view.querySelector("#showSearchTheMovieDB").addEventListener("click",
+            view.querySelector("#showSearchTheTVDB").addEventListener("click",
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        config.tvSettings.showSearchTheMovieDB = view.querySelector("#showSearchTheMovieDB").checked;
+                        config.tvSettings.showSearchTheTVDB = view.querySelector("#showSearchTheTVDB").checked;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
-            view.querySelector("#showSearchTheMovieDBHelp").addEventListener("click",
+            view.querySelector("#showSearchTheTVDBHelp").addEventListener("click",
                 function () {
-                    Helpers.showInfo("Search The Movie DB", "Enable searching for the media on The MovieDB");
+                    Helpers.showInfo("Search The TV DB", "Enable searching for the media on The TV DB");
                 });
 
             view.querySelector("#showFilteredMissingSummaries").addEventListener("click",
