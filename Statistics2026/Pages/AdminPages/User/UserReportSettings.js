@@ -16,10 +16,14 @@
         }
 
         function loadPage(view, params) {
-            Helpers.getUserPluginConfig().then(
+            ApiClient.getPluginConfiguration(Helpers.pluginId).then(
                 function (config) {
                     view.querySelector("#excludeAdmin").checked = config.reportSettings.excludeAdmin;
                     view.querySelector("#hasConnectUserID").checked = config.reportSettings.hasConnectUserID;
+                });
+
+            Helpers.getUserPluginConfig().then(
+                function (config) {
                     view.querySelector("#showImages").checked = config.reportSettings.showImages;
 
                     view.querySelector("#numFavoriteYears").value = config.reportSettings.numFavoriteYears;
@@ -49,10 +53,11 @@
 
             view.querySelector("#excludeAdmin").addEventListener("click",
                 function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
-                        config.reportSettings.excludeAdmin = view.querySelector("#excludeAdmin").checked;
-                        Helpers.updateUserPluginConfiguration(config);
-                    });
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(
+                        function (config) {
+                            config.reportSettings.excludeAdmin = view.querySelector("#excludeAdmin").checked;
+                            ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        });
                 }
             );
             view.querySelector("#excludeAdminHelp").addEventListener("click",
@@ -62,10 +67,11 @@
 
             view.querySelector("#hasConnectUserID").addEventListener("click",
                 function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
-                        config.reportSettings.hasConnectUserID = view.querySelector("#hasConnectUserID").checked;
-                        Helpers.updateUserPluginConfiguration(config);
-                    });
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(
+                        function (config) {
+                            config.reportSettings.hasConnectUserID = view.querySelector("#hasConnectUserID").checked;
+                            ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        });
                 }
             );
             view.querySelector("#hasConnectUserIDHelp").addEventListener("click",
