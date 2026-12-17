@@ -72,44 +72,45 @@ namespace Statistics2026.ScheduledTasks
 
         async Task IScheduledTask.Execute( CancellationToken cancellationToken, IProgress<double> progress )
         {
-            HelperFuncs.MemoryUsage memoryReport = await HelperFuncs.RunAndReportMemoryAsync( true, async () =>
-            {
-                if( TaskDef.IsStatistics2026TaskRunning( _embyInterfaces, GetType(), true ) )
+            MemoryUsage memoryReport = await MemoryUsage.RunAndReportMemoryAsync(
+                async () =>
                 {
-                    throw new Exception( "Statistics 2026 task is running" );
-                }
-
-                string taskName = "Analyze Streaming Providers";
-                _embyInterfaces.Logger().Info( $"Starting Statistics 2026 {taskName} task" );
-
-                Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( _embyInterfaces, null, GetType().Name ).ConfigureAwait( false );
-                await using( db.ConfigureAwait( false ) )
-                {
-                    await db.InitializeAsync( this, cancellationToken, progress ).ConfigureAwait( false );
-                    await db.ClearLastUpdatedAsync( Statistics2026DB.EAction.StreamingProviders ).ConfigureAwait( false );
-
-                    long runtimeMS = 0;
-                    using( var timer = new AutoTimer( $"Find all Media Providers", _embyInterfaces.Logger() ) )
+                    if( TaskDef.IsStatistics2026TaskRunning( _embyInterfaces, GetType(), true ) )
                     {
-                        try
-                        {
-                            await db.AddAllMediaProvidersTaskImplAsync().ConfigureAwait( false );
-                            runtimeMS = timer.ElapsedMilliseconds();
-                        }
-                        catch( Exception ex )
-                        {
-                            _embyInterfaces.Logger().ErrorException( $"Problem running '{( (IScheduledTask)this ).Name}", ex );
-                        }
+                        throw new Exception( "Statistics 2026 task is running" );
                     }
 
-                    cancellationToken.ThrowIfCancellationRequested();
+                    string taskName = "Analyze Streaming Providers";
+                    _embyInterfaces.Logger().Info( $"Starting Statistics 2026 {taskName} task" );
 
-                    HelperFuncs.RunTimeSummary( runtimeMS, taskName, _embyInterfaces );
-                    await db.SetLastUpdatedAsync( Statistics2026DB.EAction.StreamingProviders, ReasonsForExecute, runtimeMS ).ConfigureAwait( false );
+                    Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( _embyInterfaces, null, GetType().Name ).ConfigureAwait( false );
+                    await using( db.ConfigureAwait( false ) )
+                    {
+                        await db.InitializeAsync( this, cancellationToken, progress ).ConfigureAwait( false );
+                        await db.ClearLastUpdatedAsync( Statistics2026DB.EAction.StreamingProviders ).ConfigureAwait( false );
 
-                    db.ResetCancellationToken();
-                }
-            } ).ConfigureAwait( false );
+                        long runtimeMS = 0;
+                        using( var timer = new AutoTimer( $"Find all Media Providers", _embyInterfaces.Logger() ) )
+                        {
+                            try
+                            {
+                                await db.AddAllMediaProvidersTaskImplAsync().ConfigureAwait( false );
+                                runtimeMS = timer.ElapsedMilliseconds();
+                            }
+                            catch( Exception ex )
+                            {
+                                _embyInterfaces.Logger().ErrorException( $"Problem running '{( (IScheduledTask)this ).Name}", ex );
+                            }
+                        }
+
+                        cancellationToken.ThrowIfCancellationRequested();
+
+                        HelperFuncs.RunTimeSummary( runtimeMS, taskName, _embyInterfaces );
+                        await db.SetLastUpdatedAsync( Statistics2026DB.EAction.StreamingProviders, ReasonsForExecute, runtimeMS ).ConfigureAwait( false );
+
+                        db.ResetCancellationToken();
+                    }
+                } ).ConfigureAwait( false );
             memoryReport.Report( _embyInterfaces.Logger(), GetType().Name, LogSeverity.Info );
         }
 

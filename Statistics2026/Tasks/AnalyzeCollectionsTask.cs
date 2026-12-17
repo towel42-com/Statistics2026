@@ -78,43 +78,44 @@ namespace Statistics2026.ScheduledTasks
 
         async Task IScheduledTask.Execute( CancellationToken cancellationToken, IProgress<double> progress )
         {
-            HelperFuncs.MemoryUsage memoryReport = await HelperFuncs.RunAndReportMemoryAsync( true, async () =>
-            {
-                if( TaskDef.IsStatistics2026TaskRunning( _embyInterfaces, GetType(), true ) )
+            MemoryUsage memoryReport = await MemoryUsage.RunAndReportMemoryAsync(
+                async () =>
                 {
-                    throw new Exception( "Statistics 2026 task is running" );
-                }
-
-                string taskName = "Analyze Collections";
-                _embyInterfaces.Logger().Info( $"Starting Statistics 2026 {taskName} task" );
-                Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( _embyInterfaces, null, GetType().Name ).ConfigureAwait( false );
-                await using( db.ConfigureAwait( false ) )
-                {
-                    await db.InitializeAsync( this, cancellationToken, progress ).ConfigureAwait( false );
-                    await db.ClearLastUpdatedAsync( Statistics2026DB.EAction.CollectionsAnalysis ).ConfigureAwait( false );
-
-                    long runtimeMS = 0;
-                    using( var timer = new AutoTimer( $"Adding Collections", _embyInterfaces.Logger() ) )
+                    if( TaskDef.IsStatistics2026TaskRunning( _embyInterfaces, GetType(), true ) )
                     {
-                        try
-                        {
-                            await db.AddAllCollectionsTaskImplAsync().ConfigureAwait( false );
-                            runtimeMS = timer.ElapsedMilliseconds();
-                        }
-                        catch( Exception ex )
-                        {
-                            _embyInterfaces.Logger().ErrorException( $"Problem running '{( (IScheduledTask)this ).Name}", ex );
-                        }
+                        throw new Exception( "Statistics 2026 task is running" );
                     }
 
-                    cancellationToken.ThrowIfCancellationRequested();
+                    string taskName = "Analyze Collections";
+                    _embyInterfaces.Logger().Info( $"Starting Statistics 2026 {taskName} task" );
+                    Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( _embyInterfaces, null, GetType().Name ).ConfigureAwait( false );
+                    await using( db.ConfigureAwait( false ) )
+                    {
+                        await db.InitializeAsync( this, cancellationToken, progress ).ConfigureAwait( false );
+                        await db.ClearLastUpdatedAsync( Statistics2026DB.EAction.CollectionsAnalysis ).ConfigureAwait( false );
 
-                    HelperFuncs.RunTimeSummary( runtimeMS, taskName, _embyInterfaces );
-                    await db.SetLastUpdatedAsync( Statistics2026DB.EAction.CollectionsAnalysis, ReasonsForExecute, runtimeMS ).ConfigureAwait( false );
+                        long runtimeMS = 0;
+                        using( var timer = new AutoTimer( $"Adding Collections", _embyInterfaces.Logger() ) )
+                        {
+                            try
+                            {
+                                await db.AddAllCollectionsTaskImplAsync().ConfigureAwait( false );
+                                runtimeMS = timer.ElapsedMilliseconds();
+                            }
+                            catch( Exception ex )
+                            {
+                                _embyInterfaces.Logger().ErrorException( $"Problem running '{( (IScheduledTask)this ).Name}", ex );
+                            }
+                        }
 
-                    db.ResetCancellationToken();
-                }
-            } ).ConfigureAwait( false );
+                        cancellationToken.ThrowIfCancellationRequested();
+
+                        HelperFuncs.RunTimeSummary( runtimeMS, taskName, _embyInterfaces );
+                        await db.SetLastUpdatedAsync( Statistics2026DB.EAction.CollectionsAnalysis, ReasonsForExecute, runtimeMS ).ConfigureAwait( false );
+
+                        db.ResetCancellationToken();
+                    }
+                } ).ConfigureAwait( false );
             memoryReport.Report( _embyInterfaces.Logger(), GetType().Name, LogSeverity.Info );
         }
 

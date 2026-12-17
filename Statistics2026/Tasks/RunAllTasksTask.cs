@@ -113,81 +113,82 @@ namespace Statistics2026.ScheduledTasks
                 StopAllTasks();
             } ) )
             {
-                HelperFuncs.MemoryUsage memoryReport = await HelperFuncs.RunAndReportMemoryAsync( true, async () =>
-            {
-                if( TaskDef.IsStatistics2026TaskRunning( _embyInterfaces, GetType(), false ) )
-                {
-                    _embyInterfaces?.Logger().Info( "Analysis is currently running" );
-                    return;
-                }
-                if( PluginConfiguration == null )
-                    throw new ArgumentNullException( nameof( PluginConfiguration ) );
-
-                Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( _embyInterfaces, null, GetType().Name ).ConfigureAwait( false );
-                await using( db.ConfigureAwait( false ) )
-                {
-                    await db.InitializeAsync( this, cancellationToken, progress, PluginConfiguration.systemSettings.resetPlayCount ).ConfigureAwait( false );
-                    cancellationToken.ThrowIfCancellationRequested();
-
-                    string taskName = "Analyze All";
-                    _embyInterfaces.Logger().Info( $"Starting Statistics 2026 {taskName} task" );
-
-                    await db.ClearLastUpdatedAsync( Statistics2026DB.EAction.System ).ConfigureAwait( false );
-
-                    var overAllTimer = new AutoTimer( $"Adding All Data", _embyInterfaces.Logger(), false );
-                    List<TaskDef>? tasks = TaskDef.GetKnownTasks( ETaskGroups.eAllButRunAll );
-
-                    for( int ii = 0; ii < tasks?.Count; ii++ )
+                MemoryUsage memoryReport = await MemoryUsage.RunAndReportMemoryAsync(
+                    async () =>
                     {
-                        progress.Report( 100.0 * ii / ( 1.0 * tasks.Count ) );
-                        TaskDef task = tasks[ ii ];
-                        if( task != null )
+                        if( TaskDef.IsStatistics2026TaskRunning( _embyInterfaces, GetType(), false ) )
                         {
-                            task.Result = await TaskDef.ExecuteSubTaskAsync( _embyInterfaces, task, ReasonsForExecute, cancellationToken, true ).ConfigureAwait( false );
-                            tasks[ ii ] = task;
+                            _embyInterfaces?.Logger().Info( "Analysis is currently running" );
+                            return;
                         }
-                    }
+                        if( PluginConfiguration == null )
+                            throw new ArgumentNullException( nameof( PluginConfiguration ) );
 
-                    long overall = overAllTimer.ElapsedMilliseconds();
-                    await db.SetLastUpdatedAsync( Statistics2026DB.EAction.System, ReasonsForExecute, overall ).ConfigureAwait( false );
-                    await EmbyHelperFuncs.UpdateLastAddedAsync( _embyInterfaces, ReasonsForExecute, db ).ConfigureAwait( false );
-
-                    overAllTimer.Dispose();
-                    _embyInterfaces.Logger().Info( $"=======================================" );
-                    _embyInterfaces.Logger().Info( $"Time to Analyze: {overall} ms" );
-                    if( tasks != null )
-                    {
-                        int maxLen = 0;
-                        foreach( TaskDef task in tasks )
+                        Statistics2026DB db = await Statistics2026DB.GetInstanceAsync( _embyInterfaces, null, GetType().Name ).ConfigureAwait( false );
+                        await using( db.ConfigureAwait( false ) )
                         {
-                            if( task == null )
-                                continue;
+                            await db.InitializeAsync( this, cancellationToken, progress, PluginConfiguration.systemSettings.resetPlayCount ).ConfigureAwait( false );
+                            cancellationToken.ThrowIfCancellationRequested();
 
-                            if( task.Description.Length > maxLen )
-                                maxLen = task.Description.Length;
+                            string taskName = "Analyze All";
+                            _embyInterfaces.Logger().Info( $"Starting Statistics 2026 {taskName} task" );
+
+                            await db.ClearLastUpdatedAsync( Statistics2026DB.EAction.System ).ConfigureAwait( false );
+
+                            var overAllTimer = new AutoTimer( $"Adding All Data", _embyInterfaces.Logger(), false );
+                            List<TaskDef>? tasks = TaskDef.GetKnownTasks( ETaskGroups.eAllButRunAll );
+
+                            for( int ii = 0; ii < tasks?.Count; ii++ )
+                            {
+                                progress.Report( 100.0 * ii / ( 1.0 * tasks.Count ) );
+                                TaskDef task = tasks[ ii ];
+                                if( task != null )
+                                {
+                                    task.Result = await TaskDef.ExecuteSubTaskAsync( _embyInterfaces, task, ReasonsForExecute, cancellationToken, true ).ConfigureAwait( false );
+                                    tasks[ ii ] = task;
+                                }
+                            }
+
+                            long overall = overAllTimer.ElapsedMilliseconds();
+                            await db.SetLastUpdatedAsync( Statistics2026DB.EAction.System, ReasonsForExecute, overall ).ConfigureAwait( false );
+                            await EmbyHelperFuncs.UpdateLastAddedAsync( _embyInterfaces, ReasonsForExecute, db ).ConfigureAwait( false );
+
+                            overAllTimer.Dispose();
+                            _embyInterfaces.Logger().Info( $"=======================================" );
+                            _embyInterfaces.Logger().Info( $"Time to Analyze: {overall} ms" );
+                            if( tasks != null )
+                            {
+                                int maxLen = 0;
+                                foreach( TaskDef task in tasks )
+                                {
+                                    if( task == null )
+                                        continue;
+
+                                    if( task.Description.Length > maxLen )
+                                        maxLen = task.Description.Length;
+                                }
+
+                                foreach( TaskDef task in tasks )
+                                {
+                                    if( task == null )
+                                        continue;
+                                    _embyInterfaces.Logger().Info( $"{task.Description.PadLeft( maxLen )}: {task.RunTimeMS} ms" );
+                                }
+                            }
+
+                            _embyInterfaces.Logger().Info( $"=======================================" );
+                            _embyInterfaces.Logger().Info( $"Finished Statistics 2026 {taskName} task" );
+
+                            Plugin.Instance?.AddDBState( EDBState.eFullyInitialized );
+                            Plugin.Instance?.SaveConfiguration();
+                            db.ResetCancellationToken();
+
+                            GetItemImageUrl.ClearCache();
+                            HelperFuncs.ClearCache();
+                            MediaInfo.ClearCache();
+                            TmdbInterface.ClearCache();
                         }
-
-                        foreach( TaskDef task in tasks )
-                        {
-                            if( task == null )
-                                continue;
-                            _embyInterfaces.Logger().Info( $"{task.Description.PadLeft( maxLen )}: {task.RunTimeMS} ms" );
-                        }
-                    }
-
-                    _embyInterfaces.Logger().Info( $"=======================================" );
-                    _embyInterfaces.Logger().Info( $"Finished Statistics 2026 {taskName} task" );
-
-                    Plugin.Instance?.AddDBState( EDBState.eFullyInitialized );
-                    Plugin.Instance?.SaveConfiguration();
-                    db.ResetCancellationToken();
-
-                    GetItemImageUrl.ClearCache();
-                    HelperFuncs.ClearCache();
-                    MediaInfo.ClearCache();
-                    TmdbInterface.ClearCache();
-                }
-            } ).ConfigureAwait( false );
+                    } ).ConfigureAwait( false );
                 memoryReport.Report( _embyInterfaces.Logger(), GetType().Name, LogSeverity.Info );
             }
         }

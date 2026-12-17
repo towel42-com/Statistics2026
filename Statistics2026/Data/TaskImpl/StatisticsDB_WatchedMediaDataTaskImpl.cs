@@ -44,8 +44,7 @@ namespace Statistics2026.Data
                         if( user == null )
                             return;
 
-                        HelperFuncs.MemoryUsage memoryReport = await HelperFuncs.RunAndReportMemoryAsync(
-                            ConfigManager().CommonConfiguration?.EnableDebugLevelLogging ?? false,
+                        MemoryUsage memoryReport = await MemoryUsage.RunAndReportMemoryAsync(
                             async () =>
                             {
                                 long runTimeMS = 0;
