@@ -147,14 +147,13 @@ namespace Statistics2026.Responses
             string searchUrl = searchLink;
             if( !searchUrl.EndsWith( "=" ) )
                 searchUrl += "?q=";
-            searchUrl += searchKey;
 
             if( !subKey.IsEmpty() )
-                searchUrl += $" {subKey}";
+                searchKey += $" {subKey}";
+
+            searchUrl += Uri.EscapeDataString( searchKey );
 
             string sortBy = searchKey;
-            if( !subKey.IsEmpty() )
-                sortBy += $" - {subKey}";
 
             if( searchLocationName.IsEmpty() )
             {

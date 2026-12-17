@@ -1,4 +1,7 @@
-﻿using MediaBrowser.Controller.Entities;
+﻿#if DEBUG
+//#define DEBUG_PLUGIN
+#endif
+using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Model.Entities;
 using ServiceStack;
@@ -173,7 +176,13 @@ namespace Statistics2026.Data
 
                     Episode? embyEpisode = ( embySeason != null ) ? EmbyHelperFuncs.GetEpisodeFromTmdbId( LibraryManager(), embySeason, episodeTmdbId, tmdbEpisode.EpisodeNumber ) : null;
 
-                    if( embyEpisode == null )
+                    bool isMissing = embyEpisode == null;
+#if DEBUG_PLUGIN
+                    if( series.Name.Contains( '&' ) )
+                        isMissing = true;
+#endif
+
+                    if( isMissing )
                     {
                         Logger().Info( $"             {series.Name} - {episodeIdent} is missing - Series ID: {series.Id.ToString()} - {episodeAirDate}" );
 

@@ -1,5 +1,6 @@
 ﻿using MediaBrowser.Common.Net;
 using MediaBrowser.Model.Serialization;
+using ServiceStack;
 using Statistics2026.Utilities;
 using System;
 using System.Collections.Concurrent;
@@ -67,7 +68,7 @@ public class JustWatchInterface
         {
             // just watch
             case 0:
-                return BuildJustWatchFallbackUrl( country, primName.Trim() );
+                return BuildJustWatchFallbackUrl( country, Uri.EscapeDataString( searchTerm.Replace( ' ', '+' ) ) );
 
             // Netflix (8 = Netflix, 1796 = Netflix basic with Ads)
             case 8:
