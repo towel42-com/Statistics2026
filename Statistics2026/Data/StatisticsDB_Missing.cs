@@ -295,7 +295,18 @@ namespace Statistics2026.Data
             }
 
             whereClauses.Add( "SeriesFilterList.UserId=@UserId" );
-            filterParams.Add( ("@UserId", user?.Id.ToString() ?? "<DEFAULT>") );
+
+            User? userForFilters = user;
+            if(  user == null )
+                userForFilters = null;
+            else
+            {
+                UserConfig? config = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
+                if( config != null && config.reportSettings.useServerSeriesFilterDefaults )
+                    userForFilters = null;
+            }
+
+            filterParams.Add( ("@UserId", userForFilters?.Id.ToString() ?? "<DEFAULT>") );
 
             string fromAndJoin =
                 " FROM SeriesFilterList" +

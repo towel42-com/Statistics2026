@@ -104,14 +104,14 @@ define([
 
                 if (!seriesFilterWidget) {
                     seriesFilterWidget = new SeriesFilter(view, '#seriesFilter', {
-                        allowSystemDefaultsOption: false
+                        isGlobalFilter: false
                     });
                 }
                 seriesFilterWidget.load();
 
                 if (!collectionFilterWidget) {
                     collectionFilterWidget = new CollectionFilter(view, '#collectionFilter', {
-                        allowSystemDefaultsOption: false
+                        isGlobalFilter: false
                     });
                 }
                 collectionFilterWidget.load();

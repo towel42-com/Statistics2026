@@ -176,10 +176,11 @@ define([
                 onSystemDefaultsChanged(this.useSystemDefaults);
             }
 
-            Helpers.getUserPluginConfig().then((config) => {
+            Helpers.getUserPluginConfig().then(async (config) => {
                 config.reportSettings = config.reportSettings || {};
                 config.reportSettings.useServerSeriesFilterDefaults = this.useSystemDefaults;
-                return Helpers.updateUserPluginConfiguration(config);
+                await Helpers.updateUserPluginConfiguration(config);
+                this.load();
             }).then(() => {
                 toast('Settings saved');
             }).catch((error) => {
