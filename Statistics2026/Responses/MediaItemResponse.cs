@@ -1,7 +1,6 @@
 ﻿using MediaBrowser.Controller.Entities;
 using ServiceStack;
 using ServiceStack.Text;
-using SQLitePCL;
 using SQLitePCL.pretty;
 using Statistics2026.Configuration;
 using Statistics2026.Data;
@@ -142,37 +141,165 @@ namespace Statistics2026.Responses
             return retVal;
         }
 
-        private static SortByText getSearchData( string searchLink, string searchLocationName, string searchKey, string subKey )
+
+        private struct SearchData
         {
-            string searchUrl = searchLink;
-            if( !searchUrl.EndsWith( "=" ) )
-                searchUrl += "?q=";
+            public SearchData() { }
+            public string Name { get; set; } = string.Empty;
+            public int Season { get; set; } = 0;
+            public int Episode { get; set; } = 0;
+            public int Year { get; set; } = 0;
+        };
 
-            if( !subKey.IsEmpty() )
-                searchKey += $" {subKey}";
+        private class SearchInfo
+        {
+            public string DisplayName { get; set; } = string.Empty;
+            public string Url { get; set; } = string.Empty;
+            public string PlainTextSearchKey { get; set; } = string.Empty;
 
-            searchUrl += Uri.EscapeDataString( searchKey );
-
-            string sortBy = searchKey;
-
-            if( searchLocationName.IsEmpty() )
+            public SearchInfo( string? input, SearchData searchData, string? encodeSpaces = null )
             {
-                if( !string.IsNullOrWhiteSpace( searchLink ) )
+                if( input is null || string.IsNullOrWhiteSpace( input ) )
+                {
+                    throw new Exception( "Invalid input" );
+                }
+
+                Url = input.Trim();
+                int openBracket = Url.LastIndexOf( '<' );
+                int closeBracket = Url.LastIndexOf( '>' );
+
+                // Check if there is a "<...>" section at the end
+                if( openBracket >= 0 && ( closeBracket == -1 || ( closeBracket > openBracket ) ) )
+                {
+                    DisplayName = Url.Substring( 0, openBracket ).Trim();
+
+                    if( closeBracket == -1 )
+                    {
+                        Url = Url.Substring( openBracket + 1 ).Trim();
+                    }
+                    else
+                    {
+                        Url = Url.Substring( openBracket + 1, closeBracket - openBracket - 1 ).Trim();
+                    }
+
+                    // Strip matching surrounding double quotes if present (e.g. "Doe, John" -> Doe, John)
+                    if( DisplayName.Length >= 2 && DisplayName.StartsWith( "\"" ) && DisplayName.EndsWith( "\"" ) )
+                    {
+                        DisplayName = DisplayName.Substring( 1, DisplayName.Length - 2 ).Trim();
+                    }
+                }
+
+                if( Url.IsEmpty() )
+                {
+                    throw new Exception( "Invalid input" );
+                }
+
+                if( DisplayName.IsEmpty() )
                 {
                     try
                     {
-                        var uri = new System.Uri( searchLink );
-                        searchLocationName = uri.Host;
+                        var uri = new System.Uri( Url );
+                        DisplayName = uri.Host.Trim();
                     }
                     catch
                     {
-                        return new SortByText();
+                        throw new Exception( "Invalid Input" );
                     }
+                }
+
+
+                string season = ( searchData.Season != 0 ) ? $"S{searchData.Season:D2}" : string.Empty;
+                string episode = ( searchData.Episode != 0 ) ? $"E{searchData.Episode:D2}" : string.Empty;
+                if( searchData.Year != 0 && searchData.Year < 100 )
+                    searchData.Year += 1900;
+                string year = ( searchData.Year != 0 ) ? $"{searchData.Year:D4}" : string.Empty;
+
+                string subKey = season;
+                if( !episode.IsEmpty() )
+                {
+                    subKey += episode;
+                }
+
+                string key = searchData.Name;
+                if( !subKey.IsEmpty() )
+                    key += $" {subKey}";
+                if( !year.IsEmpty() )
+                    key += $" {year}";
+                string encodedSearchName = ( encodeSpaces == null ) ? Uri.EscapeDataString( key ) : key.Replace( " ", encodeSpaces );
+                string encodedName = ( encodeSpaces == null ) ? Uri.EscapeDataString( searchData.Name ) : searchData.Name.Replace( " ", encodeSpaces );
+
+                Dictionary<string, (string, string)> validKeys = new Dictionary<string, (string, string)>()
+                                                {
+                                                    { "{key}", ( encodedSearchName, key ) },
+                                                    { "{name}", ( encodedName, searchData.Name ) },
+                                                    { "{series}", ( encodedName, searchData.Name ) },
+                                                    { "{movie}", ( encodedName, searchData.Name ) },
+                                                    { "{season}", ( season, season ) },
+                                                    { "{episode}", ( episode ,episode )},
+                                                    { "{year}", ( year, year ) }
+                                                };
+
+
+                bool foundKey = false;
+                foreach( string currKey in validKeys.Keys )
+                {
+                    foundKey = Url.Contains( currKey );
+                    if( foundKey )
+                        break;
+                }
+
+                if( !foundKey )
+                {
+                    if( !Url.EndsWith( "=" ) )
+                    {
+                        Url += "?q=";
+                    }
+                    Url += "{key}";
+                }
+
+                int firstCurly = Url.IndexOf( '{' );
+                if( firstCurly != -1 )
+                {
+                    PlainTextSearchKey = Url.Substring( firstCurly ).Trim();
+                }
+                else
+                    PlainTextSearchKey = "{key}";
+
+                foreach( KeyValuePair<string, (string encoded, string plainText)> kvp in validKeys )
+                {
+                    Url = Url.Replace( kvp.Key, kvp.Value.encoded );
+                    PlainTextSearchKey = PlainTextSearchKey.Replace( kvp.Key, kvp.Value.plainText );
                 }
             }
 
-            string displayText = $"{( string.IsNullOrWhiteSpace( searchLocationName ) ? "" : $"{searchLocationName} - " )}Click to Search for '{sortBy}'";
-            string searchLocation = $"<a is=\"emby-linkbutton\" href=\"{searchUrl}\" target=\"_blank\" rel=\"noopener noreferrer\" title=\"Search for {sortBy}\">{displayText}</a>";
+            public string DisplayText()
+            {
+                string retVal = $"{DisplayName} - Click to Search for '{PlainTextSearchKey}'";
+                return retVal;
+            }
+
+            public string SearchLinkHTML()
+            {
+                string retVal = $"<a is=\"emby-linkbutton\" href=\"{Url}\" target=\"_blank\" rel=\"noopener noreferrer\" title=\"Search for {PlainTextSearchKey}\">{DisplayText()}</a>";
+                return retVal;
+            }
+        }
+
+
+        private static SortByText getSearchData( string searchLink, SearchData searchData )
+        {
+            SearchInfo searchInfo;
+            try
+            {
+                searchInfo = new SearchInfo( searchLink, searchData );
+            }
+            catch
+            {
+                return new SortByText();
+            }
+
+            string sortBy = searchInfo.PlainTextSearchKey;
+            string searchLocation = searchInfo.SearchLinkHTML();
 
             var retVal = new SortByText()
             {
@@ -205,8 +332,7 @@ namespace Statistics2026.Responses
                 (retVal.ItemUrl, retVal.DisplayName.Text, tmp) = HelperFuncs.GetTMDBLink( tmdbPosterPath, retVal.DisplayName.Text );
             }
 
-            string searchKey = retVal.DisplayName.SortBy;
-            string subKey = string.Empty;
+            var searchData = new SearchData() { Name = retVal.DisplayName.SortBy, Season = seasonNum, Episode = episodeNum, Year = premiereDate?.Year ?? 0 };
             if( isEpisode )
             {
                 if( retVal.ParentName.SortBy.IsNullOrEmpty() )
@@ -214,19 +340,7 @@ namespace Statistics2026.Responses
                     return (null, col);
                 }
 
-                searchKey = retVal.ParentName.SortBy;
-                if( seasonNum != 0 )
-                    subKey += $"S{seasonNum:D2}";
-                if( episodeNum != 0 )
-                    subKey += $"E{episodeNum:D2}";
-            }
-            else
-            {
-                int premiereYear = premiereDate?.Year ?? 0;
-                if( premiereYear > 0 )
-                {
-                    subKey = $"{premiereYear}";
-                }
+                searchData.Name = retVal.ParentName.SortBy;
             }
 
             if( futureDate )
@@ -262,10 +376,20 @@ namespace Statistics2026.Responses
                     }
                 }
 
-                List<SortByText> searchData = [];
-                if( await Plugin.Instance!.Configuration.ShowSearchTheMovieDBAsync( user, isEpisode ? EReportType.eTVReport : EReportType.eMovieReport ).ConfigureAwait( false ) )
+                List<SortByText> searchResults = [];
+                if( isEpisode )
                 {
-                    searchData.Add( getSearchData( "https://www.themoviedb.org/search?query=", "The MovieDB", searchKey, string.Empty ) );
+                    if( await Plugin.Instance!.Configuration.ShowSearchTheTVDBAsync( user ).ConfigureAwait( false ) )
+                    {
+                        searchResults.Add( getSearchData( "TheTVDB.com<https://www.thetvdb.com/search?query={name}>", searchData ) );
+                    }
+                }
+                else
+                {
+                    if( await Plugin.Instance!.Configuration.ShowSearchTheMovieDBAsync( user ).ConfigureAwait( false ) )
+                    {
+                        searchResults.Add( getSearchData( "The Movie Database (TMDB)<https://www.themoviedb.org/search?query={key}>", searchData ) );
+                    }
                 }
 
                 if( await Plugin.Instance!.Configuration.HasCustomSearchesAsync( user, isEpisode ? EReportType.eTVReport : EReportType.eMovieReport ).ConfigureAwait( false ) )
@@ -276,22 +400,22 @@ namespace Statistics2026.Responses
                         {
                             continue;
                         }
-                        searchData.Add( getSearchData( curr, string.Empty, searchKey, subKey ) );
+                        searchResults.Add( getSearchData( curr, searchData ) );
                     }
                 }
 
                 retVal.SearchLocation = new();
-                if( searchData.Count == 1 )
+                if( searchResults.Count == 1 )
                 {
-                    retVal.SearchLocation = searchData[ 0 ];
+                    retVal.SearchLocation = searchResults[ 0 ];
                 }
-                else if( searchData.Count > 1 )
+                else if( searchResults.Count > 1 )
                 {
                     int depth = 0;
-                    retVal.SearchLocation.SortBy = searchData[ 0 ].SortBy;
+                    retVal.SearchLocation.SortBy = searchResults[ 0 ].SortBy;
                     retVal.SearchLocation.Text = HelperFuncs.addToHtml( depth++, "<ul>" );
 
-                    foreach( SortByText curr in searchData )
+                    foreach( SortByText curr in searchResults )
                     {
                         retVal.SearchLocation.Text += HelperFuncs.addToHtml( depth++, "<li>" );
                         retVal.SearchLocation.Text += HelperFuncs.addToHtml( depth, curr.Text );
