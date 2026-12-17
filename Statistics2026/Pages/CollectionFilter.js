@@ -84,7 +84,7 @@ define([
 
             this.container.innerHTML = `
                 ${systemDefaultsHtml}
-                <div class="textareaContainer filterContainer collectionfilter-body" style="margin-top: ${this.options.isGlobalFilter ? '2em' : '0.5em'}; display: inline-flex; flex-direction: column; align-items: center;">
+                <div class="textareaContainer filterContainer collectionfilter-body" style="margin-top: ${this.options.isGlobalFilter ? '2em' : '0.5em'}; style="margin-bottom: '2em'; display: inline-flex; flex-direction: column; align-items: center;">
                     <label for="collectionFilterList" style="margin-bottom: 8px; text-align: center; width: 100%;">
                         ${this.options.label}
                         <i class="md-icon" id="collectionFilterHelp" style="vertical-align: middle; cursor: pointer;">info</i>
