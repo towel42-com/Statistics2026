@@ -786,34 +786,23 @@ namespace Statistics2026.Utilities
 
         public static string GetExpectedNameForResourcePath( string path, string ns )
         {
-            int pos = path.LastIndexOf( '.' );
-            string baseName = path;
-            string ext = string.Empty;
-
-            while( baseName.StartsWith( ns + "_" ) )
+            while( path.StartsWith( ns + "_" ) )
             {
-                baseName = baseName.Substring( ns.Length + 1 );
+                path = path.Substring( ns.Length + 1 );
             }
 
-            if( pos != -1 )
-            {
-                ext = path.Substring( pos ).ToLower();
-                if( ( ext == ".css" ) || ( ext == ".js" ) || ( ext == ".html" ) )
-                {
-                    baseName = path.Substring( 0, pos );
-                }
-                if( ext == ".html" )
-                {
-                    ext = "";
-                }
-            }
+            string ext = Path.GetExtension( path );
+            if( ext == ".html" )
+                ext = "";
+            string baseName = Path.GetFileNameWithoutExtension( path );
+
             string retVal = baseName.Replace( ".", "_" ) + ext;
             if( !retVal.StartsWith( ns + "_" ) )
                 retVal = $"{ns}_{retVal}";
             return retVal;
         }
 
-        public static void validatePluginResourcePages( IEnumerable<PluginPageInfo> pages, object plugin, string ns, EmbyInterfaces embyInterfaces, bool forceShowKnownResources = false )
+        public static void validatePluginResourcePages( IEnumerable<PluginPageInfo> pages, Func<string, bool> isAllowedPath, object plugin, string ns, EmbyInterfaces embyInterfaces, bool forceShowKnownResources = false )
         {
             List<(string currName, string correctName)> misnamedPages = [];
             foreach( PluginPageInfo page in pages )
@@ -834,6 +823,9 @@ namespace Statistics2026.Utilities
             foreach( PluginPageInfo page in pages )
             {
                 string path = page.EmbeddedResourcePath;
+                if( !isAllowedPath( path ) )
+                    continue;
+
                 if( plugin.GetType().Assembly.GetManifestResourceInfo( path ) == null )
                 {
                     pageMissingInResources.Add( path );
@@ -842,14 +834,12 @@ namespace Statistics2026.Utilities
 
             string[] resourcePaths = plugin.GetType().Assembly.GetManifestResourceNames();
             List<string> resourceMissingInPages = [];
-            foreach( string? resourcePath in resourcePaths )
+            foreach( string resourcePath in resourcePaths )
             {
-                bool found = false;
-
-                string ext = ( new FileInfo( resourcePath ) ).Extension;
-                if( ( ext != ".js" ) && ( ext != ".html" ) && ( ext != ".css" ) )
+                if( !isAllowedPath( resourcePath ) )
                     continue;
 
+                bool found = false;
                 foreach( PluginPageInfo page in pages )
                 {
                     if( page.EmbeddedResourcePath == resourcePath )

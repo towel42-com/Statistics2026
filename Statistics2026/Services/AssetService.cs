@@ -1,5 +1,6 @@
 ﻿using MediaBrowser.Controller.Net;
 using MediaBrowser.Model.Services;
+using Statistics2026.Utilities;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -9,6 +10,7 @@ using System.Reflection;
 namespace Statistics2026.Services
 {
     [Route( "/Statistics2026/Asset", "GET", Summary = "Serves embedded plugin web assets with ETag caching" )]
+    [Unauthenticated]
     public class GetPluginAsset : IReturn<Stream>
     {
         [ApiMember( Name = "File", Description = "Relative filename inside the Web folder (e.g., main.js or styles.css)", IsRequired = true, DataType = "string", ParameterType = "query" )]
@@ -25,6 +27,26 @@ namespace Statistics2026.Services
         {
             _resultFactory = resultFactory;
         }
+
+        private Stream? findStreamForFile( Assembly assembly, string fileName, char searchChar )
+        {
+            string resourceSuffix = fileName.Replace( searchChar, '.' );
+            Stream? stream = assembly.GetManifestResourceStream( resourceSuffix );
+            if( stream != null )
+                return stream;
+
+            string resourcePrefix = $"{Plugin.Instance!.GetType().Namespace}.";
+
+            string resourcePath;
+            if( !resourceSuffix.StartsWith( resourcePrefix ) )
+                resourcePath = $"{resourcePrefix}{resourceSuffix}";
+            else
+                resourcePath = resourceSuffix;
+
+            stream = assembly.GetManifestResourceStream( resourcePath );
+            return stream;
+        }
+
 
         public object Get( GetPluginAsset request )
         {
@@ -43,8 +65,12 @@ namespace Statistics2026.Services
             }
 
             Assembly assembly = GetType().Assembly;
+#if DEBUG
+            string etag = $"\"{DateTime.UtcNow.Ticks}\"";
+#else
             string version = assembly.GetName().Version?.ToString() ?? "1.0.0.0";
             string etag = $"\"{version}\"";
+#endif
 
             // Return 304 Not Modified if the browser already has the current assembly version
             string? ifNoneMatch = Request.Headers[ "If-None-Match" ];
@@ -56,11 +82,12 @@ namespace Statistics2026.Services
                 return _resultFactory.GetResult( Request, Stream.Null, "text/plain" );
             }
 
-            // Maps "subfolder/script.js" -> "Statistics2026.Web.subfolder.script.js"
-            string resourceSuffix = sanitizedFile.Replace( '/', '.' );
-            string resourcePath = $"{assembly.GetName().Name}.Web.{resourceSuffix}";
-
-            Stream? stream = assembly.GetManifestResourceStream( resourcePath );
+            // Maps "subfolder/script.js" -> "Statistics2026.subfolder.script.js"
+            Stream? stream = findStreamForFile( assembly, sanitizedFile, '/' );
+            if( stream == null )
+            {
+                stream = findStreamForFile( assembly, sanitizedFile, '_' );
+            }
             if( stream == null )
             {
                 Request.Response.StatusCode = (int)HttpStatusCode.NotFound;
@@ -81,6 +108,8 @@ namespace Statistics2026.Services
             string extension = Path.GetExtension( fileName ).ToLowerInvariant();
             switch( extension )
             {
+                case ".html":
+                    return "text/html; charset=utf-8";
                 case ".js":
                     return "application/javascript; charset=utf-8";
                 case ".css":

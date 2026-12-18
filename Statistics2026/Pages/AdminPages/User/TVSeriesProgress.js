@@ -1,12 +1,16 @@
-﻿define([
+define([
     'mainTabsManager',
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js')
+    '/Statistics2026/Asset?file=Pages/AdminPages/AdminHelpers.js',
+    '/Statistics2026/Asset?file=Pages/Helpers.js',
+    '/Statistics2026/Asset?file=Pages/TVProgress.js'
 ],
-    function (mainTabsManager, AdminHelpers, Helpers) {
+    function (mainTabsManager, AdminHelpers, Helpers, TVProgress) {
         `use strict`;
 
         return function (view, params) {
+            /** @type {any} */
+            let tvProgress = null;
+
             view.addEventListener('viewshow', async function (e) {
                 Helpers.initTabSystem(view, AdminHelpers.getTabHierarchy, Dashboard.getConfigurationPageUrl);
 
@@ -26,7 +30,10 @@
             });
 
             view.addEventListener('viewdestroy', function (e) {
-
+                if (tvProgress) {
+                    tvProgress.destroy();
+                    tvProgress = null;
+                }
             });
 
             view.querySelector('#selectUser_TVSeriesProgress').addEventListener(`change`, /** @this {HTMLSelectElement} */function () {
@@ -37,7 +44,10 @@
 
             async function loadData(view, userId) {
                 ApiClient.getUser(userId).then(function (user) {
-                    Helpers.LoadTVProgress(view, user.Name, Dashboard.showLoadingMsg, Dashboard.hideLoadingMsg);
+                    if (!tvProgress) {
+                        tvProgress = new TVProgress(view);
+                    }
+                    tvProgress.load(user.Name);
                 });
             }
         }

@@ -1,10 +1,10 @@
 define([
     'mainTabsManager',
     'appRouter',
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_MediaStatusFilter.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_StatisticsTable.js'),
+    '/Statistics2026/Asset?file=Pages/AdminPages/AdminHelpers.js',
+    '/Statistics2026/Asset?file=Pages/Helpers.js',
+    '/Statistics2026/Asset?file=Pages/MediaStatusFilter.js',
+    '/Statistics2026/Asset?file=Pages/StatisticsTable.js',
     'emby-linkbutton'
 ],
     function (mainTabsManager, appRouter, AdminHelpers, Helpers, MediaStatusFilter, StatisticsTable) {

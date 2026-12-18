@@ -1,6 +1,6 @@
 define([
-    ApiClient.getUrl('Statistics2026/Asset', { file: 'Statistics2026_Pages_Helpers.js' }),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_StatisticsTable.js'),
+    '/Statistics2026/Asset?file=Pages/Helpers.js',
+    '/Statistics2026/Asset?file=Pages/StatisticsTable.js',
     'toast',
     'emby-checkbox',
     'emby-input'

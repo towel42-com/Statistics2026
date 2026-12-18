@@ -1,9 +1,9 @@
 ﻿define([
     'mainTabsManager',
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_CollectionFilter.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_SearchLocations.js')
+    '/Statistics2026/Asset?file=Pages/AdminPages/AdminHelpers.js',
+    '/Statistics2026/Asset?file=Pages/Helpers.js',
+    '/Statistics2026/Asset?file=Pages/CollectionFilter.js',
+    '/Statistics2026/Asset?file=Pages/SearchLocations.js'
 ],
     function (mainTabsManager, AdminHelpers, Helpers, CollectionFilter, SearchLocations) {
         'use strict';

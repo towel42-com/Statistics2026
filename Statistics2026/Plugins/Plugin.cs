@@ -8,7 +8,6 @@ using MediaBrowser.Common.Net;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Configuration;
-using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Notifications;
 using MediaBrowser.Controller.Providers;
@@ -25,6 +24,7 @@ using Statistics2026.Data;
 using Statistics2026.Features;
 using Statistics2026.ScheduledTasks;
 using Statistics2026.Utilities;
+using System.Text;
 
 namespace Statistics2026
 {
@@ -133,74 +133,110 @@ namespace Statistics2026
                 $"{prefix}_Pages_UserPages_UserSummary"
             };
 
-            List<PluginPageInfo> generatedPages = GeneratePages( this, knownPagePrefixes, mainMenuPages, userPages, userMenuPages );
+            HashSet<string> allowedFilesAndExtensions = new HashSet<string>()
+            {
+                "Statistics2026.Pages.BootStrap.js",
+                ".html"
+            };
+
+            bool isPathAllowed( string path )
+            {
+                int maxNumSeparators = 1;
+                foreach( string currPrefix in knownPagePrefixes )
+                {
+                    int currNum = currPrefix.Count( c => c == '.' );
+                    maxNumSeparators = Math.Max( maxNumSeparators, currNum );
+                }
+
+                bool isKnownPath( string path, int maxNumSeparators )
+                {
+                    int separatorCount = 0;
+                    int pos = 0;
+                    while( separatorCount < maxNumSeparators )
+                    {
+                        pos = path.IndexOf( '.', pos + 1 );
+                        if( pos == -1 )
+                            break;
+                        string currPrefix = path.Substring( 0, pos );
+                        if( knownPagePrefixes.Contains( currPrefix ) )
+                            return true;
+                        separatorCount++;
+                    }
+                    return false;
+                }
+
+                string ext = Path.GetExtension( path );
+                if( !allowedFilesAndExtensions.Contains( path ) && !allowedFilesAndExtensions.Contains( ext ) )
+                {
+                    _embyInterfaces.Logger().Info( $"Skipping Path: {path}" );
+                    return false;
+                }
+
+                if( !isKnownPath( path, maxNumSeparators + 1 ) )
+                {
+                    _embyInterfaces.Logger().Info( $"Skipping Path: {path}" );
+                    return false;
+                }
+
+                return true;
+            }
+
+            List<PluginPageInfo> generatedPages = GeneratePages( isPathAllowed, mainMenuPages, userPages, userMenuPages );
 
             if( !_beenValidated )
             {
-                EmbyHelperFuncs.validatePluginResourcePages( generatedPages, this, GetType().Namespace, _embyInterfaces );
+                EmbyHelperFuncs.validatePluginResourcePages( generatedPages, isPathAllowed, this, GetType().Namespace, _embyInterfaces );
                 _beenValidated = true;
             }
 
             return generatedPages;
         }
 
-        public static List<PluginPageInfo> GeneratePages( object obj, HashSet<string> knownPagePrefixes, HashSet<string> mainMenuPages, Dictionary<string, (string menuSection, string displayName)> userPages, HashSet<string> userMenuPages, HashSet<string>? allowedExtensions = null )
+        public List<PluginPageInfo> GeneratePages( Func<string, bool> isAllowedPath, HashSet<string> mainMenuPages, Dictionary<string, (string menuSection, string displayName)> userPages, HashSet<string> userMenuPages )
         {
-            allowedExtensions ??= new HashSet<string>() { ".html" };
-
-            string ns = obj.GetType().Namespace;
-            string[] resourcePaths = obj.GetType().Assembly.GetManifestResourceNames();
-
-            int maxNumSeparators = 1;
-            foreach( string currPrefix in knownPagePrefixes )
-            {
-                int currNum = currPrefix.Count( c => c == '.' );
-                maxNumSeparators = Math.Max( maxNumSeparators, currNum );
-            }
-
-            bool isKnownPath( string path, int maxNumSeparators )
-            {
-                int separatorCount = 0;
-                int pos = 0;
-                while( separatorCount < maxNumSeparators )
-                {
-                    pos = path.IndexOf( '.', pos + 1 );
-                    if( pos == -1 )
-                        break;
-                    string currPrefix = path.Substring( 0, pos );
-                    if( knownPagePrefixes.Contains( currPrefix ) )
-                        return true;
-                    separatorCount++;
-                }
-                return false;
-            }
+            string ns = this.GetType().Namespace;
+            string[] resourcePaths = this.GetType().Assembly.GetManifestResourceNames();
 
             List<PluginPageInfo> retVal = [];
 
+            StringBuilder builder = new();
             foreach( string path in resourcePaths )
             {
-                string ext = Path.GetExtension( path );
-                if( !allowedExtensions.Contains( ext ) )
+                if( !isAllowedPath( path ) )
                 {
-                    continue;
-                }
-
-                if( !isKnownPath( path, maxNumSeparators + 1 ) )
-                {
+                    builder.AppendLine( $"Skipping embedded file: {path}" );
                     continue;
                 }
 
                 string pageName = EmbyHelperFuncs.GetExpectedNameForResourcePath( path, ns );
+                string resourcePath = path;
+                if( Path.GetExtension( path ).Equals( ".html", StringComparison.OrdinalIgnoreCase ) )
+                    resourcePath = $"{this.GetType().Namespace}.Pages.BootStrap.html";
+
+                builder.AppendLine( $"Adding Embedded File/Page: {path} - {pageName} - {resourcePath}" );
                 PluginPageInfo currPage = new PluginPageInfo()
                 {
                     Name = pageName,
-                    EmbeddedResourcePath = path,
+                    EmbeddedResourcePath = resourcePath,
                     FeatureId = Feature.StaticId
                 };
+
+                bool hasAttribute = false;
+
+                void addAttribute( string attributeName )
+                {
+                    if( !hasAttribute )
+                        builder.Append( "    Attributes: " );
+                    else
+                        builder.Append( ", " );
+                    hasAttribute = true;
+                    builder.Append( attributeName );
+                }
 
                 if( mainMenuPages.Contains( pageName ) )
                 {
                     currPage.EnableInMainMenu = true;
+                    addAttribute( "Menu Page" );
                 }
 
                 if( userPages.TryGetValue( pageName, out (string menuSection, string displayName) pageInfo ) )
@@ -208,17 +244,23 @@ namespace Statistics2026
                     //currPage.MenuSection = pageInfo.menuSection;
                     currPage.DisplayName = pageInfo.displayName;
                     currPage.FeatureId = Feature.StaticId;
+                    addAttribute( "User Page" );
                 }
 
                 if( userMenuPages.Contains( pageName ) )
                 {
                     currPage.EnableInUserMenu = true;
+                    addAttribute( "User Menu Page" );
                 }
+                if ( hasAttribute )
+                    builder.AppendLine();
                 retVal.Add( currPage );
             }
+            _embyInterfaces.Logger().LogMultiline( $"Adding Embedded Files/Pages:", LogSeverity.Info, builder );
 
             return retVal;
         }
+
         public override Guid Id => new( "23ADB024-F759-438F-B9A7-D5912A75596C" );
 
         private static bool _beenValidated { get; set; } = false;

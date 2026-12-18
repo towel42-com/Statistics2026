@@ -1193,9 +1193,8 @@ define([
                 link.id = STYLE_ID;
                 link.rel = 'stylesheet';
                 link.type = 'text/css';
-                link.href = ApiClient.getUrl('web/configurationpage', {
-                    name: 'Statistics2026_Resources_style.css',
-                    v: '2'
+                link.href = ApiClient.getUrl('Statistics2026/Asset', {
+                    file: 'Resources/style.css'
                 });
 
                 document.head.appendChild(link);
