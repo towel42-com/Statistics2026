@@ -2,12 +2,10 @@
 //#define DEBUG_PLUGIN
 #endif
 using MediaBrowser.Controller.Entities;
-using MediaBrowser.Model.Entities;
 using ServiceStack;
 using SQLitePCL.pretty;
 using Statistics2026.Configuration;
 using Statistics2026.Utilities;
-using WatchedMediaValueItemData = (string id, string name, long playCount, long denominator, double playCountPerUser);
 
 namespace Statistics2026.Data
 {
@@ -105,8 +103,7 @@ namespace Statistics2026.Data
             {
                 List<string> clauses =
                     [
-                        "PlayCount > 0",
-                        $"{tableName}.TotalTicksPlayed > 0"
+                        "PlayCount > 0"
                     ];
 
                 if( episodes )
@@ -122,7 +119,7 @@ namespace Statistics2026.Data
 
                 if( user != null )
                 {
-                    clauses.Add( $"{tableName}.UserId = '{user.Id}'" );
+                    clauses.Add( $"Users.UserId = '{user.Id}'" );
                 }
 
                 return clauses;
@@ -145,7 +142,7 @@ namespace Statistics2026.Data
                 tableNames = await TableDefs().AllUserMediaTablesAsync().ConfigureAwait( false );
             }
 
-            var playMap = new Dictionary<string, WatchedMediaValueItemData>();
+            var playMap = new Dictionary<string, WatchedMediaValue>();
             foreach( string tableName in tableNames )
             {
                 string sql = string.Empty;
@@ -154,31 +151,25 @@ namespace Statistics2026.Data
                     sql = "SELECT " +
                     $"  Series.ItemId" +
                     $", Series.Name" +
-                    $", SUM(PlayCount) AS PlayCount " +
-                    $", Series.NumEpisodes AS NumEpisodes" +
-                    $", ((1.0 * SUM(PlayCount)) / (1.0 * Series.NumEpisodes)) AS PerUser " +
-                    $"FROM Series " +
-                    $"LEFT OUTER JOIN {tableName} ON Series.ItemId = {tableName}.SeriesId " +
+                    $", SUM(TotalTicksPlayed) AS TotalTicksPlayed " +
+                    $", Series.NumEpisodes AS Count " +
+                    $"FROM {tableName} " +
+                    $"LEFT OUTER JOIN Series ON Series.ItemId = {tableName}.SeriesId " +
                     $"LEFT OUTER JOIN Users ON {tableName}.UserId = Users.UserId ";
 
                     List<string> clauses = getClauses( tableName, true, user );
                     sql += HelperFuncs.JoinWhereClauses( clauses );
 
-                    sql += $"GROUP BY SeriesId " +
-                           $"ORDER BY PerUser ";
-                    if( leastWatched )
-                        sql += "ASC ";
-                    else
-                        sql += "DESC ";
+                    sql += $"GROUP BY SeriesId ";
+                    sql += "HAVING TotalTicksPlayed > 0";
                 }
                 else if( mediaType == EMediaType.eMovie )
                 {
                     sql = "SELECT " +
                         $"  {tableName}.ItemId" +
                         $", {tableName}.Name" +
-                        $", SUM({tableName}.PlayCount) AS PlayCount " +
-                        $", 1 AS NumEpisodes" +
-                        $", (1.0 * SUM({tableName}.PlayCount)) AS PerUser " +
+                        $", TotalTicksPlayed AS TotalTicksPlayed " +
+                        $", 1 AS Count " +
                         $"FROM {tableName} " +
                         $"LEFT OUTER JOIN Users ON {tableName}.UserId = Users.UserId "
                         ;
@@ -186,12 +177,8 @@ namespace Statistics2026.Data
                     List<string> clauses = getClauses( tableName, false, user );
                     sql += HelperFuncs.JoinWhereClauses( clauses );
 
-                    sql += $"GROUP BY {tableName}.ItemId " +
-                           $"ORDER BY PerUser ";
-                    if( leastWatched )
-                        sql += "ASC ";
-                    else
-                        sql += "DESC ";
+                    sql += $"GROUP BY {tableName}.ItemId, {tableName}.Name ";
+                    sql += "HAVING TotalTicksPlayed > 0";
                 }
 
                 await ExecuteCommandAsync( new SQLCmdDef( sql ), statement =>
@@ -200,21 +187,30 @@ namespace Statistics2026.Data
                     int col = 0;
                     string id = row.GetString( col++ );
                     string name = row.GetString( col++ );
-                    long playCount = row.GetInt64( col++ );
+                    long totalTickCount = row.GetInt64( col++ );
                     long numEpisodes = row.GetInt64( col++ );
-                    double playCountPerUser = row.GetDouble( col++ );
-                    if( playMap.TryGetValue( id, out (string id, string name, long playCount, long denominator, double playCountPerUser) currentValue ) )
+
+                    var newData = new WatchedMediaValue( id )
                     {
-                        // Safely updates based on the current value
-                        playMap[ id ] = (id, name, currentValue.playCount + playCount, currentValue.denominator + numEpisodes, currentValue.playCountPerUser + playCountPerUser);
+                        Name = name,
+                        TotalTickCount = totalTickCount,
+                    };
+                    if( playMap.TryGetValue( id, out _ ) )
+                    {
+                        playMap[ id ] += newData;
                     }
                     else
                     {
-                        playMap[ id ] = (id, name, playCount, numEpisodes, playCountPerUser);
+                        playMap[ id ] = newData;
                     }
 
                     return Task.FromResult( true );
                 } ).ConfigureAwait( false );
+            }
+
+            foreach( string id in playMap.Keys )
+            {
+                playMap[ id ].SetNumberOfUsers( tableNames.Count() );
             }
 
             var sortedMapping = new SortedDictionary<long, List<WatchedMediaValue>>();
@@ -223,29 +219,17 @@ namespace Statistics2026.Data
             int numResultsToGet = await Statistics2026.Plugin.Instance!.Configuration.NumWatchedToReportAsync( user, reportType ).ConfigureAwait( false );
             int maxPerGroup = await Statistics2026.Plugin.Instance!.Configuration.NumTiedToReportAsync( user, reportType ).ConfigureAwait( false );
 
-            foreach( (string id, string name, long playCount, long denominator, double playCountPerUser) curr in playMap.Values )
+            foreach( WatchedMediaValue curr in playMap.Values )
             {
-                (string? id, string? name, long playCount, long denominator, double playCountPerUser) = curr;
-                long key = (long)( 100 * playCountPerUser );
-
-                var item = new WatchedMediaValue()
-                {
-                    ItemId = id,
-                    Name = name,
-                    PlayCount = playCount,
-                    Denominator = denominator,
-                    PlayCountPerUser = playCountPerUser,
-                    MediaType = mediaType
-                };
-
+                long key = curr.KeyValue;
                 if( sortedMapping.TryGetValue( key, out List<WatchedMediaValue>? value ) )
                 {
-                    value.Add( item );
+                    value.Add( curr );
                     sortedMapping[ key ] = value;
                 }
                 else
                 {
-                    sortedMapping[ key ] = [ item ];
+                    sortedMapping[ key ] = [ curr ];
                 }
             }
 
@@ -259,7 +243,6 @@ namespace Statistics2026.Data
                 for( int ii = 0; ii < numToKeep; ++ii )
                 {
                     WatchedMediaValue item = subList[ ii ];
-                    item.ImageUrl = GetItemImageUrl.ItemImageUrlFromItemId( item.ItemId, LibraryManager() );
                     subList[ ii ] = item;
                 }
 
@@ -270,6 +253,9 @@ namespace Statistics2026.Data
             {
                 foreach( List<WatchedMediaValue> curr in sortedMapping.Values )
                 {
+                    if( curr.IsNullOrEmpty() || ( curr[ 0 ].KeyValue == 0 ) )
+                        continue;
+
                     if( retVal.Count >= numResultsToGet )
                         break;
 
@@ -287,6 +273,18 @@ namespace Statistics2026.Data
                 }
             }
 
+            for( int ii = 0; ii < retVal.Count(); ++ii )
+            {
+                List<WatchedMediaValue> currList = retVal[ ii ];
+
+                for( int jj = 0; jj < currList.Count(); ++jj )
+                {
+                    WatchedMediaValue curr = currList[ jj ];
+                    curr.SetupImage( LibraryManager() );
+                    currList[ jj ] = curr;
+                }
+                retVal[ ii ] = currList;
+            }
             return retVal;
         }
 
@@ -310,7 +308,7 @@ namespace Statistics2026.Data
 
             var retVal = new GroupedTextBasedStatCard( title, help, EStatCardStyle.eDetailed )
             {
-                SubTitle = ( user == null ) ? "(Watched across Users)" : string.Empty,
+                SubTitle = ( user == null ) ? ( ( mediaType == EMediaType.eMovie ) ? "(Average Time Spent per Movie per User)" : "(Average Time Spent per Series per User)" ) : string.Empty,
                 ListType = EListType.eNumbered
             };
 
@@ -320,8 +318,7 @@ namespace Statistics2026.Data
             {
                 foreach( WatchedMediaValue curr in currList )
                 {
-                    long key = (long)( 100 * curr.PlayCountPerUser );
-                    retVal.AddLine( key.ToString(), ($"{curr.Title()}", curr.ItemId, showImages ? curr.ImageUrl : string.Empty, false) );
+                    retVal.AddLine( curr.KeyValue.ToString(), ($"{curr.Title()}", curr.ItemId, showImages ? curr.ImageUrl : string.Empty, false) );
                 }
             }
 
@@ -428,7 +425,7 @@ namespace Statistics2026.Data
                 sql += "NOT";
             sql += $" {tableName}.IsEpisode " +
                $"ORDER BY {tableName}.LastPlayedDate DESC " +
-               $"LIMIT {await Plugin.Instance!.Configuration.GetNumLastSeenToReportAsync(user).ConfigureAwait( false )} "
+               $"LIMIT {await Plugin.Instance!.Configuration.GetNumLastSeenToReportAsync( user ).ConfigureAwait( false )} "
                ;
 
             var sqlCmd = new SQLCmdDef( sql,
