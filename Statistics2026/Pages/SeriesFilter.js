@@ -1,5 +1,5 @@
 define([
-    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_Helpers.js'),
+    ApiClient.getUrl('Statistics2026/Asset', { file: 'Statistics2026_Pages_Helpers.js' }),
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_StatisticsTable.js'),
     'toast',
     'emby-checkbox',
@@ -70,7 +70,7 @@ define([
                     showFooter: false,
                     paginationSize: 25,
                     paginationSizeSelector: [5, 10, 25, 50, 100, 250],
-                    paginationCounter: "rows",
+                    paginationCounter: 'rows',
                     maxHeight: '380px'
                 }
             }, options);

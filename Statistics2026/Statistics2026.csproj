@@ -107,8 +107,9 @@
 		<Exec Command="call $(InstallAndLaunchPath) -Build -DebugInfoCache $(DebugInfoCacheFile)" />
 	</Target>
 
-	<Target Name="CheckJavaScript" BeforeTargets="PostBuild">
+	<Target Name="LintAndTypeCheckJs" BeforeTargets="AfterBuild">
 		<Exec Command="tsc --noEmit --pretty false" WorkingDirectory="$(ProjectDir)" />
+		<Exec Command="set &quot;NODE_PATH=%APPDATA%\npm\node_modules&quot; &amp;&amp; eslint -f &quot;%APPDATA%\npm\node_modules\eslint-formatter-visualstudio\index.js&quot; --no-error-on-unmatched-pattern Pages Configuration" WorkingDirectory="$(ProjectDir)" />
 	</Target>
 
 	<PropertyGroup>

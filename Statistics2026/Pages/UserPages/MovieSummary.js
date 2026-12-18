@@ -2,8 +2,8 @@
     'baseView',
     'loading',
     'mainTabsManager',
-    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_UserPages_UserHelpers.js'),
-    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_Helpers.js'),
+    ApiClient.getUrl('Statistics2026/Asset', { file: 'Statistics2026_Pages_UserPages_UserHelpers.js' }),
+    ApiClient.getUrl('Statistics2026/Asset', { file: 'Statistics2026_Pages_Helpers.js' }),
     'emby-input',
     'emby-button',
     'emby-checkbox',
@@ -24,7 +24,7 @@
                     return;
                 }
 
-                Helpers.insertGetLastRunInfo(view, ["UserAnalysis", "UserWatchDataAnalysis"], "lastRunInfo");
+                Helpers.insertGetLastRunInfo(view, ['UserAnalysis', 'UserWatchDataAnalysis'], 'lastRunInfo');
                 loadData(view, params.userId);
             });
 

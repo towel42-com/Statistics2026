@@ -22,6 +22,7 @@ using MediaBrowser.Model.Serialization;
 using MediaBrowser.Model.Tasks;
 using Statistics2026.Configuration;
 using Statistics2026.Data;
+using Statistics2026.Features;
 using Statistics2026.ScheduledTasks;
 using Statistics2026.Utilities;
 
@@ -132,7 +133,7 @@ namespace Statistics2026
                 $"{prefix}_Pages_UserPages_UserSummary"
             };
 
-            List<PluginPageInfo> generatedPages = EmbyHelperFuncs.GeneratePages( this, knownPagePrefixes, mainMenuPages, userPages, userMenuPages );
+            List<PluginPageInfo> generatedPages = GeneratePages( this, knownPagePrefixes, mainMenuPages, userPages, userMenuPages );
 
             if( !_beenValidated )
             {
@@ -143,6 +144,81 @@ namespace Statistics2026
             return generatedPages;
         }
 
+        public static List<PluginPageInfo> GeneratePages( object obj, HashSet<string> knownPagePrefixes, HashSet<string> mainMenuPages, Dictionary<string, (string menuSection, string displayName)> userPages, HashSet<string> userMenuPages, HashSet<string>? allowedExtensions = null )
+        {
+            allowedExtensions ??= new HashSet<string>() { ".html" };
+
+            string ns = obj.GetType().Namespace;
+            string[] resourcePaths = obj.GetType().Assembly.GetManifestResourceNames();
+
+            int maxNumSeparators = 1;
+            foreach( string currPrefix in knownPagePrefixes )
+            {
+                int currNum = currPrefix.Count( c => c == '.' );
+                maxNumSeparators = Math.Max( maxNumSeparators, currNum );
+            }
+
+            bool isKnownPath( string path, int maxNumSeparators )
+            {
+                int separatorCount = 0;
+                int pos = 0;
+                while( separatorCount < maxNumSeparators )
+                {
+                    pos = path.IndexOf( '.', pos + 1 );
+                    if( pos == -1 )
+                        break;
+                    string currPrefix = path.Substring( 0, pos );
+                    if( knownPagePrefixes.Contains( currPrefix ) )
+                        return true;
+                    separatorCount++;
+                }
+                return false;
+            }
+
+            List<PluginPageInfo> retVal = [];
+
+            foreach( string path in resourcePaths )
+            {
+                string ext = Path.GetExtension( path );
+                if( !allowedExtensions.Contains( ext ) )
+                {
+                    continue;
+                }
+
+                if( !isKnownPath( path, maxNumSeparators + 1 ) )
+                {
+                    continue;
+                }
+
+                string pageName = EmbyHelperFuncs.GetExpectedNameForResourcePath( path, ns );
+                PluginPageInfo currPage = new PluginPageInfo()
+                {
+                    Name = pageName,
+                    EmbeddedResourcePath = path,
+                    FeatureId = Feature.StaticId
+                };
+
+                if( mainMenuPages.Contains( pageName ) )
+                {
+                    currPage.EnableInMainMenu = true;
+                }
+
+                if( userPages.TryGetValue( pageName, out (string menuSection, string displayName) pageInfo ) )
+                {
+                    //currPage.MenuSection = pageInfo.menuSection;
+                    currPage.DisplayName = pageInfo.displayName;
+                    currPage.FeatureId = Feature.StaticId;
+                }
+
+                if( userMenuPages.Contains( pageName ) )
+                {
+                    currPage.EnableInUserMenu = true;
+                }
+                retVal.Add( currPage );
+            }
+
+            return retVal;
+        }
         public override Guid Id => new( "23ADB024-F759-438F-B9A7-D5912A75596C" );
 
         private static bool _beenValidated { get; set; } = false;

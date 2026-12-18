@@ -66,7 +66,7 @@ namespace Statistics2026.Utilities
             }
 
             string? imageTag = imageInfo?.DateModified.Ticks.ToString();
-            string retVal = $"/emby/Items/{item.Id}/Images/{imageType}?maxWidth={maxWidth}&quality={quality}&tag={imageTag}";
+            string retVal = $"/Items/{item.Id}/Images/{imageType}?maxWidth={maxWidth}&quality={quality}&tag={imageTag}";
             logger?.Debug( $"AddingKey {key} to url {retVal}" );
             sIdToUrlMap.Add( key, retVal );
             return retVal;

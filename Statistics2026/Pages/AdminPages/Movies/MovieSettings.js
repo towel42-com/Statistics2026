@@ -20,18 +20,18 @@
         function loadPage(view, params) {
             Helpers.getUserPluginConfig().then(
                 function (config) {
-                    view.querySelector("#numDaysForMovieStreaming").value = config.movieSettings.numDaysForMovieStreaming;
-                    view.querySelector("#showSearchTheMovieDB").checked = config.movieSettings.showSearchTheMovieDB;
+                    view.querySelector('#numDaysForMovieStreaming').value = config.movieSettings.numDaysForMovieStreaming;
+                    view.querySelector('#showSearchTheMovieDB').checked = config.movieSettings.showSearchTheMovieDB;
 
-                    view.querySelector("#showFilteredMissingSummaries").checked = config.movieSettings.showFilteredMissingSummaries;
-                    view.querySelector("#alwaysShowJustWatch").checked = config.movieSettings.alwaysShowJustWatch;
-                    view.querySelector("#maxNumStreamingProviders").value = config.movieSettings.maxNumStreamingProviders;
+                    view.querySelector('#showFilteredMissingSummaries').checked = config.movieSettings.showFilteredMissingSummaries;
+                    view.querySelector('#alwaysShowJustWatch').checked = config.movieSettings.alwaysShowJustWatch;
+                    view.querySelector('#maxNumStreamingProviders').value = config.movieSettings.maxNumStreamingProviders;
 
-                    view.querySelector("#showImages").checked = config.movieSettings.showImages;
-                    view.querySelector("#numWatchedToReport").value = config.movieSettings.numWatchedToReport;
-                    view.querySelector("#numTiedToReport").value = config.movieSettings.numTiedToReport;
-                    view.querySelector("#numGenresToReport").value = config.movieSettings.numGenresToReport;
-                    view.querySelector("#numActorsToReport").value = config.movieSettings.numActorsToReport;
+                    view.querySelector('#showImages').checked = config.movieSettings.showImages;
+                    view.querySelector('#numWatchedToReport').value = config.movieSettings.numWatchedToReport;
+                    view.querySelector('#numTiedToReport').value = config.movieSettings.numTiedToReport;
+                    view.querySelector('#numGenresToReport').value = config.movieSettings.numGenresToReport;
+                    view.querySelector('#numActorsToReport').value = config.movieSettings.numActorsToReport;
                 }
             );
         }
@@ -77,62 +77,62 @@
                 }
             });
 
-            view.querySelector("#numDaysForMovieStreaming").addEventListener("input",
+            view.querySelector('#numDaysForMovieStreaming').addEventListener('input',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        config.movieSettings.numDaysForMovieStreaming = view.querySelector("#numDaysForMovieStreaming").value;
+                        config.movieSettings.numDaysForMovieStreaming = view.querySelector('#numDaysForMovieStreaming').value;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
 
-            view.querySelector("#numDaysForMovieStreamingHelp").addEventListener("click",
+            view.querySelector('#numDaysForMovieStreamingHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Number of Days after the Premiere", "Since digital availability is usually some time after the known release date, how many days to wait before showing a movie as missing? This number also has an effect on reporting if a movie is missing from a collection. If the movie is available for streaming, this number is ignored for showing search or not.");
+                    Helpers.showInfo('Number of Days after the Premiere', 'Since digital availability is usually some time after the known release date, how many days to wait before showing a movie as missing? This number also has an effect on reporting if a movie is missing from a collection. If the movie is available for streaming, this number is ignored for showing search or not.');
                 });
-            view.querySelector("#showSearchTheMovieDB").addEventListener("click",
+            view.querySelector('#showSearchTheMovieDB').addEventListener('click',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        config.movieSettings.showSearchTheMovieDB = view.querySelector("#showSearchTheMovieDB").checked;
+                        config.movieSettings.showSearchTheMovieDB = view.querySelector('#showSearchTheMovieDB').checked;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
-            view.querySelector("#showSearchTheMovieDBHelp").addEventListener("click",
+            view.querySelector('#showSearchTheMovieDBHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Search The Movie DB", "Enable searching for the media on The Movie DB");
+                    Helpers.showInfo('Search The Movie DB', 'Enable searching for the media on The Movie DB');
                 });
 
-            view.querySelector("#showFilteredMissingSummaries").addEventListener("click",
+            view.querySelector('#showFilteredMissingSummaries').addEventListener('click',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        config.movieSettings.showFilteredMissingSummaries = view.querySelector("#showFilteredMissingSummaries").checked;
+                        config.movieSettings.showFilteredMissingSummaries = view.querySelector('#showFilteredMissingSummaries').checked;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
-            view.querySelector("#showFilteredMissingSummariesHelp").addEventListener("click",
+            view.querySelector('#showFilteredMissingSummariesHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Filtered Missing Summaries", "For summaries of movies missing, show the filtered results.");
+                    Helpers.showInfo('Filtered Missing Summaries', 'For summaries of movies missing, show the filtered results.');
                 });
 
-            view.querySelector("#alwaysShowJustWatch").addEventListener("click",
+            view.querySelector('#alwaysShowJustWatch').addEventListener('click',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        config.movieSettings.alwaysShowJustWatch = view.querySelector("#alwaysShowJustWatch").checked;
+                        config.movieSettings.alwaysShowJustWatch = view.querySelector('#alwaysShowJustWatch').checked;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
-            view.querySelector("#alwaysShowJustWatchHelp").addEventListener("click",
+            view.querySelector('#alwaysShowJustWatchHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Always Show Just Watch", "When listing media streaming services always show a link for the Just Watch website");
+                    Helpers.showInfo('Always Show Just Watch', 'When listing media streaming services always show a link for the Just Watch website');
                 });
 
-            view.querySelector("#maxNumStreamingProviders").addEventListener("input",
+            view.querySelector('#maxNumStreamingProviders').addEventListener('input',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#maxNumStreamingProviders").value);
+                        const parsed = parseInt(view.querySelector('#maxNumStreamingProviders').value);
                         const value = Number.isNaN(parsed) ? 3 : parsed;
 
                         config.movieSettings.maxNumStreamingProviders = value;
@@ -140,28 +140,28 @@
                     });
                 }
             );
-            view.querySelector("#maxNumStreamingProvidersHelp").addEventListener("click",
+            view.querySelector('#maxNumStreamingProvidersHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Number of Streaming Providers", "How many Streaming Providers to show when listing media");
+                    Helpers.showInfo('Number of Streaming Providers', 'How many Streaming Providers to show when listing media');
                 });
 
-            view.querySelector("#showImages").addEventListener("click",
+            view.querySelector('#showImages').addEventListener('click',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        config.movieSettings.showImages = view.querySelector("#showImages").checked;
+                        config.movieSettings.showImages = view.querySelector('#showImages').checked;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
-            view.querySelector("#showImagesHelp").addEventListener("click",
+            view.querySelector('#showImagesHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Show Images", "In reports and summaries, show the images along with the titles");
+                    Helpers.showInfo('Show Images', 'In reports and summaries, show the images along with the titles');
                 });
 
-            view.querySelector("#numWatchedToReport").addEventListener("input",
+            view.querySelector('#numWatchedToReport').addEventListener('input',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#numWatchedToReport").value);
+                        const parsed = parseInt(view.querySelector('#numWatchedToReport').value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.movieSettings.numWatchedToReport = value;
@@ -169,15 +169,15 @@
                     });
                 }
             );
-            view.querySelector("#numWatchedToReportHelp").addEventListener("click",
+            view.querySelector('#numWatchedToReportHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Number of Watched Movies", "The default is 5, but you can limit how many Watched Movies to report on");
+                    Helpers.showInfo('Number of Watched Movies', 'The default is 5, but you can limit how many Watched Movies to report on');
                 });
 
-            view.querySelector("#numTiedToReport").addEventListener("input",
+            view.querySelector('#numTiedToReport').addEventListener('input',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#numTiedToReport").value);
+                        const parsed = parseInt(view.querySelector('#numTiedToReport').value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.movieSettings.numTiedToReport = value;
@@ -185,15 +185,15 @@
                     });
                 }
             );
-            view.querySelector("#numTiedToReportHelp").addEventListener("click",
+            view.querySelector('#numTiedToReportHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Number of Tied Videos", "The default is 5, but when reporting a list of media, and the value is tied how many do you want to show?");
+                    Helpers.showInfo('Number of Tied Videos', 'The default is 5, but when reporting a list of media, and the value is tied how many do you want to show?');
                 });
 
-            view.querySelector("#numGenresToReport").addEventListener("input",
+            view.querySelector('#numGenresToReport').addEventListener('input',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#numGenresToReport").value);
+                        const parsed = parseInt(view.querySelector('#numGenresToReport').value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.movieSettings.numGenresToReport = value;
@@ -201,15 +201,15 @@
                     });
                 }
             );
-            view.querySelector("#numGenresToReportHelp").addEventListener("click",
+            view.querySelector('#numGenresToReportHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Number of Genres", "The default is 5, but when reporting a list of genres, how many should be shown?");
+                    Helpers.showInfo('Number of Genres', 'The default is 5, but when reporting a list of genres, how many should be shown?');
                 });
 
-            view.querySelector("#numActorsToReport").addEventListener("input",
+            view.querySelector('#numActorsToReport').addEventListener('input',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#numActorsToReport").value);
+                        const parsed = parseInt(view.querySelector('#numActorsToReport').value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.movieSettings.numActorsToReport = value;
@@ -217,9 +217,9 @@
                     });
                 }
             );
-            view.querySelector("#numActorsToReportHelp").addEventListener("click",
+            view.querySelector('#numActorsToReportHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Number of Actors", "The default is 5, but when reporting a list of actors, how many should be shown?");
+                    Helpers.showInfo('Number of Actors', 'The default is 5, but when reporting a list of actors, how many should be shown?');
                 });
         };
     }

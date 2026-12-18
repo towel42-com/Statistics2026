@@ -1,5 +1,5 @@
 define([
-    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_Helpers.js'),
+    ApiClient.getUrl('Statistics2026/Asset', { file: 'Statistics2026_Pages_Helpers.js' }),
     'toast',
     'emby-textarea',
     'emby-checkbox'

@@ -663,7 +663,7 @@ namespace Statistics2026.Utilities
             string urlBase = string.Empty;
             if( proxy )
             {
-                urlBase = $"/emby/Statistics2026/tmdbimage";
+                urlBase = $"/Statistics2026/tmdbimage";
             }
             else
             {

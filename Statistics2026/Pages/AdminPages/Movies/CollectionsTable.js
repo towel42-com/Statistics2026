@@ -10,8 +10,8 @@ define([
         'use strict';
 
         const baseId = 'collection_results';
-        const baseUrl = "Statistics2026/collection_table";
-        const lastRunArray = ["MediaAnalysis", "CollectionAnalysis"];
+        const baseUrl = 'Statistics2026/collection_table';
+        const lastRunArray = ['MediaAnalysis', 'CollectionAnalysis'];
 
         return function (view, params) {
             /** @type {any} */
@@ -25,7 +25,7 @@ define([
                 }
 
                 Helpers.getUserPluginConfig().then(function (config) {
-                    Helpers.insertGetLastRunInfo(view, lastRunArray, "lastRunInfo");
+                    Helpers.insertGetLastRunInfo(view, lastRunArray, 'lastRunInfo');
                     loadTableData();
                 });
             });
@@ -43,31 +43,31 @@ define([
             function getTabulatorColumns() {
                 return [
                     {
-                        title: "Name",
-                        field: "DisplayName.SortBy",
-                        sorter: "string",
-                        hozAlign: "left",
+                        title: 'Name',
+                        field: 'DisplayName.SortBy',
+                        sorter: 'string',
+                        hozAlign: 'left',
                         headerSort: true,
                         variableHeight: false,
-                        headerFilter: "input",
-                        headerFilterPlaceholder: "Filter Collection...",
-                        tooltip: StatisticsTable.createTextTooltip("DisplayName"),
+                        headerFilter: 'input',
+                        headerFilterPlaceholder: 'Filter Collection...',
+                        tooltip: StatisticsTable.createTextTooltip('DisplayName'),
                         formatter: function (cell) {
                             const data = cell.getRow().getData();
-                            return StatisticsTable.formatHtmlWithImages(cell, data.DisplayName ? data.DisplayName.Text : "");
+                            return StatisticsTable.formatHtmlWithImages(cell, data.DisplayName ? data.DisplayName.Text : '');
                         }
                     },
                     {
-                        title: "Collection Progress",
-                        field: "CollectionProgress",
-                        sorter: "number",
-                        hozAlign: "left",
+                        title: 'Collection Progress',
+                        field: 'CollectionProgress',
+                        sorter: 'number',
+                        hozAlign: 'left',
                         headerSort: true,
                         variableHeight: false,
-                        tooltip: StatisticsTable.createTextTooltip("Extra"),
+                        tooltip: StatisticsTable.createTextTooltip('Extra'),
                         formatter: function (cell) {
                             const data = cell.getRow().getData();
-                            return data.Extra ? data.Extra : "";
+                            return data.Extra ? data.Extra : '';
                         }
                     }
                 ];

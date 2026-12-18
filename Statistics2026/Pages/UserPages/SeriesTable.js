@@ -2,9 +2,9 @@ define([
     'baseView',
     'loading',
     'mainTabsManager',
-    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_UserPages_UserHelpers.js'),
-    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_Helpers.js'),
-    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_StatisticsTable.js'),
+    ApiClient.getUrl('Statistics2026/Asset', { file: 'Statistics2026_Pages_UserPages_UserHelpers.js' }),
+    ApiClient.getUrl('Statistics2026/Asset', { file: 'Statistics2026_Pages_Helpers.js' }),
+    ApiClient.getUrl('Statistics2026/Asset', { file: 'Statistics2026_Pages_StatisticsTable.js' }),
     'emby-input',
     'emby-button',
     'emby-checkbox',
@@ -15,8 +15,8 @@ define([
         'use strict';
 
         const baseId = 'series_results';
-        const baseUrl = "Statistics2026/series_table";
-        const lastRunArray = ["MediaAnalysis", "SeriesAnalysis"];
+        const baseUrl = 'Statistics2026/series_table';
+        const lastRunArray = ['MediaAnalysis', 'SeriesAnalysis'];
 
         return function (view, params) {
             /** @type {any} */
@@ -37,7 +37,7 @@ define([
                 }
 
                 Helpers.getUserPluginConfig().then(function (config) {
-                    Helpers.insertGetLastRunInfo(view, lastRunArray, "lastRunInfo");
+                    Helpers.insertGetLastRunInfo(view, lastRunArray, 'lastRunInfo');
                     loadTableData();
                 });
             });
@@ -55,54 +55,54 @@ define([
             function getTabulatorColumns() {
                 const columns = [
                     {
-                        title: "Name",
-                        field: "DisplayName.SortBy",
-                        sorter: "string",
-                        hozAlign: "left",
+                        title: 'Name',
+                        field: 'DisplayName.SortBy',
+                        sorter: 'string',
+                        hozAlign: 'left',
                         headerSort: true,
                         variableHeight: false,
-                        headerFilter: "input",
-                        headerFilterPlaceholder: "Filter Series...",
-                        tooltip: StatisticsTable.createTextTooltip("DisplayName"),
+                        headerFilter: 'input',
+                        headerFilterPlaceholder: 'Filter Series...',
+                        tooltip: StatisticsTable.createTextTooltip('DisplayName'),
                         formatter: function (cell) {
                             const data = cell.getRow().getData();
-                            return data.DisplayName ? data.DisplayName.Text : "";
+                            return data.DisplayName ? data.DisplayName.Text : '';
                         }
                     },
                     {
-                        title: "Premiere Date",
-                        field: "PremiereDate",
-                        sorter: "date",
-                        hozAlign: "left",
+                        title: 'Premiere Date',
+                        field: 'PremiereDate',
+                        sorter: 'date',
+                        hozAlign: 'left',
                         headerSort: true,
                         variableHeight: false,
-                        tooltip: StatisticsTable.createTextTooltip("PremiereDate"),
+                        tooltip: StatisticsTable.createTextTooltip('PremiereDate'),
                         formatter: function (cell) {
-                            return cell.getRow().getData().PremiereDate || "";
+                            return cell.getRow().getData().PremiereDate || '';
                         }
                     },
                     {
-                        title: "Episode Collection Progress",
-                        field: "CollectedInfoEp",
-                        sorter: "number",
-                        hozAlign: "left",
+                        title: 'Episode Collection Progress',
+                        field: 'CollectedInfoEp',
+                        sorter: 'number',
+                        hozAlign: 'left',
                         headerSort: true,
                         variableHeight: false,
-                        tooltip: StatisticsTable.createTextTooltip("Extra"),
+                        tooltip: StatisticsTable.createTextTooltip('Extra'),
                         formatter: function (cell) {
-                            return cell.getRow().getData().Extra || "";
+                            return cell.getRow().getData().Extra || '';
                         }
                     },
                     {
-                        title: "Specials Collection Progress",
-                        field: "CollectedInfoSp",
-                        sorter: "number",
-                        hozAlign: "left",
+                        title: 'Specials Collection Progress',
+                        field: 'CollectedInfoSp',
+                        sorter: 'number',
+                        hozAlign: 'left',
                         headerSort: true,
                         variableHeight: false,
-                        tooltip: StatisticsTable.createTextTooltip("Extra2"),
+                        tooltip: StatisticsTable.createTextTooltip('Extra2'),
                         formatter: function (cell) {
-                            return cell.getRow().getData().Extra2 || "";
+                            return cell.getRow().getData().Extra2 || '';
                         }
                     }
                 ];

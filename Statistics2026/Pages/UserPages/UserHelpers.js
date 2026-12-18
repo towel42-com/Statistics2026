@@ -49,7 +49,7 @@ define(function () {
 
     function getTabPageUrl(pageName) {
         let url = ApiClient.getUrl(getRelativeTabPageUrl(pageName));
-        url = url.replace("/emby", "");
+        url = url.replace('/emby', '');
         return url;
     }
 

@@ -18,8 +18,8 @@
                 return;
             }
 
-            view.querySelector("#pageIntro").innerHTML = "<b>Status of the Statistics 2026 system</b>";
-            Helpers.insertSystemStatus(view, "lastRunInfo");
+            view.querySelector('#pageIntro').innerHTML = '<b>Status of the Statistics 2026 system</b>';
+            Helpers.insertSystemStatus(view, 'lastRunInfo');
             Dashboard.hideLoadingMsg();
         }
 

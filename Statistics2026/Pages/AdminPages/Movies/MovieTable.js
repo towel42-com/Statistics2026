@@ -12,8 +12,8 @@ define([
 
         const baseId = 'movie_results';
         const filterId = 'movieDisplay';
-        const baseUrl = "Statistics2026/movie_table";
-        const lastRunArray = ["MediaAnalysis", "MissingMoviesAnalysis"];
+        const baseUrl = 'Statistics2026/movie_table';
+        const lastRunArray = ['MediaAnalysis', 'MissingMoviesAnalysis'];
         let showStreaming = true;
 
         return function (view, params) {
@@ -51,7 +51,7 @@ define([
                 Helpers.getUserPluginConfig().then(function (config) {
                     statusFilter.applyConfig(config);
 
-                    Helpers.insertGetLastRunInfo(view, lastRunArray, "lastRunInfo");
+                    Helpers.insertGetLastRunInfo(view, lastRunArray, 'lastRunInfo');
                     showStreaming = config.maxNumStreamingProviders != 0;
                     loadTableData();
                 });

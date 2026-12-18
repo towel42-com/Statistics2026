@@ -18,19 +18,19 @@
         function loadPage(view, params) {
             ApiClient.getPluginConfiguration(Helpers.pluginId).then(
                 function (config) {
-                    view.querySelector("#excludeAdmin").checked = config.reportSettings.excludeAdmin;
-                    view.querySelector("#hasConnectUserID").checked = config.reportSettings.hasConnectUserID;
+                    view.querySelector('#excludeAdmin').checked = config.reportSettings.excludeAdmin;
+                    view.querySelector('#hasConnectUserID').checked = config.reportSettings.hasConnectUserID;
                 });
 
             Helpers.getUserPluginConfig().then(
                 function (config) {
-                    view.querySelector("#showImages").checked = config.reportSettings.showImages;
+                    view.querySelector('#showImages').checked = config.reportSettings.showImages;
 
-                    view.querySelector("#numFavoriteYears").value = config.reportSettings.numFavoriteYears;
-                    view.querySelector("#numGenresToReport").value = config.reportSettings.numGenresToReport;
-                    view.querySelector("#numLastSeenToReport").value = config.reportSettings.numLastSeenToReport;
-                    view.querySelector("#numWatchedToReport").value = config.reportSettings.numWatchedToReport;
-                    view.querySelector("#numTiedToReport").value = config.reportSettings.numTiedToReport;
+                    view.querySelector('#numFavoriteYears').value = config.reportSettings.numFavoriteYears;
+                    view.querySelector('#numGenresToReport').value = config.reportSettings.numGenresToReport;
+                    view.querySelector('#numLastSeenToReport').value = config.reportSettings.numLastSeenToReport;
+                    view.querySelector('#numWatchedToReport').value = config.reportSettings.numWatchedToReport;
+                    view.querySelector('#numTiedToReport').value = config.reportSettings.numTiedToReport;
                 }
             );
         }
@@ -51,51 +51,51 @@
 
             });
 
-            view.querySelector("#excludeAdmin").addEventListener("click",
+            view.querySelector('#excludeAdmin').addEventListener('click',
                 function () {
                     ApiClient.getPluginConfiguration(Helpers.pluginId).then(
                         function (config) {
-                            config.reportSettings.excludeAdmin = view.querySelector("#excludeAdmin").checked;
+                            config.reportSettings.excludeAdmin = view.querySelector('#excludeAdmin').checked;
                             ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
                         });
                 }
             );
-            view.querySelector("#excludeAdminHelp").addEventListener("click",
+            view.querySelector('#excludeAdminHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Exclude Administrators", "For security reasons, Administrators are not typically viewers of media and likely should be excluded from analysis.");
+                    Helpers.showInfo('Exclude Administrators', 'For security reasons, Administrators are not typically viewers of media and likely should be excluded from analysis.');
                 });
 
-            view.querySelector("#hasConnectUserID").addEventListener("click",
+            view.querySelector('#hasConnectUserID').addEventListener('click',
                 function () {
                     ApiClient.getPluginConfiguration(Helpers.pluginId).then(
                         function (config) {
-                            config.reportSettings.hasConnectUserID = view.querySelector("#hasConnectUserID").checked;
+                            config.reportSettings.hasConnectUserID = view.querySelector('#hasConnectUserID').checked;
                             ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
                         });
                 }
             );
-            view.querySelector("#hasConnectUserIDHelp").addEventListener("click",
+            view.querySelector('#hasConnectUserIDHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Show Users with Connect User ID", "Normally all users are shown, checking this option will display only users with a Connect User ID.");
+                    Helpers.showInfo('Show Users with Connect User ID', 'Normally all users are shown, checking this option will display only users with a Connect User ID.');
                 });
 
-            view.querySelector("#showImages").addEventListener("click",
+            view.querySelector('#showImages').addEventListener('click',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        config.reportSettings.showImages = view.querySelector("#showImages").checked;
+                        config.reportSettings.showImages = view.querySelector('#showImages').checked;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
-            view.querySelector("#showImagesHelp").addEventListener("click",
+            view.querySelector('#showImagesHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Show Images", "In reports and summaries, show the images along with the titles");
+                    Helpers.showInfo('Show Images', 'In reports and summaries, show the images along with the titles');
                 });
 
-            view.querySelector("#numFavoriteYears").addEventListener("input",
+            view.querySelector('#numFavoriteYears').addEventListener('input',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#numFavoriteYears").value);
+                        const parsed = parseInt(view.querySelector('#numFavoriteYears').value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.reportSettings.numFavoriteYears = value;
@@ -103,15 +103,15 @@
                     });
                 }
             );
-            view.querySelector("#numFavoriteYearsHelp").addEventListener("click",
+            view.querySelector('#numFavoriteYearsHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Number of Favorite Years", "The default is 5, but when reporting a list of favorite years, how many should be shown?");
+                    Helpers.showInfo('Number of Favorite Years', 'The default is 5, but when reporting a list of favorite years, how many should be shown?');
                 });
 
-            view.querySelector("#numGenresToReport").addEventListener("input",
+            view.querySelector('#numGenresToReport').addEventListener('input',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#numGenresToReport").value);
+                        const parsed = parseInt(view.querySelector('#numGenresToReport').value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.reportSettings.numGenresToReport = value;
@@ -119,15 +119,15 @@
                     });
                 }
             );
-            view.querySelector("#numGenresToReportHelp").addEventListener("click",
+            view.querySelector('#numGenresToReportHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Number of Genres", "The default is 5, but when reporting a list of genres, how many should be shown?");
+                    Helpers.showInfo('Number of Genres', 'The default is 5, but when reporting a list of genres, how many should be shown?');
                 });
 
-            view.querySelector("#numLastSeenToReport").addEventListener("input",
+            view.querySelector('#numLastSeenToReport').addEventListener('input',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#numLastSeenToReport").value);
+                        const parsed = parseInt(view.querySelector('#numLastSeenToReport').value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.reportSettings.numLastSeenToReport = value;
@@ -135,15 +135,15 @@
                     });
                 }
             );
-            view.querySelector("#numLastSeenToReportHelp").addEventListener("click",
+            view.querySelector('#numLastSeenToReportHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Number of Last Seen", "The default is 5, but when reporting a list of last seen videos, how many should be shown?");
+                    Helpers.showInfo('Number of Last Seen', 'The default is 5, but when reporting a list of last seen videos, how many should be shown?');
                 });
 
-            view.querySelector("#numWatchedToReport").addEventListener("input",
+            view.querySelector('#numWatchedToReport').addEventListener('input',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#numWatchedToReport").value);
+                        const parsed = parseInt(view.querySelector('#numWatchedToReport').value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.reportSettings.numWatchedToReport = value;
@@ -151,15 +151,15 @@
                     });
                 }
             );
-            view.querySelector("#numWatchedToReportHelp").addEventListener("click",
+            view.querySelector('#numWatchedToReportHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Number of Most Watched", "The default is 5, but when reporting a list of most watched videos, how many should be shown?");
+                    Helpers.showInfo('Number of Most Watched', 'The default is 5, but when reporting a list of most watched videos, how many should be shown?');
                 });
 
-            view.querySelector("#numTiedToReport").addEventListener("input",
+            view.querySelector('#numTiedToReport').addEventListener('input',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#numTiedToReport").value);
+                        const parsed = parseInt(view.querySelector('#numTiedToReport').value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.reportSettings.numTiedToReport = value;
@@ -167,9 +167,9 @@
                     });
                 }
             );
-            view.querySelector("#numTiedToReportHelp").addEventListener("click",
+            view.querySelector('#numTiedToReportHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Number of Tied Movies", "The default is 5, but when reporting a list of movies, and the value is tied how many do you want to show?");
+                    Helpers.showInfo('Number of Tied Movies', 'The default is 5, but when reporting a list of movies, and the value is tied how many do you want to show?');
                 });
         };
     }

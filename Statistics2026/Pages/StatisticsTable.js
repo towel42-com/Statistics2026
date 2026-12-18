@@ -1,5 +1,5 @@
 define([
-    ApiClient.getUrl('web/configurationpage?name=Statistics2026_tabulator_tabulator.js')
+    ApiClient.getUrl('Statistics2026/Asset', { file: 'Statistics2026_tabulator_tabulator.js' })
 ], function (Tabulator) {
     'use strict';
 
@@ -30,30 +30,30 @@ define([
         entries.forEach(function (entry) {
             if (entry.isIntersecting) {
                 const img = /** @type {HTMLImageElement} */ (entry.target);
-                const dataSrc = img.getAttribute("data-src");
+                const dataSrc = img.getAttribute('data-src');
                 if (dataSrc) {
                     /** @type {string} */
                     let resolvedSrc = dataSrc;
                     if (!/^(https?:|data:)/i.test(resolvedSrc)) {
-                        const apiUrl = resolvedSrc.startsWith("/")
+                        const apiUrl = resolvedSrc.startsWith('/')
                             ? resolvedSrc
                             : ApiClient.getUrl(resolvedSrc);
                         resolvedSrc = String(apiUrl || resolvedSrc);
                         const token = ApiClient.accessToken();
                         if (token && !/[?&]api_key=/i.test(resolvedSrc)) {
-                            resolvedSrc += (resolvedSrc.includes("?") ? "&" : "?") + "api_key=" + encodeURIComponent(token);
+                            resolvedSrc += (resolvedSrc.includes('?') ? '&' : '?') + 'api_key=' + encodeURIComponent(token);
                         }
                     }
 
                     img.src = resolvedSrc;
-                    img.removeAttribute("data-src");
-                    img.classList.remove("lazy");
+                    img.removeAttribute('data-src');
+                    img.classList.remove('lazy');
                 }
                 observer.unobserve(img);
             }
         });
     }, {
-        rootMargin: "100px 0px"
+        rootMargin: '100px 0px'
     });
 
     /**
@@ -62,7 +62,7 @@ define([
      * @returns {Promise<Record<string, any>>}
      */
     async function fetchUserPluginConfig() {
-        const url = ApiClient.getUrl('/emby/Statistics2026/get_user_config');
+        const url = ApiClient.getUrl('/Statistics2026/get_user_config');
         return await ApiClient.getJSON(url);
     }
 
@@ -73,7 +73,7 @@ define([
      * @returns {Promise<*>}
      */
     async function persistUserPluginConfig(config) {
-        const url = ApiClient.getUrl('/emby/Statistics2026/set_user_config');
+        const url = ApiClient.getUrl('/Statistics2026/set_user_config');
         return await ApiClient.ajax({
             type: 'POST',
             url: url,
@@ -202,7 +202,7 @@ define([
                 pagination: true,
                 paginationMode: 'remote',
                 paginationSize: 25,
-                paginationCounter: "rows",
+                paginationCounter: 'rows',
                 paginationSizeSelector: [25, 50, 100, 250, 500],
                 sortMode: 'remote',
                 filterMode: 'remote',
@@ -714,15 +714,15 @@ define([
          */
         static formatHtmlWithImages(cell, html) {
             if (!html) {
-                return "";
+                return '';
             }
 
-            const wrapper = document.createElement("div");
+            const wrapper = document.createElement('div');
             wrapper.innerHTML = html;
 
-            const images = wrapper.querySelectorAll("img");
+            const images = wrapper.querySelectorAll('img');
             images.forEach(function (img) {
-                img.addEventListener("load", function () {
+                img.addEventListener('load', function () {
                     const row = cell.getRow();
                     if (row) {
                         row.normalizeHeight();
@@ -734,7 +734,7 @@ define([
                     }
                 }, { once: true });
 
-                if (img.hasAttribute("data-src")) {
+                if (img.hasAttribute('data-src')) {
                     lazyImageObserver.observe(img);
                 }
             });
@@ -755,7 +755,7 @@ define([
                     return prop.SortBy;
                 }
                 const cellEl = /** @type {HTMLElement | null} */ (cell.getElement());
-                return cellEl ? cellEl.innerText.trim() : "";
+                return cellEl ? cellEl.innerText.trim() : '';
             };
         }
 
@@ -766,14 +766,14 @@ define([
         static getTVProgressColumns() {
             return [
                 {
-                    title: "TV Series (Premiere Year)",
-                    field: "Name",
-                    sorter: "string",
-                    hozAlign: "left",
+                    title: 'TV Series (Premiere Year)',
+                    field: 'Name',
+                    sorter: 'string',
+                    hozAlign: 'left',
                     headerSort: true,
                     variableHeight: false,
-                    headerFilter: "input",
-                    headerFilterPlaceholder: "Filter series...",
+                    headerFilter: 'input',
+                    headerFilterPlaceholder: 'Filter series...',
                     tooltip: function (/** @type {Event} */ e, /** @type {any} */ cell) {
                         const info = cell.getRow().getData();
                         return `${info.Name} (${info.PremiereYear})`;
@@ -782,44 +782,44 @@ define([
                         const item = cell.getRow().getData();
                         const yearString = (item.PremiereYear && item.PremiereYear > 0)
                             ? `(${item.PremiereYear})`
-                            : "";
+                            : '';
 
-                        const wrapper = document.createElement("span");
-                        wrapper.style.fontWeight = "500";
+                        const wrapper = document.createElement('span');
+                        wrapper.style.fontWeight = '500';
                         wrapper.innerHTML = `${item.Name} <span style="opacity: 0.6; font-size: 0.9em; margin-left: 4px;">${yearString}</span>`;
                         return wrapper;
                     }
                 },
                 {
                     title: 'Progress <span class="infoBlock" id="episodesInfo" style="margin-left: 6px; cursor: pointer;"><i class="md-icon">info</i></span>',
-                    field: "EpisodeProgess",
-                    sorter: "number",
-                    hozAlign: "left",
+                    field: 'EpisodeProgess',
+                    sorter: 'number',
+                    hozAlign: 'left',
                     headerSort: true,
                     variableHeight: false,
                     tooltip: function (/** @type {Event} */ e, /** @type {any} */ cell) {
                         const info = cell.getRow().getData();
-                        return info.Episodes ? info.Episodes.String : "";
+                        return info.Episodes ? info.Episodes.String : '';
                     },
                     formatter: function (/** @type {any} */ cell) {
                         const info = cell.getRow().getData();
                         const el = cell.getElement();
 
-                        if (el && info.Episodes && typeof info.Episodes.Percent === "number") {
+                        if (el && info.Episodes && typeof info.Episodes.Percent === 'number') {
                             const progressClass = calculateProgressClass(info.Episodes.Percent);
                             if (progressClass) {
                                 el.classList.add(progressClass);
                             }
                         }
 
-                        return info.Episodes ? info.Episodes.String : "";
+                        return info.Episodes ? info.Episodes.String : '';
                     }
                 },
                 {
-                    title: "Score",
-                    field: "Score",
-                    sorter: "number",
-                    hozAlign: "left",
+                    title: 'Score',
+                    field: 'Score',
+                    sorter: 'number',
+                    hozAlign: 'left',
                     headerSort: true,
                     variableHeight: false,
                     tooltip: function (/** @type {Event} */ e, /** @type {any} */ cell) {
@@ -832,25 +832,25 @@ define([
                     }
                 },
                 {
-                    title: "Series Status",
-                    field: "Status",
-                    sorter: "string",
-                    hozAlign: "left",
+                    title: 'Series Status',
+                    field: 'Status',
+                    sorter: 'string',
+                    hozAlign: 'left',
                     headerSort: true,
                     variableHeight: false,
-                    headerFilter: "list",
+                    headerFilter: 'list',
                     headerFilterParams: {
                         values: {
-                            "": "All",
-                            "Continuing": "Continuing",
-                            "Ended": "Ended"
+                            '': 'All',
+                            'Continuing': 'Continuing',
+                            'Ended': 'Ended'
                         }
                     },
                     tooltip: function (/** @type {Event} */ e, /** @type {any} */ cell) {
-                        return cell.getRow().getData().SeriesStatus || "";
+                        return cell.getRow().getData().SeriesStatus || '';
                     },
                     formatter: function (/** @type {any} */ cell) {
-                        return cell.getRow().getData().SeriesStatus || "";
+                        return cell.getRow().getData().SeriesStatus || '';
                     }
                 }
             ];
@@ -869,7 +869,7 @@ define([
          */
         static getMediaColumns(options = {}) {
             const resolvedOptions = {
-                parentName: "",
+                parentName: '',
                 showOnServer: false,
                 showMissing: false,
                 showStreaming: false,
@@ -881,55 +881,55 @@ define([
             /** @type {Array<Record<string, any>>} */
             const columns = [
                 {
-                    title: "Name",
-                    field: "DisplayName.SortBy",
-                    sorter: "string",
-                    headerFilter: "input",
-                    headerFilterPlaceholder: "Filter name...",
-                    hozAlign: "left",
+                    title: 'Name',
+                    field: 'DisplayName.SortBy',
+                    sorter: 'string',
+                    headerFilter: 'input',
+                    headerFilterPlaceholder: 'Filter name...',
+                    hozAlign: 'left',
                     headerSort: true,
                     variableHeight: false,
-                    tooltip: StatisticsTable.createTextTooltip("DisplayName"),
+                    tooltip: StatisticsTable.createTextTooltip('DisplayName'),
                     formatter: function (/** @type {any} */ cell) {
                         const data = cell.getRow().getData();
-                        return StatisticsTable.formatHtmlWithImages(cell, data.DisplayName ? data.DisplayName.Text : "");
+                        return StatisticsTable.formatHtmlWithImages(cell, data.DisplayName ? data.DisplayName.Text : '');
                     }
                 },
                 {
                     title: resolvedOptions.parentName,
-                    field: "ParentName.SortBy",
-                    sorter: "string",
-                    headerFilter: "input",
+                    field: 'ParentName.SortBy',
+                    sorter: 'string',
+                    headerFilter: 'input',
                     headerFilterPlaceholder: `Filter ${resolvedOptions.parentName}...`,
-                    hozAlign: "left",
+                    hozAlign: 'left',
                     headerSort: true,
                     variableHeight: false,
-                    tooltip: StatisticsTable.createTextTooltip("ParentName"),
+                    tooltip: StatisticsTable.createTextTooltip('ParentName'),
                     formatter: function (/** @type {any} */ cell) {
                         const data = cell.getRow().getData();
-                        return StatisticsTable.formatHtmlWithImages(cell, data.ParentName ? data.ParentName.Text : "");
+                        return StatisticsTable.formatHtmlWithImages(cell, data.ParentName ? data.ParentName.Text : '');
                     }
                 },
                 {
-                    title: "Premiere Date",
-                    field: "PremiereDate",
-                    sorter: "date",
-                    hozAlign: "left",
+                    title: 'Premiere Date',
+                    field: 'PremiereDate',
+                    sorter: 'date',
+                    hozAlign: 'left',
                     headerSort: true,
                     variableHeight: false,
-                    tooltip: StatisticsTable.createTextTooltip("PremiereDate"),
+                    tooltip: StatisticsTable.createTextTooltip('PremiereDate'),
                     formatter: function (/** @type {any} */ cell) {
                         const data = cell.getRow().getData();
                         const el = cell.getElement();
 
-                        if (el && resolvedOptions.showMissing && data.SearchLocation && data.SearchLocation.Text !== "" && data.PremiereDate) {
+                        if (el && resolvedOptions.showMissing && data.SearchLocation && data.SearchLocation.Text !== '' && data.PremiereDate) {
                             const statusClass = calculateMediaStatusClass(new Date(data.PremiereDate));
                             if (statusClass) {
                                 el.classList.add(statusClass);
                             }
                         }
 
-                        return data.PremiereDate || "";
+                        return data.PremiereDate || '';
                     }
                 }
             ];
@@ -937,58 +937,58 @@ define([
             if (resolvedOptions.showOnServer) {
                 columns.push(
                     {
-                        title: "Resolution",
-                        field: "ResolutionDetail",
-                        sorter: "string",
-                        headerFilter: "input",
-                        headerFilterPlaceholder: "Filter resolution...",
-                        hozAlign: "left",
+                        title: 'Resolution',
+                        field: 'ResolutionDetail',
+                        sorter: 'string',
+                        headerFilter: 'input',
+                        headerFilterPlaceholder: 'Filter resolution...',
+                        hozAlign: 'left',
                         headerSort: true,
                         variableHeight: false,
-                        tooltip: StatisticsTable.createTextTooltip("ResolutionDetail"),
+                        tooltip: StatisticsTable.createTextTooltip('ResolutionDetail'),
                         formatter: function (/** @type {any} */ cell) {
-                            return cell.getRow().getData().ResolutionDetail || "";
+                            return cell.getRow().getData().ResolutionDetail || '';
                         }
                     },
                     {
-                        title: "Codec",
-                        field: "Codec",
-                        sorter: "string",
-                        headerFilter: "input",
-                        headerFilterPlaceholder: "Filter codec...",
-                        hozAlign: "left",
+                        title: 'Codec',
+                        field: 'Codec',
+                        sorter: 'string',
+                        headerFilter: 'input',
+                        headerFilterPlaceholder: 'Filter codec...',
+                        hozAlign: 'left',
                         headerSort: true,
                         variableHeight: false,
-                        tooltip: StatisticsTable.createTextTooltip("Codec"),
+                        tooltip: StatisticsTable.createTextTooltip('Codec'),
                         formatter: function (/** @type {any} */ cell) {
-                            return cell.getRow().getData().Codec || "";
+                            return cell.getRow().getData().Codec || '';
                         }
                     },
                     {
-                        title: "Dolby Vision Profile",
-                        field: "DolbyVisionProfile",
-                        sorter: "string",
-                        headerFilter: "input",
-                        headerFilterPlaceholder: "Filter Dolby Vision profile...",
-                        hozAlign: "left",
+                        title: 'Dolby Vision Profile',
+                        field: 'DolbyVisionProfile',
+                        sorter: 'string',
+                        headerFilter: 'input',
+                        headerFilterPlaceholder: 'Filter Dolby Vision profile...',
+                        hozAlign: 'left',
                         headerSort: true,
-                        tooltip: StatisticsTable.createTextTooltip("DolbyVisionProfile"),
+                        tooltip: StatisticsTable.createTextTooltip('DolbyVisionProfile'),
                         formatter: function (/** @type {any} */ cell) {
-                            return cell.getRow().getData().DolbyVisionProfile || "";
+                            return cell.getRow().getData().DolbyVisionProfile || '';
                         }
                     },
                     {
-                        title: "Subtitle Codec",
-                        field: "SubtitleCodec",
-                        sorter: "string",
-                        headerFilter: "input",
-                        headerFilterPlaceholder: "Filter subtitle codec...",
-                        hozAlign: "left",
+                        title: 'Subtitle Codec',
+                        field: 'SubtitleCodec',
+                        sorter: 'string',
+                        headerFilter: 'input',
+                        headerFilterPlaceholder: 'Filter subtitle codec...',
+                        hozAlign: 'left',
                         headerSort: true,
                         variableHeight: false,
-                        tooltip: StatisticsTable.createTextTooltip("SubtitleCodec"),
+                        tooltip: StatisticsTable.createTextTooltip('SubtitleCodec'),
                         formatter: function (/** @type {any} */ cell) {
-                            return cell.getRow().getData().SubtitleCodec || "";
+                            return cell.getRow().getData().SubtitleCodec || '';
                         }
                     }
                 );
@@ -996,72 +996,72 @@ define([
 
             if (resolvedOptions.showStreaming && !resolvedOptions.isUserBasedTable) {
                 columns.push({
-                    title: "Streaming Provider(s)",
-                    field: "StreamingProviders.SortBy",
+                    title: 'Streaming Provider(s)',
+                    field: 'StreamingProviders.SortBy',
                     headerSort: false,
-                    sorter: "string",
-                    hozAlign: "left",
+                    sorter: 'string',
+                    hozAlign: 'left',
                     variableHeight: true,
-                    tooltip: StatisticsTable.createTextTooltip("StreamingProviders"),
+                    tooltip: StatisticsTable.createTextTooltip('StreamingProviders'),
                     formatter: function (/** @type {any} */ cell) {
                         const data = cell.getRow().getData();
-                        return StatisticsTable.formatHtmlWithImages(cell, data.StreamingProviders ? data.StreamingProviders.Text : "");
+                        return StatisticsTable.formatHtmlWithImages(cell, data.StreamingProviders ? data.StreamingProviders.Text : '');
                     }
                 });
             }
 
             if (resolvedOptions.showMissing && !resolvedOptions.isUserBasedTable) {
                 columns.push({
-                    title: "Search Locations",
-                    field: "SearchLocation.SortBy",
-                    sorter: "string",
-                    hozAlign: "left",
+                    title: 'Search Locations',
+                    field: 'SearchLocation.SortBy',
+                    sorter: 'string',
+                    hozAlign: 'left',
                     headerSort: false,
-                    tooltip: StatisticsTable.createTextTooltip("SearchLocation"),
+                    tooltip: StatisticsTable.createTextTooltip('SearchLocation'),
                     formatter: function (/** @type {any} */ cell) {
                         const data = cell.getRow().getData();
-                        return data.SearchLocation ? data.SearchLocation.Text : "";
+                        return data.SearchLocation ? data.SearchLocation.Text : '';
                     }
                 });
             }
 
             if (resolvedOptions.showOnServer && resolvedOptions.showValidation) {
                 columns.push({
-                    title: "Validation",
-                    field: "Validation",
-                    sorter: "string",
+                    title: 'Validation',
+                    field: 'Validation',
+                    sorter: 'string',
                     minWidth: 195,
-                    hozAlign: "left",
+                    hozAlign: 'left',
                     headerSort: true,
                     variableHeight: false,
-                    headerFilterPlaceholder: "Validation issues...",
+                    headerFilterPlaceholder: 'Validation issues...',
                     headerFilter: function (/** @type {any} */ cell, /** @type {any} */ onRendered, /** @type {(val: any) => void} */ success) {
-                        const label = document.createElement("label");
-                        label.className = "emby-checkbox-label";
-                        label.style.setProperty("margin", "4px 0 0 0", "important");
-                        label.style.setProperty("width", "auto", "important");
-                        label.style.setProperty("white-space", "nowrap", "important");
-                        label.style.setProperty("text-align", "left", "important");
+                        const label = document.createElement('label');
+                        label.className = 'emby-checkbox-label';
+                        label.style.setProperty('margin', '4px 0 0 0', 'important');
+                        label.style.setProperty('width', 'auto', 'important');
+                        label.style.setProperty('white-space', 'nowrap', 'important');
+                        label.style.setProperty('text-align', 'left', 'important');
                         label.innerHTML = `
         <input is="emby-checkbox" type="checkbox" />
         <span class="checkboxLabel">Has Validation issue?</span>
     `;
 
-                        const checkbox = /** @type {HTMLInputElement | null} */ (label.querySelector("input"));
+                        const checkbox = /** @type {HTMLInputElement | null} */ (label.querySelector('input'));
                         if (checkbox) {
-                            checkbox.addEventListener("change", function () {
-                                success(checkbox.checked ? "true" : "");
+                            checkbox.addEventListener('change', function () {
+                                success(checkbox.checked ? 'true' : '');
                             });
                         }
 
-                        label.addEventListener("click", function (e) {
+                        label.addEventListener('click', function (e) {
                             e.stopPropagation();
                         });
 
                         return label;
                     },
                     headerFilterLiveFilter: false,
-                    tooltip: StatisticsTable.createTextTooltip("Validation"),
+                    tooltip: StatisticsTable.createTextTooltip('Validation'),
                     formatter: function (/** @type {any} */ cell) {
                         const data = cell.getRow().getData();
                         return data.Validation;
@@ -1071,18 +1071,18 @@ define([
 
             if (resolvedOptions.showOnServer && !resolvedOptions.isUserBasedTable) {
                 columns.push({
-                    title: "Location on Server",
-                    field: "ServerLocation.SortBy",
-                    sorter: "string",
-                    headerFilter: "input",
-                    headerFilterPlaceholder: "Filter location...",
-                    hozAlign: "left",
+                    title: 'Location on Server',
+                    field: 'ServerLocation.SortBy',
+                    sorter: 'string',
+                    headerFilter: 'input',
+                    headerFilterPlaceholder: 'Filter location...',
+                    hozAlign: 'left',
                     headerSort: true,
                     variableHeight: false,
-                    tooltip: StatisticsTable.createTextTooltip("ServerLocation"),
+                    tooltip: StatisticsTable.createTextTooltip('ServerLocation'),
                     formatter: function (/** @type {any} */ cell) {
                         const data = cell.getRow().getData();
-                        return data.ServerLocation ? data.ServerLocation.Text : "";
+                        return data.ServerLocation ? data.ServerLocation.Text : '';
                     }
                 });
             }

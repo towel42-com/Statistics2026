@@ -17,7 +17,7 @@
                     return;
                 }
 
-                Helpers.insertGetLastRunInfo(view, ["UserAnalysis", "UserWatchDataAnalysis"], "lastRunInfo");
+                Helpers.insertGetLastRunInfo(view, ['UserAnalysis', 'UserWatchDataAnalysis'], 'lastRunInfo');
                 Helpers.loadUsers(view, `#selectUser_UserSummary`, loadData);
             });
 
@@ -29,7 +29,7 @@
 
             });
 
-            view.querySelector("#selectUser_UserSummary").addEventListener(`change`, /** @this {HTMLSelectElement} */function () {
+            view.querySelector('#selectUser_UserSummary').addEventListener(`change`, /** @this {HTMLSelectElement} */function () {
                 const userId = this.options[this.selectedIndex].value;
                 Helpers.setAdminPagesSelectedUserId(userId);
                 loadData(view, userId);

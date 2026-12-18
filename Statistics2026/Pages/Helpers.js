@@ -15,7 +15,7 @@ define([
          * Unique plugin identifier for the Statistics2026 Emby plugin.
          * @type {string}
          */
-        const pluginId = "23ADB024-F759-438F-B9A7-D5912A75596C";
+        const pluginId = '23ADB024-F759-438F-B9A7-D5912A75596C';
 
         /**
          * Sends a GET request to retrieve JSON data from the specified URL.
@@ -26,11 +26,11 @@ define([
          * @returns {Promise<*>} Parsed JSON response from the endpoint.
          */
         async function getStatistics2026Data(url_to_get, options = {}) {
-            console.log("getStatistics2026Data Url = " + url_to_get);
+            console.log('getStatistics2026Data Url = ' + url_to_get);
             return ApiClient.ajax({
-                type: "GET",
+                type: 'GET',
                 url: url_to_get,
-                dataType: "json",
+                dataType: 'json',
                 signal: options.signal
             });
         }
@@ -42,7 +42,7 @@ define([
          * @returns {Promise<Record<string, any>>} The user plugin configuration object.
          */
         async function getUserPluginConfig() {
-            const url = ApiClient.getUrl('/emby/Statistics2026/get_user_config');
+            const url = ApiClient.getUrl('/Statistics2026/get_user_config');
             console.log(`getUserPluginConfig: ${url}`);
 
             return await ApiClient.getJSON(url);
@@ -56,7 +56,7 @@ define([
          * @returns {Promise<*>} Server response from the POST request.
          */
         async function updateUserPluginConfiguration(config) {
-            const url = ApiClient.getUrl('/emby/Statistics2026/set_user_config');
+            const url = ApiClient.getUrl('/Statistics2026/set_user_config');
             console.log(`updateUserPluginConfiguration: ${url}`);
 
             const payload = JSON.stringify(config);
@@ -75,13 +75,13 @@ define([
          * @returns {Promise<boolean>} True if the database state is valid, otherwise false.
          */
         async function CheckForValidConfig() {
-            const urlText = "/emby/Statistics2026/database_status";
+            const urlText = '/Statistics2026/database_status';
             const url = ApiClient.getUrl(urlText);
 
             let response = await ApiClient.getJSON(url).catch(error => {
                 const errorMessage = `'${error}' - '${urlText}'`;
-                console.error("database_status failed:", errorMessage);
-                showInfo("Problem connecting to back end", errorMessage, false);
+                console.error('database_status failed:', errorMessage);
+                showInfo('Problem connecting to back end', errorMessage, false);
                 return null;
             });
 
@@ -95,33 +95,33 @@ define([
             }
 
             if (!response.DBStateOK) {
-                let errorMessage = "";
+                let errorMessage = '';
                 /** @type {any} */
                 let systemStatusObj = null;
 
                 systemStatusObj = await getSystemStatusAsync().catch(error => {
                     errorMessage = `'${error}'`;
-                    console.error("getSystemStatus failed:", errorMessage);
+                    console.error('getSystemStatus failed:', errorMessage);
                     return null;
                 });
 
                 let message = `<div>${response.DBStateMessage}</div>`;
 
                 if (systemStatusObj != null) {
-                    if (systemStatusObj.html != "" && systemStatusObj.html !== undefined) {
+                    if (systemStatusObj.html != '' && systemStatusObj.html !== undefined) {
                         message += systemStatusObj.html;
                     }
 
-                    if (systemStatusObj.error != "" && systemStatusObj.error !== undefined) {
+                    if (systemStatusObj.error != '' && systemStatusObj.error !== undefined) {
                         errorMessage = systemStatusObj.error;
                     }
                 }
 
-                if (errorMessage != "" && errorMessage !== undefined) {
+                if (errorMessage != '' && errorMessage !== undefined) {
                     message += errorMessage;
                 }
 
-                const title = "Incomplete or Missing Database";
+                const title = 'Incomplete or Missing Database';
                 showInfo(title, message, true);
             }
             return Boolean(response.DBStateOK);
@@ -135,7 +135,7 @@ define([
          */
         async function isDebugLoggingEnabled() {
             try {
-                const url = ApiClient.getUrl("/emby/System/Configuration");
+                const url = ApiClient.getUrl('/System/Configuration');
                 let sysConfig = await ApiClient.getJSON(url);
                 return Boolean(sysConfig?.sysConfig?.EnableDebugLevelLogging);
             } catch (error) {
@@ -200,22 +200,22 @@ define([
         function LoadUserSummaryStats(view, userName, showLoadingFunc, hideLoadingFunc) {
             showLoadingFunc();
 
-            const titleEl = view.querySelector("#UserTitle");
+            const titleEl = view.querySelector('#UserTitle');
             if (titleEl) {
-                titleEl.innerHTML = "User Statistics for: " + userName;
+                titleEl.innerHTML = 'User Statistics for: ' + userName;
             }
 
-            const generalStatsEl = /** @type {HTMLElement | null} */ (view.querySelector("#generalStats"));
+            const generalStatsEl = /** @type {HTMLElement | null} */ (view.querySelector('#generalStats'));
             if (generalStatsEl) {
-                generalStatsEl.innerHTML = "";
+                generalStatsEl.innerHTML = '';
             }
 
             /** @type {Array<Promise<any>>} */
             var pendingPromises = [];
 
-            var generalStats = "";
-            generalStats += getSummaryInfo(view, "total_time_watched", { user: userName, parameters: "?episodes=all", promises: pendingPromises });
-            generalStats += getSummaryInfo(view, "total_watchable_time", { user: userName, parameters: "?episodes=all", promises: pendingPromises });
+            var generalStats = '';
+            generalStats += getSummaryInfo(view, 'total_time_watched', { user: userName, parameters: '?episodes=all', promises: pendingPromises });
+            generalStats += getSummaryInfo(view, 'total_watchable_time', { user: userName, parameters: '?episodes=all', promises: pendingPromises });
 
             if (generalStatsEl) {
                 generalStatsEl.innerHTML = generalStats;
@@ -238,39 +238,39 @@ define([
         function LoadUserMovieSummaryStats(view, userName, showLoadingFunc, hideLoadingFunc) {
             showLoadingFunc();
 
-            const titleEl = view.querySelector("#UserTitle");
+            const titleEl = view.querySelector('#UserTitle');
             if (titleEl) {
-                titleEl.innerHTML = "Movie Summary Statistics for: " + userName;
+                titleEl.innerHTML = 'Movie Summary Statistics for: ' + userName;
             }
 
-            const movieStatsEl = /** @type {HTMLElement | null} */ (view.querySelector("#movieStats"));
+            const movieStatsEl = /** @type {HTMLElement | null} */ (view.querySelector('#movieStats'));
             if (movieStatsEl) {
-                movieStatsEl.innerHTML = "";
+                movieStatsEl.innerHTML = '';
             }
 
             /** @type {Array<Promise<any>>} */
             var pendingPromises = [];
 
-            var movieStats = "";
-            movieStats += getSummaryInfo(view, "total_movie_count", { user: userName, promises: pendingPromises });
-            movieStats += getSummaryInfo(view, "total_movies_watched", { user: userName, promises: pendingPromises });
-            movieStats += getSummaryInfo(view, "movie_favorite_years", { user: userName, promises: pendingPromises });
-            movieStats += getSummaryInfo(view, "movie_favorite_genres", { user: userName, promises: pendingPromises });
-            movieStats += getSummaryInfo(view, "total_time_watched", { user: userName, parameters: "?episodes=false", promises: pendingPromises, div: "total_movie_time_watched" });
-            movieStats += getSummaryInfo(view, "total_watchable_time", { user: userName, parameters: "?episodes=false", promises: pendingPromises, div: "total_movie_watchable_time" });
+            var movieStats = '';
+            movieStats += getSummaryInfo(view, 'total_movie_count', { user: userName, promises: pendingPromises });
+            movieStats += getSummaryInfo(view, 'total_movies_watched', { user: userName, promises: pendingPromises });
+            movieStats += getSummaryInfo(view, 'movie_favorite_years', { user: userName, promises: pendingPromises });
+            movieStats += getSummaryInfo(view, 'movie_favorite_genres', { user: userName, promises: pendingPromises });
+            movieStats += getSummaryInfo(view, 'total_time_watched', { user: userName, parameters: '?episodes=false', promises: pendingPromises, div: 'total_movie_time_watched' });
+            movieStats += getSummaryInfo(view, 'total_watchable_time', { user: userName, parameters: '?episodes=false', promises: pendingPromises, div: 'total_movie_watchable_time' });
 
             if (movieStatsEl) {
                 movieStatsEl.innerHTML = movieStats;
             }
 
-            const movieMostWatchedEl = /** @type {HTMLElement | null} */ (view.querySelector("#movieMostWatchedStats"));
+            const movieMostWatchedEl = /** @type {HTMLElement | null} */ (view.querySelector('#movieMostWatchedStats'));
             if (movieMostWatchedEl) {
-                movieMostWatchedEl.innerHTML = "";
+                movieMostWatchedEl.innerHTML = '';
             }
 
-            var movieMostWatchedStats = "";
-            movieMostWatchedStats += getSummaryInfo(view, "last_seen", { user: userName, parameters: "?episodes=false", promises: pendingPromises, div: "last_seen_movies" });
-            movieMostWatchedStats += getSummaryInfo(view, "most_watched_movies", { user: userName, promises: pendingPromises });
+            var movieMostWatchedStats = '';
+            movieMostWatchedStats += getSummaryInfo(view, 'last_seen', { user: userName, parameters: '?episodes=false', promises: pendingPromises, div: 'last_seen_movies' });
+            movieMostWatchedStats += getSummaryInfo(view, 'most_watched_movies', { user: userName, promises: pendingPromises });
 
             if (movieMostWatchedEl) {
                 movieMostWatchedEl.innerHTML = movieMostWatchedStats;
@@ -293,39 +293,39 @@ define([
         function LoadUserTVSummaryStats(view, userName, showLoadingFunc, hideLoadingFunc) {
             showLoadingFunc();
 
-            const titleEl = view.querySelector("#UserTitle");
+            const titleEl = view.querySelector('#UserTitle');
             if (titleEl) {
-                titleEl.innerHTML = "TV Summary Statistics for: " + userName;
+                titleEl.innerHTML = 'TV Summary Statistics for: ' + userName;
             }
 
-            const showStatsEl = /** @type {HTMLElement | null} */ (view.querySelector("#showStats"));
+            const showStatsEl = /** @type {HTMLElement | null} */ (view.querySelector('#showStats'));
             if (showStatsEl) {
-                showStatsEl.innerHTML = "";
+                showStatsEl.innerHTML = '';
             }
 
             /** @type {Array<Promise<any>>} */
             var pendingPromises = [];
 
-            var showStats = "";
-            showStats += getSummaryInfo(view, "total_tv_count", { user: userName, promises: pendingPromises });
-            showStats += getSummaryInfo(view, "total_tv_watched", { user: userName, promises: pendingPromises });
-            showStats += getSummaryInfo(view, "total_series_finished", { user: userName, promises: pendingPromises });
-            showStats += getSummaryInfo(view, "tv_favorite_genres", { user: userName, promises: pendingPromises });
-            showStats += getSummaryInfo(view, "total_time_watched", { user: userName, parameters: "?episodes=true", promises: pendingPromises, div: "total_episode_time_watched" });
-            showStats += getSummaryInfo(view, "total_watchable_time", { user: userName, parameters: "?episodes=true", promises: pendingPromises, div: "total_episode_watchable_time" });
+            var showStats = '';
+            showStats += getSummaryInfo(view, 'total_tv_count', { user: userName, promises: pendingPromises });
+            showStats += getSummaryInfo(view, 'total_tv_watched', { user: userName, promises: pendingPromises });
+            showStats += getSummaryInfo(view, 'total_series_finished', { user: userName, promises: pendingPromises });
+            showStats += getSummaryInfo(view, 'tv_favorite_genres', { user: userName, promises: pendingPromises });
+            showStats += getSummaryInfo(view, 'total_time_watched', { user: userName, parameters: '?episodes=true', promises: pendingPromises, div: 'total_episode_time_watched' });
+            showStats += getSummaryInfo(view, 'total_watchable_time', { user: userName, parameters: '?episodes=true', promises: pendingPromises, div: 'total_episode_watchable_time' });
 
             if (showStatsEl) {
                 showStatsEl.innerHTML = showStats;
             }
 
-            const seriesMostWatchedEl = /** @type {HTMLElement | null} */ (view.querySelector("#seriesMostWatchedStats"));
+            const seriesMostWatchedEl = /** @type {HTMLElement | null} */ (view.querySelector('#seriesMostWatchedStats'));
             if (seriesMostWatchedEl) {
-                seriesMostWatchedEl.innerHTML = "";
+                seriesMostWatchedEl.innerHTML = '';
             }
 
-            var seriesMostWatchedStats = "";
-            seriesMostWatchedStats += getSummaryInfo(view, "last_seen", { user: userName, parameters: "?episodes=true", promises: pendingPromises, div: "last_seen_tv" });
-            seriesMostWatchedStats += getSummaryInfo(view, "most_watched_shows", { user: userName, promises: pendingPromises });
+            var seriesMostWatchedStats = '';
+            seriesMostWatchedStats += getSummaryInfo(view, 'last_seen', { user: userName, parameters: '?episodes=true', promises: pendingPromises, div: 'last_seen_tv' });
+            seriesMostWatchedStats += getSummaryInfo(view, 'most_watched_shows', { user: userName, promises: pendingPromises });
 
             if (seriesMostWatchedEl) {
                 seriesMostWatchedEl.innerHTML = seriesMostWatchedStats;
@@ -344,7 +344,7 @@ define([
          */
         async function getSystemStatusAsync() {
             let urlText = `/Statistics2026/get_system_status`;
-            console.info("get_system_status - '" + urlText + "'");
+            console.info(`get_system_status - '${urlText}'`);
             var url = ApiClient.getUrl(urlText);
 
             let response = await ApiClient.getJSON(url);
@@ -360,33 +360,33 @@ define([
          * @returns {Promise<void>}
          */
         async function insertSystemStatus(view, div) {
-            let errorMessage = "";
+            let errorMessage = '';
             /** @type {any} */
             let systemStatusObj = null;
 
             systemStatusObj = await getSystemStatusAsync().catch(error => {
                 errorMessage = `'${error}'`;
-                console.error("getSystemStatus failed:", errorMessage);
+                console.error('getSystemStatus failed:', errorMessage);
                 return null;
             });
 
             let message = '';
 
             if (systemStatusObj != null) {
-                if (systemStatusObj.html != "" && systemStatusObj.html !== undefined) {
+                if (systemStatusObj.html != '' && systemStatusObj.html !== undefined) {
                     message += systemStatusObj.html;
                 }
 
-                if (systemStatusObj.error != "" && systemStatusObj.error !== undefined) {
+                if (systemStatusObj.error != '' && systemStatusObj.error !== undefined) {
                     errorMessage = systemStatusObj.error;
                 }
             }
 
-            if (errorMessage != "" && errorMessage !== undefined) {
+            if (errorMessage != '' && errorMessage !== undefined) {
                 message += errorMessage;
             }
 
-            const targetEl = view.querySelector("#" + div);
+            const targetEl = view.querySelector('#' + div);
             if (targetEl) {
                 targetEl.innerHTML = message;
             }
@@ -402,7 +402,7 @@ define([
         async function getLastRunInfo(whichRuns) {
             var param = whichRuns.join(',');
             var urlText = `/Statistics2026/last_run_info?whichRuns=${param}`;
-            console.info("last_run_info - '" + urlText + "'");
+            console.info(`last_run_info - '${urlText}'`);
             var url = ApiClient.getUrl(urlText);
 
             let response = await ApiClient.getJSON(url);
@@ -420,7 +420,7 @@ define([
          */
         async function insertGetLastRunInfo(view, whichRuns, div) {
             await getUserPluginConfig().then(function (config) {
-                var item = /** @type {HTMLElement | null} */ (view.querySelector("#" + div));
+                var item = /** @type {HTMLElement | null} */ (view.querySelector('#' + div));
                 if (!item) {
                     return;
                 }
@@ -432,8 +432,8 @@ define([
                     getLastRunInfo(whichRuns).then(response => {
                         targetItem.innerHTML = response.html;
                     }).catch(error => {
-                        var errorMessage = "'" + error + "' - '" + div + "' - '" + whichRuns.join(',') + "'";
-                        console.error("insertGetLastRunInfo failed:", errorMessage);
+                        var errorMessage = `'${error}' - '${div}' - '${whichRuns.join(',')}'`;
+                        console.error('insertGetLastRunInfo failed:', errorMessage);
                         targetItem.innerHTML = `<tr><td colspan="2">Error loading ${whichRuns} status</td></tr>`;
                     });
                 }
@@ -452,30 +452,30 @@ define([
          * @param {{ user?: string, parameters?: string, div?: string, promises?: Array<Promise<any>> | null }} [options={}] - Optional request and container settings.
          * @returns {string} HTML string for the placeholder `<div>` element.
          */
-        function getSummaryInfo(view, whichSummary, { user = "", parameters = "", div = "", promises = null } = {}) {
-            var urlText = "/emby/Statistics2026/" + whichSummary;
-            if (user != "" && user !== undefined) {
-                urlText += "/" + user;
+        function getSummaryInfo(view, whichSummary, { user = '', parameters = '', div = '', promises = null } = {}) {
+            var urlText = '/Statistics2026/' + whichSummary;
+            if (user != '' && user !== undefined) {
+                urlText += '/' + user;
             }
             urlText += parameters;
-            console.info("getSummaryInfo - '" + urlText + "'");
+            console.info(`getSummaryInfo - '${urlText}'`);
             var url = ApiClient.getUrl(urlText);
 
-            if (div == "") {
+            if (div == '') {
                 div = whichSummary;
             }
 
             var requestPromise = ApiClient.getJSON(url).then(response => {
-                const targetDiv = view.querySelector("#" + div);
+                const targetDiv = view.querySelector('#' + div);
                 if (targetDiv) {
                     targetDiv.innerHTML = response.html;
                 }
 
                 if (Array.isArray(response.dynamicButtons)) {
                     response.dynamicButtons.forEach((/** @type {any} */ btn) => {
-                        const btnEl = view.querySelector("#" + btn.id);
+                        const btnEl = view.querySelector('#' + btn.id);
                         if (btnEl) {
-                            btnEl.addEventListener("click",
+                            btnEl.addEventListener('click',
                                 function () {
                                     showInfo(btn.title, btn.info, true);
                                 });
@@ -485,8 +485,8 @@ define([
 
                 injectImageProxy(div, view);
             }).catch(error => {
-                var errorMessage = "'" + error + "' - '" + div + "' - '" + urlText + "'";
-                console.error("getSummaryInfo failed:", errorMessage);
+                var errorMessage = `'${error}' - '${div}' - '${urlText}'`;
+                console.error('getSummaryInfo failed:', errorMessage);
             });
 
             if (Array.isArray(promises)) {
@@ -508,7 +508,7 @@ define([
             let root = view || document;
 
             if (typeof target === 'string') {
-                // Supports passing either "myDivId", "#myDivId", or ".myClass"
+                // Supports passing either 'myDivId', '#myDivId', or '.myClass'
                 const selector = (target.startsWith('#') || target.startsWith('.')) ? target : '#' + target;
                 root = root ? root.querySelector(selector) : null;
                 if (!root) {
@@ -541,7 +541,7 @@ define([
          * Cached user ID selected across Statistics2026 admin pages.
          * @type {string|null}
          */
-        let adminPagesSelectedUserId = sessionStorage.getItem("Statistics2026_AdminPages_SelectedUserId");
+        let adminPagesSelectedUserId = sessionStorage.getItem('Statistics2026_AdminPages_SelectedUserId');
 
         /**
          * Stores the selected user ID in memory and `sessionStorage` for admin pages.
@@ -758,7 +758,7 @@ define([
 
             var load_status = /** @type {HTMLElement | null} */ (document.querySelector('#' + baseId + '_status'));
             if (load_status !== undefined && load_status != null) {
-                load_status.innerHTML = "Sorting Data...";
+                load_status.innerHTML = 'Sorting Data...';
                 load_status.style.display = '';
             }
 
@@ -766,7 +766,7 @@ define([
 
             var tableId = baseId + '_table';
             const table = /** @type {HTMLTableElement | null} */ (document.getElementById(tableId));
-            const tbody = table ? table.querySelector("tbody") : null;
+            const tbody = table ? table.querySelector('tbody') : null;
             if (!table || !tbody) {
                 if (load_status !== undefined && load_status != null) {
                     load_status.style.display = 'none';
@@ -775,7 +775,7 @@ define([
                 return;
             }
 
-            const rows = Array.from(tbody.querySelectorAll("tr"));
+            const rows = Array.from(tbody.querySelectorAll('tr'));
 
             let currentMap = sortDirections.get(tableId);
             if (currentMap === undefined) {
@@ -800,8 +800,8 @@ define([
                 currentMap.set(columnIndex, currentDirection);
             }
 
-            const headers = table.querySelectorAll("th");
-            headers.forEach(th => th.classList.remove("asc", "desc"));
+            const headers = table.querySelectorAll('th');
+            headers.forEach(th => th.classList.remove('asc', 'desc'));
             if (headers[columnIndex]) {
                 headers[columnIndex].classList.add(currentDirection);
             }
@@ -809,7 +809,7 @@ define([
             getUserPluginConfig().then(function (config) {
                 const targetHeader = headers[columnIndex];
                 let columnName = targetHeader ? targetHeader.getAttribute('data-column') : null;
-                const resolvedColumnName = columnName || "";
+                const resolvedColumnName = columnName || '';
 
                 if (!Array.isArray(config.TableInfoEntries)) {
                     config.TableInfoEntries = [];
@@ -854,8 +854,8 @@ define([
 
                     let diff = 0;
                     if (dataType === 'number') {
-                        const numA = parseFloat(cellA.replace(/[^0-9.-]+/g, ""));
-                        const numB = parseFloat(cellB.replace(/[^0-9.-]+/g, ""));
+                        const numA = parseFloat(cellA.replace(/[^0-9.-]+/g, ''));
+                        const numB = parseFloat(cellB.replace(/[^0-9.-]+/g, ''));
                         diff = currentDirection === 'asc' ? numA - numB : numB - numA;
                     } else if (dataType == 'date') {
                         const dateA = new Date(cellA).getTime();
@@ -885,7 +885,7 @@ define([
                     return diff;
                 });
 
-                tbody.innerHTML = "";
+                tbody.innerHTML = '';
                 rows.forEach(row => tbody.appendChild(row));
                 if (load_status !== undefined && load_status != null) {
                     load_status.style.display = 'none';
@@ -904,13 +904,13 @@ define([
             const container = /** @type {HTMLElement | null} */ (document.getElementById(containerId));
             if (!container)
                 return;
-            if (container.getAttribute("data-is-clickable") !== "true")
+            if (container.getAttribute('data-is-clickable') !== 'true')
                 return;
 
-            if (container.dataset.listenerAttached === "true")
+            if (container.dataset.listenerAttached === 'true')
                 return;
 
-            container.dataset.listenerAttached = "true";
+            container.dataset.listenerAttached = 'true';
 
             const thead = /** @type {HTMLElement | null} */ (container.querySelector(`table thead`));
             if (thead) {
@@ -919,31 +919,31 @@ define([
                 thead.style.display = 'none';
             }
 
-            container.addEventListener("click", (event) => {
+            container.addEventListener('click', (event) => {
                 const target = /** @type {Element | null} */ (event.target);
                 if (!target) {
                     return;
                 }
 
-                const clickableMetric = target.closest(".is-clickable");
+                const clickableMetric = target.closest('.is-clickable');
                 if (clickableMetric) {
                     event.stopPropagation();
-                    console.log("Emby Metric Clicked:", (clickableMetric.textContent || "").trim());
+                    console.log('Emby Metric Clicked:', (clickableMetric.textContent || '').trim());
                     return;
                 }
 
-                const mainRow = target.closest(".clickable-row");
+                const mainRow = target.closest('.clickable-row');
                 if (!mainRow)
                     return;
 
                 let detailRow = mainRow.nextElementSibling;
-                while (detailRow && !detailRow.classList.contains("detail-row")) {
+                while (detailRow && !detailRow.classList.contains('detail-row')) {
                     detailRow = detailRow.nextElementSibling;
                 }
 
                 if (detailRow) {
-                    mainRow.classList.toggle("open");
-                    detailRow.classList.toggle("show");
+                    mainRow.classList.toggle('open');
+                    detailRow.classList.toggle('show');
                 }
             });
         }

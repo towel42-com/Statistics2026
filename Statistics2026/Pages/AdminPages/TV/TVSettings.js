@@ -89,20 +89,20 @@
         function loadPage(view, params) {
             Helpers.getUserPluginConfig().then(
                 function (config) {
-                    view.querySelector("#numDaysFutureForMissing").value = config.tvSettings.numDaysFutureForMissing;
-                    view.querySelector("#showSearchTheTVDB").checked = config.tvSettings.showSearchTheTVDB;
+                    view.querySelector('#numDaysFutureForMissing').value = config.tvSettings.numDaysFutureForMissing;
+                    view.querySelector('#showSearchTheTVDB').checked = config.tvSettings.showSearchTheTVDB;
 
-                    view.querySelector("#showFilteredMissingSummaries").checked = config.tvSettings.showFilteredMissingSummaries;
-                    view.querySelector("#reportOnMissingSpecials").checked = config.tvSettings.reportOnMissingSpecials;
+                    view.querySelector('#showFilteredMissingSummaries').checked = config.tvSettings.showFilteredMissingSummaries;
+                    view.querySelector('#reportOnMissingSpecials').checked = config.tvSettings.reportOnMissingSpecials;
 
-                    view.querySelector("#alwaysShowJustWatch").checked = config.tvSettings.alwaysShowJustWatch;
-                    view.querySelector("#maxNumStreamingProviders").value = config.tvSettings.maxNumStreamingProviders;
+                    view.querySelector('#alwaysShowJustWatch').checked = config.tvSettings.alwaysShowJustWatch;
+                    view.querySelector('#maxNumStreamingProviders').value = config.tvSettings.maxNumStreamingProviders;
 
-                    view.querySelector("#showImages").checked = config.tvSettings.showImages;
-                    view.querySelector("#numWatchedToReport").value = config.tvSettings.numWatchedToReport;
-                    view.querySelector("#numTiedToReport").value = config.tvSettings.numTiedToReport;
-                    view.querySelector("#numGenresToReport").value = config.tvSettings.numGenresToReport;
-                    view.querySelector("#numActorsToReport").value = config.tvSettings.numActorsToReport;
+                    view.querySelector('#showImages').checked = config.tvSettings.showImages;
+                    view.querySelector('#numWatchedToReport').value = config.tvSettings.numWatchedToReport;
+                    view.querySelector('#numTiedToReport').value = config.tvSettings.numTiedToReport;
+                    view.querySelector('#numGenresToReport').value = config.tvSettings.numGenresToReport;
+                    view.querySelector('#numActorsToReport').value = config.tvSettings.numActorsToReport;
                 }
             );
         }
@@ -169,75 +169,75 @@
                 clearTimeout(pollTimer);
             });
 
-            view.querySelector("#numDaysFutureForMissing").addEventListener("input",
+            view.querySelector('#numDaysFutureForMissing').addEventListener('input',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        config.tvSettings.numDaysFutureForMissing = view.querySelector("#numDaysFutureForMissing").value;
+                        config.tvSettings.numDaysFutureForMissing = view.querySelector('#numDaysFutureForMissing').value;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
-            view.querySelector("#numDaysFutureForMissingHelp").addEventListener("click",
+            view.querySelector('#numDaysFutureForMissingHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Number of Days in the Future to list Upcoming Videos", "How many days in the future should upcoming episodes and movies be searched for (limited by published schedules).");
+                    Helpers.showInfo('Number of Days in the Future to list Upcoming Videos', 'How many days in the future should upcoming episodes and movies be searched for (limited by published schedules).');
                 });
 
-            view.querySelector("#showSearchTheTVDB").addEventListener("click",
+            view.querySelector('#showSearchTheTVDB').addEventListener('click',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        config.tvSettings.showSearchTheTVDB = view.querySelector("#showSearchTheTVDB").checked;
+                        config.tvSettings.showSearchTheTVDB = view.querySelector('#showSearchTheTVDB').checked;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
-            view.querySelector("#showSearchTheTVDBHelp").addEventListener("click",
+            view.querySelector('#showSearchTheTVDBHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Search The TV DB", "Enable searching for the media on The TV DB");
+                    Helpers.showInfo('Search The TV DB', 'Enable searching for the media on The TV DB');
                 });
 
-            view.querySelector("#showFilteredMissingSummaries").addEventListener("click",
+            view.querySelector('#showFilteredMissingSummaries').addEventListener('click',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        config.tvSettings.showFilteredMissingSummaries = view.querySelector("#showFilteredMissingSummaries").checked;
+                        config.tvSettings.showFilteredMissingSummaries = view.querySelector('#showFilteredMissingSummaries').checked;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
-            view.querySelector("#showFilteredMissingSummariesHelp").addEventListener("click",
+            view.querySelector('#showFilteredMissingSummariesHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Filtered Missing Summaries", "For summaries of episodes missing, show the filtered results.");
+                    Helpers.showInfo('Filtered Missing Summaries', 'For summaries of episodes missing, show the filtered results.');
                 });
 
-            view.querySelector("#reportOnMissingSpecials").addEventListener("click",
+            view.querySelector('#reportOnMissingSpecials').addEventListener('click',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        config.tvSettings.reportOnMissingSpecials = view.querySelector("#reportOnMissingSpecials").checked;
+                        config.tvSettings.reportOnMissingSpecials = view.querySelector('#reportOnMissingSpecials').checked;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
-            view.querySelector("#reportOnMissingSpecialsHelp").addEventListener("click",
+            view.querySelector('#reportOnMissingSpecialsHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Report on Missing Specials", "When analyzing missing episodes, check for episodes that are considered special (Season 0)");
+                    Helpers.showInfo('Report on Missing Specials', 'When analyzing missing episodes, check for episodes that are considered special (Season 0)');
                 });
 
-            view.querySelector("#alwaysShowJustWatch").addEventListener("click",
+            view.querySelector('#alwaysShowJustWatch').addEventListener('click',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        config.tvSettings.alwaysShowJustWatch = view.querySelector("#alwaysShowJustWatch").checked;
+                        config.tvSettings.alwaysShowJustWatch = view.querySelector('#alwaysShowJustWatch').checked;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
-            view.querySelector("#alwaysShowJustWatchHelp").addEventListener("click",
+            view.querySelector('#alwaysShowJustWatchHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Always Show Just Watch", "When listing media streaming services always show a link for the Just Watch website");
+                    Helpers.showInfo('Always Show Just Watch', 'When listing media streaming services always show a link for the Just Watch website');
                 });
 
-            view.querySelector("#maxNumStreamingProviders").addEventListener("input",
+            view.querySelector('#maxNumStreamingProviders').addEventListener('input',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#maxNumStreamingProviders").value);
+                        const parsed = parseInt(view.querySelector('#maxNumStreamingProviders').value);
                         const value = Number.isNaN(parsed) ? 3 : parsed;
 
                         config.tvSettings.maxNumStreamingProviders = value;
@@ -245,15 +245,15 @@
                     });
                 }
             );
-            view.querySelector("#maxNumStreamingProvidersHelp").addEventListener("click",
+            view.querySelector('#maxNumStreamingProvidersHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Number of Streaming Providers", "How many Streaming Providers to show when listing media");
+                    Helpers.showInfo('Number of Streaming Providers', 'How many Streaming Providers to show when listing media');
                 });
 
-            view.querySelector("#numWatchedToReport").addEventListener("input",
+            view.querySelector('#numWatchedToReport').addEventListener('input',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#numWatchedToReport").value);
+                        const parsed = parseInt(view.querySelector('#numWatchedToReport').value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.tvSettings.numWatchedToReport = value;
@@ -261,28 +261,28 @@
                     });
                 }
             );
-            view.querySelector("#numWatchedToReportHelp").addEventListener("click",
+            view.querySelector('#numWatchedToReportHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Number of Watched Videos", "The default is 5, but you can limit how many Watched Videos to report on");
+                    Helpers.showInfo('Number of Watched Videos', 'The default is 5, but you can limit how many Watched Videos to report on');
                 });
 
-            view.querySelector("#showImages").addEventListener("click",
+            view.querySelector('#showImages').addEventListener('click',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        config.tvSettings.showImages = view.querySelector("#showImages").checked;
+                        config.tvSettings.showImages = view.querySelector('#showImages').checked;
                         Helpers.updateUserPluginConfiguration(config);
                     });
                 }
             );
-            view.querySelector("#showImagesHelp").addEventListener("click",
+            view.querySelector('#showImagesHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Show Images", "In reports and summaries, show the images along with the titles");
+                    Helpers.showInfo('Show Images', 'In reports and summaries, show the images along with the titles');
                 });
 
-            view.querySelector("#numTiedToReport").addEventListener("input",
+            view.querySelector('#numTiedToReport').addEventListener('input',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#numTiedToReport").value);
+                        const parsed = parseInt(view.querySelector('#numTiedToReport').value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.tvSettings.numTiedToReport = value;
@@ -290,15 +290,15 @@
                     });
                 }
             );
-            view.querySelector("#numTiedToReportHelp").addEventListener("click",
+            view.querySelector('#numTiedToReportHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Number of Tied Videos", "The default is 5, but when reporting a list of media, and the value is tied how many do you want to show?");
+                    Helpers.showInfo('Number of Tied Videos', 'The default is 5, but when reporting a list of media, and the value is tied how many do you want to show?');
                 });
 
-            view.querySelector("#numGenresToReport").addEventListener("input",
+            view.querySelector('#numGenresToReport').addEventListener('input',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#numGenresToReport").value);
+                        const parsed = parseInt(view.querySelector('#numGenresToReport').value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.tvSettings.numGenresToReport = value;
@@ -306,15 +306,15 @@
                     });
                 }
             );
-            view.querySelector("#numGenresToReportHelp").addEventListener("click",
+            view.querySelector('#numGenresToReportHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Number of Genres", "The default is 5, but when reporting a list of genres, how many should be shown?");
+                    Helpers.showInfo('Number of Genres', 'The default is 5, but when reporting a list of genres, how many should be shown?');
                 });
 
-            view.querySelector("#numActorsToReport").addEventListener("input",
+            view.querySelector('#numActorsToReport').addEventListener('input',
                 function () {
                     Helpers.getUserPluginConfig().then(function (config) {
-                        const parsed = parseInt(view.querySelector("#numActorsToReport").value);
+                        const parsed = parseInt(view.querySelector('#numActorsToReport').value);
                         const value = Number.isNaN(parsed) ? 5 : parsed;
 
                         config.tvSettings.numActorsToReport = value;
@@ -322,30 +322,30 @@
                     });
                 }
             );
-            view.querySelector("#numActorsToReportHelp").addEventListener("click",
+            view.querySelector('#numActorsToReportHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Number of Actors", "The default is 5, but when reporting a list of actors, how many should be shown?");
+                    Helpers.showInfo('Number of Actors', 'The default is 5, but when reporting a list of actors, how many should be shown?');
                 });
 
-            view.querySelector("#repairValidationIssues").addEventListener("click",
+            view.querySelector('#repairValidationIssues').addEventListener('click',
                 function () {
                     Dashboard.showLoadingMsg();
-                    view.querySelector("#repairValidationIssues").disabled = true;
+                    view.querySelector('#repairValidationIssues').disabled = true;
 
                     startFixValidation().then(function (snap) {
                         renderStatus(view, snap);
                         refreshLoop(view);
                     }).catch(function () {
-                        view.querySelector("#repairValidationIssues").disabled = false;
+                        view.querySelector('#repairValidationIssues').disabled = false;
                     });
 
                     Dashboard.hideLoadingMsg();
                     toast('Play count reset');
                 });
 
-            view.querySelector("#repairValidationIssuesHelp").addEventListener("click",
+            view.querySelector('#repairValidationIssuesHelp').addEventListener('click',
                 function () {
-                    Helpers.showInfo("Repair Validation Issues", "When the Emby database does not match the filename, or the NFO file doesnt match the filename your missing episodes will be off.  This will attempt to fix the problems.");
+                    Helpers.showInfo('Repair Validation Issues', 'When the Emby database does not match the filename, or the NFO file doesnt match the filename your missing episodes will be off.  This will attempt to fix the problems.');
                 });
 
         };
