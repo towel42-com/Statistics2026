@@ -69,7 +69,7 @@ define([
                             <li>{year} is replaced with the 4 digit year</li>
                         </ul>
                     </span>
-                    ie Google '&lt;https://www.google.com/search?q={key}&gt;'.`,
+                    ie 'Google &lt;https://www.google.com/search?q={key}&gt;'.`,
                 helpText: '',
                 rows: 6,
                 debounceDelay: 1000,
