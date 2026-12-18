@@ -35,7 +35,11 @@ namespace Statistics2026.Data
                     return kvp.Value.total;
                 }
             ).ToList();
-            for( int ii = 0; ( ii < sortedActors.Count() ) && ( ii < await Plugin.Instance!.Configuration.NumActorsToReportAsync( user, movies ? EReportType.eMovieReport : EReportType.eTVReport ).ConfigureAwait( false ) ); ++ii )
+
+            bool showImages = await Plugin.Instance!.Configuration.ShowImagesAsync( user, movies ? EReportType.eMovieReport : EReportType.eTVReport ).ConfigureAwait( false );
+            int maxNumActors = await Plugin.Instance!.Configuration.NumActorsToReportAsync( user, movies ? EReportType.eMovieReport : EReportType.eTVReport ).ConfigureAwait( false );
+            int numActorsAdded = 0;
+            for( int ii = 0; ( ii < sortedActors.Count() ) && ( numActorsAdded < maxNumActors ); ++ii )
             {
                 KeyValuePair<string, (int total, Dictionary<string, int> parentToChildMapping)> curr = sortedActors[ ii ];
                 try
@@ -52,8 +56,9 @@ namespace Statistics2026.Data
                     else
                         text = $"{person.Name}: {curr.Value.total} Episode{( ( curr.Value.total == 1 ) ? "" : "s" )}";
 
-                    text = GetItemImageUrl.ItemHtmlFromItem( person, text: text, await Plugin.Instance!.Configuration.ShowImagesAsync( user, movies ? EReportType.eMovieReport : EReportType.eTVReport ).ConfigureAwait( false ) );
+                    text = GetItemImageUrl.ItemHtmlFromItem( person, text: text, showImages );
                     retVal.AddLine( person.Name, text, false );
+                    numActorsAdded++;
                 }
                 catch( Exception )
                 {
