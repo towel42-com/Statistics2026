@@ -135,7 +135,7 @@ namespace Statistics2026.EventMonitorEntryPoints
             _debounceTimer.Start();
         }
         
-        [ SuppressMessage( "Style", "IDE1006:Naming Styles", Justification = "Event handler cannot return Task" )]
+        [SuppressMessage( "Style", "IDE1006:Naming Styles", Justification = "Event handler cannot return Task" )]
         private async void OnTimerElapsed( object sender, ElapsedEventArgs e )
         {
             _embyInterfaces.Logger().Debug( $"Timer Expired" );
