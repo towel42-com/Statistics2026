@@ -78,31 +78,28 @@ namespace Statistics2026.Utilities
                 return text;
 
             string imageUrl = ItemImageUrlFromItem( item );
-            if( imageUrl.IsNullOrEmpty() )
-            {
-                return text;
-            }
-
             return ItemHtmlFromItemId( item.Id.ToString(), imageUrl, text, showImage, height, target );
         }
 
 
-        public static string ItemHtmlFromItemId( string itemId, string itemUrl, string text, bool showImage, string height = "105px", string target = "" )
+        public static string ItemHtmlFromItemId( string itemId, string? itemUrl, string text, bool showImage, string height = "105px", string target = "" )
         {
             if( ( Plugin.Instance == null ) || ( Plugin.Instance.ServerId == null ) )
                 throw new ArgumentNullException( "Plugin.Instance or Plugin.Instance.ServerId is null." );
 
-            if( itemId == null || itemId.IsEmpty() )
-                return "";
+            string imageUrl = string.Empty;
+            if( !string.IsNullOrWhiteSpace( itemId ) )
+            {
+                string serverId = Plugin.Instance.ServerId;
+                imageUrl = $"/item?id={itemId}&serverId={serverId}";
+            }
 
-            string serverId = Plugin.Instance.ServerId;
-            string imageUrl = $"/item?id={itemId}&serverId={serverId}";
             string retVal = ItemHtml( itemUrl, imageUrl, text, showImage, height, target );
 
             return retVal;
         }
 
-        private static string ItemHtml( string imageUrl, string targetUrl, string text, bool showImage, string height, string target )
+        private static string ItemHtml( string? imageUrl, string targetUrl, string text, bool showImage, string height, string target )
         {
             string retVal = $"<a is=\"emby-linkbutton\" ";
             if( !target.IsEmpty() )
@@ -110,7 +107,7 @@ namespace Statistics2026.Utilities
                 retVal += "target=\"{target}\" ";
             }
             retVal += $"href=\"{targetUrl}\">";
-            if( !imageUrl.IsEmpty() && showImage )
+            if( !string.IsNullOrWhiteSpace( imageUrl ) && showImage )
             {
                 retVal += $"<img referrerpolicy=\"no-referrer\" loading=\"lazy\" src=\"{imageUrl}\" height=\"{height}\"/>";
             }
