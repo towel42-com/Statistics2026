@@ -90,7 +90,7 @@ define([
             }
 
             if (response.DBIsRunning && response.DBStateOK) {
-                toast('Statistical analysis is currently running on the server.  Information may be out of date.');
+                toast('Statistical analysis is currently running on the server.  Information may be out of date and will likely take longer to return.');
                 return true;
             }
 
