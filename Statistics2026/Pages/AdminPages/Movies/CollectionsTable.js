@@ -1,11 +1,12 @@
-﻿define([
+define([
     'mainTabsManager',
     'appRouter',
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js'),
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_StatisticsTable.js'),
     'emby-linkbutton'
 ],
-    function (mainTabsManager, appRouter, AdminHelpers, Helpers) {
+    function (mainTabsManager, appRouter, AdminHelpers, Helpers, StatisticsTable) {
         'use strict';
 
         const baseId = 'collection_results';
@@ -50,10 +51,10 @@
                         variableHeight: false,
                         headerFilter: "input",
                         headerFilterPlaceholder: "Filter Collection...",
-                        tooltip: Helpers.createTextTooltip("DisplayName"),
+                        tooltip: StatisticsTable.createTextTooltip("DisplayName"),
                         formatter: function (cell) {
                             const data = cell.getRow().getData();
-                            return Helpers.formatHtmlWithImages(cell, data.DisplayName ? data.DisplayName.Text : "");
+                            return StatisticsTable.formatHtmlWithImages(cell, data.DisplayName ? data.DisplayName.Text : "");
                         }
                     },
                     {
@@ -63,7 +64,7 @@
                         hozAlign: "left",
                         headerSort: true,
                         variableHeight: false,
-                        tooltip: Helpers.createTextTooltip("Extra"),
+                        tooltip: StatisticsTable.createTextTooltip("Extra"),
                         formatter: function (cell) {
                             const data = cell.getRow().getData();
                             return data.Extra ? data.Extra : "";
@@ -85,7 +86,7 @@
                 }
 
                 if (!table) {
-                    table = Helpers.loadTabulatorTable(
+                    table = new StatisticsTable(
                         view,
                         baseId,
                         baseUrl,

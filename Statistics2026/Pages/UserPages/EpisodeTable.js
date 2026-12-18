@@ -1,17 +1,18 @@
-﻿define([
+define([
     'baseView',
     'loading',
     'mainTabsManager',
     ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_UserPages_UserHelpers.js'),
     ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_Helpers.js'),
     ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_MediaStatusFilter.js'),
+    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_StatisticsTable.js'),
     'emby-input',
     'emby-button',
     'emby-checkbox',
     'emby-scroller',
     'emby-select'
 ],
-    function (BaseView, loading, mainTabsManager, UserPageHelpers, Helpers, MediaStatusFilter) {
+    function (BaseView, loading, mainTabsManager, UserPageHelpers, Helpers, MediaStatusFilter, StatisticsTable) {
         'use strict';
 
         const baseId = 'episode_results';
@@ -81,7 +82,7 @@
 
             function getTabulatorColumns() {
                 const flags = ensureMediaStatusFilter().getFilterFlags();
-                return Helpers.getMediaTabulatorColumns({
+                return StatisticsTable.getMediaColumns({
                     parentName: 'Series',
                     showOnServer: flags.showOnServer,
                     showMissing: flags.showMissing,
@@ -97,7 +98,7 @@
 
             async function loadTableData() {
                 if (!table) {
-                    table = Helpers.loadTabulatorTable(
+                    table = new StatisticsTable(
                         view,
                         baseId,
                         baseUrl,

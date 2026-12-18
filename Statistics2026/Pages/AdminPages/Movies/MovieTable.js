@@ -1,12 +1,13 @@
-﻿define([
+define([
     'mainTabsManager',
     'appRouter',
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js'),
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_MediaStatusFilter.js'),
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_StatisticsTable.js'),
     'emby-linkbutton'
 ],
-    function (mainTabsManager, appRouter, AdminHelpers, Helpers, MediaStatusFilter) {
+    function (mainTabsManager, appRouter, AdminHelpers, Helpers, MediaStatusFilter, StatisticsTable) {
         'use strict';
 
         const baseId = 'movie_results';
@@ -74,14 +75,14 @@
                 const statusFilter = ensureMediaStatusFilter();
                 const flags = statusFilter.getFilterFlags();
 
-                return Helpers.getMediaTabulatorColumns({
+                return StatisticsTable.getMediaColumns({
                     parentName: 'Collection',
                     showOnServer: flags.showOnServer,
                     showMissing: flags.showMissing,
                     showStreaming: showStreaming,
                     isUserBasedTable: false,
                     showValidation: false,
-                }); 
+                });
             }
 
             function getExtraQueryParams() {
@@ -102,7 +103,7 @@
                 }
 
                 if (!table) {
-                    table = Helpers.loadTabulatorTable(
+                    table = new StatisticsTable(
                         view,
                         baseId,
                         baseUrl,

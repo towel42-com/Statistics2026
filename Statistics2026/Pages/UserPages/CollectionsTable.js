@@ -1,16 +1,17 @@
-﻿define([
+define([
     'baseView',
     'loading',
     'mainTabsManager',
     ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_UserPages_UserHelpers.js'),
     ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_Helpers.js'),
+    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_StatisticsTable.js'),
     'emby-input',
     'emby-button',
     'emby-checkbox',
     'emby-scroller',
     'emby-select'
 ],
-    function (BaseView, loading, mainTabsManager, UserPageHelpers, Helpers) {
+    function (BaseView, loading, mainTabsManager, UserPageHelpers, Helpers, StatisticsTable) {
         'use strict';
 
         const baseId = 'collection_results';
@@ -62,10 +63,10 @@
                         variableHeight: false,
                         headerFilter: "input",
                         headerFilterPlaceholder: "Filter Collection...",
-                        tooltip: Helpers.createTextTooltip("DisplayName"),
+                        tooltip: StatisticsTable.createTextTooltip("DisplayName"),
                         formatter: function (cell) {
                             const data = cell.getRow().getData();
-                            return Helpers.formatHtmlWithImages(cell, data.DisplayName ? data.DisplayName.Text : "");
+                            return StatisticsTable.formatHtmlWithImages(cell, data.DisplayName ? data.DisplayName.Text : "");
                         }
                     },
                     {
@@ -75,7 +76,7 @@
                         hozAlign: "left",
                         headerSort: true,
                         variableHeight: false,
-                        tooltip: Helpers.createTextTooltip("Extra"),
+                        tooltip: StatisticsTable.createTextTooltip("Extra"),
                         formatter: function (cell) {
                             const data = cell.getRow().getData();
                             return data.Extra ? data.Extra : "";
@@ -86,7 +87,7 @@
 
             async function loadTableData() {
                 if (!table) {
-                    table = Helpers.loadTabulatorTable(
+                    table = new StatisticsTable(
                         view,
                         baseId,
                         baseUrl,

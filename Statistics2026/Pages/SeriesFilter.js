@@ -1,9 +1,10 @@
 define([
     ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_Helpers.js'),
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_StatisticsTable.js'),
     'toast',
     'emby-checkbox',
     'emby-input'
-], function (Helpers, toast) {
+], function (Helpers, StatisticsTable, toast) {
     'use strict';
 
     class SeriesFilter {
@@ -66,6 +67,7 @@ define([
                 title: 'Missing Series Filter',
                 description: 'Set the seasons to track missing episodes.  Uncheck to no longer track.  Set the minimum and/or maximum season to track.',
                 tableOptions: {
+                    showFooter: false,
                     paginationSize: 25,
                     paginationSizeSelector: [5, 10, 25, 50, 100, 250],
                     paginationCounter: "rows",
@@ -418,7 +420,7 @@ define([
                 const columns = this.getSeriesFilterTabulatorColumns();
 
                 if (!this.table) {
-                    this.table = Helpers.loadTabulatorTable(
+                    this.table = new StatisticsTable(
                         this.view,
                         this.options.baseId,
                         this.options.isGlobalFilter ? this.options.globalLoadUrl : this.options.loadUrl,

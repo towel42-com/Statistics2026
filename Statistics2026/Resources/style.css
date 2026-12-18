@@ -694,7 +694,7 @@ ol.range-list {
     font-size: inherit;
 }
 
-    /* 1. Pagination Controls (Positioned at Top) */
+    /* 1. Pagination Controls (Top — native Tabulator footer) */
     .tabulator .tabulator-footer {
         order: 1;
         background-color: var(--local-theme-background-accent);
@@ -828,6 +828,66 @@ ol.range-list {
             background-color: transparent;
             color: var(--local-text-normal);
         }
+
+    /* 5. Bottom Mirror Pagination Controls (Optional, shown when showFooter: true) */
+    .tabulator .tabulator-footer-mirror {
+        order: 5;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        background-color: var(--local-theme-background-accent);
+        border-top: 1px solid var(--line-background);
+        border-bottom: none;
+        color: var(--local-text-muted);
+        padding: 8px 10px;
+        font-weight: normal;
+    }
+
+        .tabulator .tabulator-footer-mirror .tabulator-footer-contents {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .tabulator .tabulator-footer-mirror .tabulator-page-size {
+            background-color: var(--local-background);
+            color: var(--local-text-normal);
+            border: 1px solid var(--line-background);
+            border-radius: var(--card-border-radius, 4px);
+            padding: 4px 8px;
+        }
+
+        .tabulator .tabulator-footer-mirror .tabulator-page {
+            background-color: transparent;
+            color: var(--local-text-normal);
+            border: 1px solid var(--line-background);
+            border-radius: var(--card-border-radius, 4px);
+            padding: 4px 10px;
+            margin: 0 2px;
+            transition: background-color 0.15s ease, color 0.15s ease;
+            cursor: pointer;
+        }
+
+            .tabulator .tabulator-footer-mirror .tabulator-page:not(:disabled):hover {
+                background-color: var(--local-item-selection);
+            }
+
+            .tabulator .tabulator-footer-mirror .tabulator-page.active {
+                background-color: var(--local-theme-primary-color);
+                border-color: var(--local-theme-primary-color);
+                color: var(--local-statcard-text, #FFFFFF);
+                font-weight: 600;
+            }
+
+            .tabulator .tabulator-footer-mirror .tabulator-page:disabled {
+                opacity: 0.4;
+                cursor: default;
+            }
 
 .tabulator-row {
     background-color: transparent;

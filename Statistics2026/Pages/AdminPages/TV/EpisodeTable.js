@@ -1,12 +1,13 @@
-﻿define([
+define([
     'mainTabsManager',
     'appRouter',
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js'),
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_MediaStatusFilter.js'),
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_StatisticsTable.js'),
     'emby-linkbutton'
 ],
-    function (mainTabsManager, appRouter, AdminHelpers, Helpers, MediaStatusFilter) {
+    function (mainTabsManager, appRouter, AdminHelpers, Helpers, MediaStatusFilter, StatisticsTable) {
         'use strict';
 
         const baseId = 'episode_results';
@@ -72,7 +73,7 @@
             async function getTabulatorColumns() {
                 const flags = ensureMediaStatusFilter().getFilterFlags();
                 const debugEnabled = await Helpers.showDebugInfo();
-                return Helpers.getMediaTabulatorColumns({
+                return StatisticsTable.getMediaColumns({
                     parentName: 'Series',
                     showOnServer: flags.showOnServer,
                     showMissing: flags.showMissing,
@@ -100,7 +101,7 @@
 
                 const columns = await getTabulatorColumns();
                 if (!table) {
-                    table = Helpers.loadTabulatorTable(
+                    table = new StatisticsTable(
                         view,
                         baseId,
                         baseUrl,

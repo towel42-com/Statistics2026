@@ -1,11 +1,12 @@
-﻿define([
+define([
     'mainTabsManager',
     'appRouter',
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
     Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js'),
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_StatisticsTable.js'),
     'emby-linkbutton'
 ],
-    function (mainTabsManager, appRouter, AdminHelpers, Helpers) {
+    function (mainTabsManager, appRouter, AdminHelpers, Helpers, StatisticsTable) {
         'use strict';
 
         const baseId = 'series_results';
@@ -52,7 +53,7 @@
                         variableHeight: false,
                         headerFilter: "input",
                         headerFilterPlaceholder: "Filter Series...",
-                        tooltip: Helpers.createTextTooltip("DisplayName"),
+                        tooltip: StatisticsTable.createTextTooltip("DisplayName"),
                         formatter: function (cell) {
                             const data = cell.getRow().getData();
                             return data.DisplayName ? data.DisplayName.Text : "";
@@ -65,7 +66,7 @@
                         hozAlign: "left",
                         headerSort: true,
                         variableHeight: false,
-                        tooltip: Helpers.createTextTooltip("PremiereDate"),
+                        tooltip: StatisticsTable.createTextTooltip("PremiereDate"),
                         formatter: function (cell) {
                             return cell.getRow().getData().PremiereDate || "";
                         }
@@ -77,7 +78,7 @@
                         hozAlign: "left",
                         headerSort: true,
                         variableHeight: false,
-                        tooltip: Helpers.createTextTooltip("Extra"),
+                        tooltip: StatisticsTable.createTextTooltip("Extra"),
                         formatter: function (cell) {
                             return cell.getRow().getData().Extra || "";
                         }
@@ -89,7 +90,7 @@
                         hozAlign: "left",
                         headerSort: true,
                         variableHeight: false,
-                        tooltip: Helpers.createTextTooltip("Extra2"),
+                        tooltip: StatisticsTable.createTextTooltip("Extra2"),
                         formatter: function (cell) {
                             return cell.getRow().getData().Extra2 || "";
                         }
@@ -104,10 +105,10 @@
                         hozAlign: "left",
                         headerSort: false,
                         variableHeight: true,
-                        tooltip: Helpers.createTextTooltip("StreamingProviders"),
+                        tooltip: StatisticsTable.createTextTooltip("StreamingProviders"),
                         formatter: function (cell) {
                             const data = cell.getRow().getData();
-                            return Helpers.formatHtmlWithImages(cell, data.StreamingProviders ? data.StreamingProviders.Text : "");
+                            return StatisticsTable.formatHtmlWithImages(cell, data.StreamingProviders ? data.StreamingProviders.Text : "");
                         }
                     });
                 }
@@ -122,7 +123,7 @@
                         variableHeight: false,
                         headerFilter: "input",
                         headerFilterPlaceholder: "Filter location...",
-                        tooltip: Helpers.createTextTooltip("ServerLocation"),
+                        tooltip: StatisticsTable.createTextTooltip("ServerLocation"),
                         formatter: function (cell) {
                             const data = cell.getRow().getData();
                             return data.ServerLocation ? data.ServerLocation.Text : "";
@@ -145,7 +146,7 @@
                 }
 
                 if (!table) {
-                    table = Helpers.loadTabulatorTable(
+                    table = new StatisticsTable(
                         view,
                         baseId,
                         baseUrl,
