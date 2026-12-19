@@ -33,6 +33,7 @@ namespace Statistics2026.Configuration
         public bool showDiagnosticInfo { get; set; } = false;
         public bool showLastRunInfo { get; set; } = false;
         public bool resetPlayCount { get; set; } = false;
+        public int playCountDivider { get; set; } = 3;
         public bool resetDBState { get; set; } = false;
         public int numMostActiveUsers { get; set; } = 5;
         public bool showUnknownDVProfiles { get; set; } = false;
@@ -41,6 +42,7 @@ namespace Statistics2026.Configuration
         public void CopyData( SystemSettings dataSource )
         {
             resetPlayCount = dataSource.resetPlayCount;
+            playCountDivider = dataSource.playCountDivider;
             resetDBState = dataSource.resetDBState;
             disableOODChecks = dataSource.disableOODChecks;
             showDebugInfo = dataSource.showDebugInfo;

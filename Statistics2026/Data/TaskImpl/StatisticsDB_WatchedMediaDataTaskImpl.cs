@@ -228,20 +228,6 @@ namespace Statistics2026.Data
                 }
             }
 
-            if( config.systemSettings.resetPlayCount )
-            {
-                string sqlUpdateTicks =
-                    $"UPDATE {userTableName} " +
-                    $" SET " +
-                    $"  TotalTicksPlayed=(IsPlayed*PlayCount)*Media.RunTimeTicks " +
-                    $" FROM Media " +
-                    $" WHERE Media.ItemId={userTableName}.ItemId"
-                    ;
-                sqlCmds.Add( new SQLCmdDef( sqlUpdateTicks ) );
-
-                ValidateResetMapResults( user );
-            }
-
             return (sqlCmds, allVideosForUser);
         }
 
@@ -417,8 +403,8 @@ namespace Statistics2026.Data
                 {
                     if( playCount > 0 && !isPlayed )
                     {
-                        newIsPlayed = true;
-                        newPlayCount = 1;
+                        newIsPlayed = false;
+                        newPlayCount = 0;
                     }
                 }
             }

@@ -168,13 +168,11 @@ namespace Statistics2026
                 string ext = Path.GetExtension( path );
                 if( !allowedFilesAndExtensions.Contains( path ) && !allowedFilesAndExtensions.Contains( ext ) )
                 {
-                    _embyInterfaces.Logger().Info( $"Skipping Path: {path}" );
                     return false;
                 }
 
                 if( !isKnownPath( path, maxNumSeparators + 1 ) )
                 {
-                    _embyInterfaces.Logger().Info( $"Skipping Path: {path}" );
                     return false;
                 }
 
@@ -185,7 +183,7 @@ namespace Statistics2026
 
             if( !_beenValidated )
             {
-                EmbyHelperFuncs.validatePluginResourcePages( generatedPages, isPathAllowed, this, GetType().Namespace, _embyInterfaces );
+                //EmbyHelperFuncs.validatePluginResourcePages( generatedPages, isPathAllowed, this, GetType().Namespace, _embyInterfaces );
                 _beenValidated = true;
             }
 
@@ -256,7 +254,7 @@ namespace Statistics2026
                     builder.AppendLine();
                 retVal.Add( currPage );
             }
-            _embyInterfaces.Logger().LogMultiline( $"Adding Embedded Files/Pages:", LogSeverity.Info, builder );
+            _embyInterfaces.Logger().LogMultiline( $"Adding Embedded Files/Pages:", LogSeverity.Debug, builder );
 
             return retVal;
         }
@@ -320,9 +318,10 @@ namespace Statistics2026
                 bool movieSettingsChanged = ( !newConfig.movieSettings.AnalysisEquals( prevMovieSettings ) );
                 bool tvSettingsChanged = ( !newConfig.tvSettings.AnalysisEquals( prevTVSettings ) );
                 bool resetPlayCount = oldConfig.systemSettings.resetPlayCount;
+                bool playCountDivider = ( oldConfig.systemSettings.playCountDivider != newConfig.systemSettings.playCountDivider );
                 bool resetDBState = oldConfig.systemSettings.resetDBState != newConfig.systemSettings.resetDBState;
 
-                bool needsRun = tvSettingsChanged || movieSettingsChanged || resetPlayCount;
+                bool needsRun = tvSettingsChanged || movieSettingsChanged || resetPlayCount || playCountDivider;
 
                 if( !needsRun && resetDBState )
                 {
@@ -353,7 +352,7 @@ namespace Statistics2026
                             taskTypes.Add( typeof( AnalyzeMissingMoviesTask ) );
                         }
 
-                        if( resetPlayCount )
+                        if( resetPlayCount || playCountDivider )
                         {
                             taskTypes.Add( typeof( AnalyzeWatchedMediaDataTask ) );
                         }

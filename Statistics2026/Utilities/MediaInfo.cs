@@ -153,7 +153,14 @@ namespace Statistics2026.Utilities
                 int playCount = retVal.PlayCount ?? 0;
                 bool isPlayed = retVal.IsPlayed ?? false;
                 if( isPlayed && ( playCount > 0 ) )
-                    retVal.TotalTicksPlayed = ( video.PlayCount * video.RunTimeTicks );
+                {
+                    int playCountDivider = Plugin.Instance!.Configuration.systemSettings.playCountDivider;
+                    double playCountDb = ( 1.0 * video.PlayCount ) / ( 1.0 * playCountDivider );
+                    int computedPlayCount = (int)Math.Round( playCountDb );
+                    if( video.PlayCount > 0 && computedPlayCount == 0 )
+                        computedPlayCount = 1;
+                    retVal.TotalTicksPlayed = ( computedPlayCount * video.RunTimeTicks );
+                }
             }
 
             if( video is Episode episode )
