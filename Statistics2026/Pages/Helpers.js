@@ -1185,16 +1185,17 @@ define([
          * Injects the main Statistics2026 CSS stylesheet into `document.head` if not already present.
          * @returns {void}
          */
+        const StyleSheetID = 'statistics2026-stylesheet';
         (function injectStyleSheets() {
-            const STYLE_ID = 'statistics2026-stylesheet';
-            if (!document.getElementById(STYLE_ID)) {
+            if (!document.getElementById(StyleSheetID)) {
                 const link = document.createElement('link');
 
-                link.id = STYLE_ID;
+                link.id = StyleSheetID;
                 link.rel = 'stylesheet';
                 link.type = 'text/css';
-                link.href = ApiClient.getUrl('Statistics2026/Asset', {
-                    file: 'Resources/style.css'
+                link.href = ApiClient.getUrl('web/configurationpage', {
+                    name: 'Statistics2026_Resources_style.css',
+                    v: '2'
                 });
 
                 document.head.appendChild(link);
@@ -1339,7 +1340,8 @@ define([
             initTabSystem,
             updateTaskUI,
             startTaskPolling,
-            stopTaskPolling
+            stopTaskPolling,
+            StyleSheetID
         };
     }
 );
