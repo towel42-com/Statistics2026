@@ -1,5 +1,5 @@
 define([
-    '/Statistics2026/Asset?file=Pages/Helpers.js',
+    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_Helpers.js'),
     'emby-textarea'
 ], function (Helpers) {
     'use strict';

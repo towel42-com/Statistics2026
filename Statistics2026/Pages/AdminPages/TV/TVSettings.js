@@ -1,10 +1,10 @@
 ﻿define([
     'mainTabsManager',
     'toast',
-    '/Statistics2026/Asset?file=Pages/AdminPages/AdminHelpers.js',
-    '/Statistics2026/Asset?file=Pages/Helpers.js',
-    '/Statistics2026/Asset?file=Pages/SeriesFilter.js',
-    '/Statistics2026/Asset?file=Pages/SearchLocations.js'
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js'),
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_SeriesFilter.js'),
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_SearchLocations.js')
 ],
     function (mainTabsManager, toast, AdminHelpers, Helpers, SeriesFilter, SearchLocations) {
         'use strict';

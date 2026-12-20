@@ -135,8 +135,9 @@ namespace Statistics2026
 
             HashSet<string> allowedFilesAndExtensions = new HashSet<string>()
             {
-                "Statistics2026.Pages.BootStrap.js",
-                ".html"
+                ".css",
+                ".js",
+                ".html",
             };
 
             bool isPathAllowed( string path )
@@ -183,7 +184,7 @@ namespace Statistics2026
 
             if( !_beenValidated )
             {
-                //EmbyHelperFuncs.validatePluginResourcePages( generatedPages, isPathAllowed, this, GetType().Namespace, _embyInterfaces );
+                EmbyHelperFuncs.validatePluginResourcePages( generatedPages, isPathAllowed, this, GetType().Namespace, _embyInterfaces );
                 _beenValidated = true;
             }
 
@@ -208,9 +209,6 @@ namespace Statistics2026
 
                 string pageName = EmbyHelperFuncs.GetExpectedNameForResourcePath( path, ns );
                 string resourcePath = path;
-                if( Path.GetExtension( path ).Equals( ".html", StringComparison.OrdinalIgnoreCase ) )
-                    resourcePath = $"{this.GetType().Namespace}.Pages.BootStrap.html";
-
                 builder.AppendLine( $"Adding Embedded File/Page: {path} - {pageName} - {resourcePath}" );
                 PluginPageInfo currPage = new PluginPageInfo()
                 {

@@ -1,6 +1,7 @@
 define([
-    '/Statistics2026/Asset?file=tabulator/tabulator.js',
-], function (Tabulator) {
+    ApiClient.getUrl('web/configurationpage?name=Statistics2026_tabulator_tabulator.js'),
+    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_Helpers.js')
+], function (Tabulator, Helpers) {
     'use strict';
 
     /**
@@ -12,8 +13,6 @@ define([
      */
     (function injectTabulatorStyleSheet() {
         const cssId = 'statistics2026-tabulator-stylesheet';
-        const stat2026CssID = 'statistics2026-stylesheet';
-
         if (document.getElementById(cssId)) {
             return;
         }
@@ -22,12 +21,12 @@ define([
         link.id = cssId;
         link.rel = 'stylesheet';
         link.type = 'text/css';
-        link.href = ApiClient.getUrl('Statistics2026/Asset', {
-            file: 'tabulator/tabulator.css'
+        link.href = ApiClient.getUrl('web/configurationpage', {
+            name: 'Statistics2026_tabulator_tabulator.css',
+            v: '2'
         });
 
-        const customStyle = document.getElementById(stat2026CssID);
-
+        const customStyle = document.getElementById(Helpers.StyleSheetID);
         if (customStyle && customStyle.parentNode) {
             customStyle.parentNode.insertBefore(link, customStyle);
         } else {

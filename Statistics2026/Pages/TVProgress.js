@@ -1,5 +1,5 @@
 define([
-    '/Statistics2026/Asset?file=Pages/StatisticsTable.js',
+    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_StatisticsTable.js')
 ], function (StatisticsTable) {
     'use strict';
 

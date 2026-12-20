@@ -1,8 +1,8 @@
 define([
     'mainTabsManager',
-    '/Statistics2026/Asset?file=Pages/AdminPages/AdminHelpers.js',
-    '/Statistics2026/Asset?file=Pages/Helpers.js',
-    '/Statistics2026/Asset?file=Pages/TVProgress.js'
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js'),
+    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_TVProgress.js')
 ],
     function (mainTabsManager, AdminHelpers, Helpers, TVProgress) {
         `use strict`;
