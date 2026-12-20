@@ -1,6 +1,6 @@
 [submodule "TimeZoneNames"]
 	path = 3rdParty/TimeZoneInfo/TimeZoneNames
-	url = https://github.com/mattjohnsonpint/TimeZoneNames
+	url = https://github.com/towel42-com/TimeZoneNames
 [submodule "TimeZoneConverter"]
 	path = 3rdParty/TimeZoneInfo/TimeZoneConverter
-	url = https://github.com/mattjohnsonpint/TimeZoneConverter
+	url = https://github.com/towel42-com/TimeZoneConverter
