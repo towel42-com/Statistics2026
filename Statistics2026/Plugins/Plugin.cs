@@ -288,7 +288,7 @@ namespace Statistics2026
         public Stream GetThumbImage()
         {
             Type type = GetType();
-            return type.Assembly.GetManifestResourceStream( type.Namespace + ".Resources.thumb.png" );
+            return type.Assembly.GetManifestResourceStream( "Statistics.Resources.thumb.png" );
         }
 
         public ImageFormat ThumbImageFormat => ImageFormat.Png;
