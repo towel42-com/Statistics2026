@@ -20,5 +20,6 @@
     <OldServerLocation>\\ServerLocation</OldServerLocation>
     <NewServerLocation>C:\LocalStorageLocation</NewServerLocation>
     <LimitDBUsersTo>["username1", "username2"]</LimitDBUsersTo>
+    <InstallAndLaunchPath>Path to InstallAndLaunch.bat</InstallAndLaunchPath>
   </PropertyGroup>
 </Project>
