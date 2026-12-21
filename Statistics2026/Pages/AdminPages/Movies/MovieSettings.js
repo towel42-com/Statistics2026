@@ -56,6 +56,7 @@
 
                 if (!searchLocationsWidget) {
                     searchLocationsWidget = new SearchLocations(view, '#searchLocations', {
+                        label: 'URLS to search for missing Movies (one per line):',
                         settingsKey: 'movieSettings'
                     });
                 }

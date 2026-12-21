@@ -110,7 +110,7 @@ define([
             this.container.innerHTML = `
                 ${systemDefaultsHtml}
                 <div class="inputContainer seriesfilter-body">
-                    <div class="sectionTitle" style="margin-top: ${this.options.isGlobalFilter ? '2em' : '0.5em'}; margin-bottom: 2em;">${this.options.title}</div>
+                    <div class="sectionTitle" style="margin-top: ${this.options.isGlobalFilter ? '2em' : '0.5em'}; margin-bottom: 2em;"><b>${this.options.title}</b></div>
                     <p class="fieldDescription" style="margin-top: 0; margin-bottom: 1.5em;">
                         ${this.options.description}
                     </p>

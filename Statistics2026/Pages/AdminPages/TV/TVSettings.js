@@ -146,6 +146,7 @@
 
                 if (!searchLocationsWidget) {
                     searchLocationsWidget = new SearchLocations(view, '#searchLocations', {
+                        label: 'URLS to search for missing TV Shows (one per line):',
                         settingsKey: 'tvSettings'
                     });
                 }

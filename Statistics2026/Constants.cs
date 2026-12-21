@@ -85,7 +85,7 @@ namespace Statistics2026
         internal const string HighestBitrateMovie = "Highest Bitrate Movie";
         internal const string LowestBitrateMovie = "Lowest Bitrate Movie";
         internal const string OldestMoviePremiere = "Oldest Movie Premiere";
-        internal const string LatestMoviePremiere = "Latest Movie Premier";
+        internal const string LatestMoviePremiere = "Latest Movie Premiere";
         internal const string FirstMovieAddition = "First Movie Added to Server";
         internal const string LatestMovieAddition = "Latest Movie Added to Server";
 
@@ -119,9 +119,9 @@ namespace Statistics2026
         internal const string HighestBitrateSeries = "Highest Bitrate TV Series";
         internal const string LowestBitrateSeries = "Lowest Bitrate TV Series";
         internal const string OldestSeriesPremiere = "Oldest TV Series Premiere";
-        internal const string LatestSeriesPremiere = "Latest TV Series Premier";
-        internal const string OldestEpisodePremiere = "Oldest TV Episode Premier";
-        internal const string LatestEpisodePremiere = "Latest TV Episode Premier";
+        internal const string LatestSeriesPremiere = "Latest TV Series Premiere";
+        internal const string OldestEpisodePremiere = "Oldest TV Episode Premiere";
+        internal const string LatestEpisodePremiere = "Latest TV Episode Premiere";
         internal const string FirstSeriesAddition = "First TV Series Added to Server";
         internal const string LatestSeriesAddition = "Latest TV Series Added to Server";
         internal const string FirstEpisodeAddition = "First TV Episode Added to Server";
