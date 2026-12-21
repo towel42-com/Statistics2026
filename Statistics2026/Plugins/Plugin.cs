@@ -108,6 +108,8 @@ namespace Statistics2026
 
             HashSet<string> knownPagePrefixes = new HashSet<string>()
             {
+                $"Statistics.Resources",
+                $"Statistics.Pages",
                 $"{prefix}.Resources",
                 $"{prefix}.Pages",
                 $"tabulator"
@@ -184,7 +186,7 @@ namespace Statistics2026
 
             if( !_beenValidated )
             {
-                EmbyHelperFuncs.validatePluginResourcePages( generatedPages, isPathAllowed, this, GetType().Namespace, _embyInterfaces );
+                EmbyHelperFuncs.validatePluginResourcePages( generatedPages, isPathAllowed, this, GetType().Namespace, "Statistics", _embyInterfaces );
                 _beenValidated = true;
             }
 
@@ -207,7 +209,7 @@ namespace Statistics2026
                     continue;
                 }
 
-                string pageName = EmbyHelperFuncs.GetExpectedNameForResourcePath( path, ns );
+                string pageName = EmbyHelperFuncs.GetExpectedNameForResourcePath( path, ns, "Statistics" );
                 string resourcePath = path;
                 builder.AppendLine( $"Adding Embedded File/Page: {path} - {pageName} - {resourcePath}" );
                 PluginPageInfo currPage = new PluginPageInfo()

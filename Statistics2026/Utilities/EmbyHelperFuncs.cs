@@ -784,7 +784,7 @@ namespace Statistics2026.Utilities
                 .FirstOrDefault( genre => string.Equals( genre.Name, genreName, StringComparison.OrdinalIgnoreCase ) );
         }
 
-        public static string GetExpectedNameForResourcePath( string path, string ns )
+        public static string GetExpectedNameForResourcePath( string path, string ns, string prefix )
         {
             while( path.StartsWith( ns + "_" ) )
             {
@@ -798,16 +798,21 @@ namespace Statistics2026.Utilities
 
             string retVal = baseName.Replace( ".", "_" ) + ext;
             if( !retVal.StartsWith( ns + "_" ) )
+            {
+                if( retVal.StartsWith( prefix + "_" ) )
+                    retVal = retVal.Substring( prefix.Length + 1 );
+
                 retVal = $"{ns}_{retVal}";
+            }
             return retVal;
         }
 
-        public static void validatePluginResourcePages( IEnumerable<PluginPageInfo> pages, Func<string, bool> isAllowedPath, object plugin, string ns, EmbyInterfaces embyInterfaces, bool forceShowKnownResources = false )
+        public static void validatePluginResourcePages( IEnumerable<PluginPageInfo> pages, Func<string, bool> isAllowedPath, object plugin, string ns, string prefix, EmbyInterfaces embyInterfaces, bool forceShowKnownResources = false )
         {
             List<(string currName, string correctName)> misnamedPages = [];
             foreach( PluginPageInfo page in pages )
             {
-                string nameForPath = GetExpectedNameForResourcePath( page.EmbeddedResourcePath, ns );
+                string nameForPath = GetExpectedNameForResourcePath( page.EmbeddedResourcePath, ns, prefix );
 
                 if( !page.Name.StartsWith( ns ) )
                 {
