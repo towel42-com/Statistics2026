@@ -72,10 +72,13 @@ namespace Statistics2026.Data
 
                 if( LastStatusReport == null || ( DateTimeOffset.Now - LastStatusReport.Value ).TotalMinutes > ( 60 * 24 ) ) // report once every 24 hours
                 {
-                    LastStatusReport = DateTimeOffset.Now;
-
                     StringBuilder stringBuilder = ( await retVal.GetSystemStatusAsync().ConfigureAwait( false ) ).stringBuilder;
                     retVal.Logger().LogMultiline( $"DB State Computed - AllTablesExisted: {retVal.AllTablesExisted}, DataExists: {retVal.DataExists}, UserDataExists: {retVal.UserDataExists}", LogSeverity.Info, stringBuilder );
+
+                    if( retVal.AllTablesExisted == true )
+                    {
+                        LastStatusReport = DateTimeOffset.Now;
+                    }
                 }
                 return retVal;
             }

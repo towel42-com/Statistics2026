@@ -3,7 +3,6 @@ using SQLitePCL.pretty;
 using Statistics2026.Responses;
 using Statistics2026.ScheduledTasks;
 using Statistics2026.Utilities;
-using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -30,6 +29,11 @@ namespace Statistics2026.Data
 
         public async Task<(DateTimeOffset? when, long ms, List<string> reasons)> GetLastUpdatedAsync( EAction action )
         {
+            if( !( await HelperFuncs.TableExistsAsync( this, "LastUpdateTable" ).ConfigureAwait( false ) ) )
+            {
+                return (null, 0, []);
+            }
+
             string sql = "SELECT LastUpdated, RunTimeMS, Reason FROM \n" +
                 "LastUpdateTable \n" +
                 $"WHERE Action = '{action.ToString()}'\n"
@@ -71,12 +75,15 @@ namespace Statistics2026.Data
             retVal.htmlJson.html += HelperFuncs.addToHtml( depth, $"<li>Database Status: {dbState}</li>" );
             retVal.htmlJson.html += HelperFuncs.addToHtml( --depth, "</ul>" );
 
-            (HtmlJsonResponse htmlJson, StringBuilder builder) lastRunInfo = await GetLastRunAsync( "All" ).ConfigureAwait( false );
+            if( ( await HelperFuncs.TableExistsAsync( this, "LastUpdateTable" ).ConfigureAwait( false ) ) )
+            {
+                (HtmlJsonResponse htmlJson, StringBuilder builder) lastRunInfo = await GetLastRunAsync( "All" ).ConfigureAwait( false );
 
-            retVal.htmlJson.html += lastRunInfo.htmlJson.html;
-            retVal.htmlJson.error = lastRunInfo.htmlJson.error;
+                retVal.htmlJson.html += lastRunInfo.htmlJson.html;
+                retVal.htmlJson.error = lastRunInfo.htmlJson.error;
 
-            retVal.stringBuilder.Append( lastRunInfo.builder );
+                retVal.stringBuilder.Append( lastRunInfo.builder );
+            }
 
             EDBState status = Plugin.Instance?.CurrDBState() ?? EDBState.eEmpty;
             List<(string key, string value)> dbStates = [];
@@ -289,7 +296,7 @@ namespace Statistics2026.Data
             if( run )
             {
                 htmlUpdateText = $"Finished at <b>{lastUpdated!.Value.ToTZShortString( true )}</b>";
-                updateText = $"Finished at {(lastUpdated!.Value.ToTZShortString( true ))}";
+                updateText = $"Finished at {( lastUpdated!.Value.ToTZShortString( true ) )}";
             }
             else if( TaskDef.IsTaskRunning( _embyInterfaces, TypeForAction( action ) ) )
             {
