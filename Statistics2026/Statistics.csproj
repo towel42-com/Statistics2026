@@ -1,0 +1,268 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFrameworks>netstandard2.0</TargetFrameworks>
+		<Version>5.1.1.0</Version>
+		<AssemblyVersion>$(Version)</AssemblyVersion>
+		<FileVersion>$(Version)</FileVersion>
+		<LangVersion>latest</LangVersion>
+		<Nullable>enable</Nullable>
+		<NoWarn>$(NoWarn);SYSLIB1030;CS0436;CS0618</NoWarn>
+		<WarningsAsErrors>$(WarningsAsErrors);CS4014</WarningsAsErrors>
+		<!-- set in Statistics2026.csproj.user-->
+		<TmdbApiKeyV3 Condition="'$(TmdbApiKeyV3)' == ''">"EMPTY_FALLBACK_KEY"</TmdbApiKeyV3>
+		<TmdbApiKeyV4 Condition="'$(TmdbApiKeyV4)' == ''">"EMPTY_FALLBACK_KEY"</TmdbApiKeyV4>
+		<OldServerLocation Condition="'$(OldServerLocation)' == ''">""</OldServerLocation>
+		<NewServerLocation Condition="'$(NewServerLocation)' == ''">""</NewServerLocation>
+		<LimitDBUsersTo Condition="'$(LimitDBUsersTo)' == ''">""</LimitDBUsersTo>
+		<IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+	</PropertyGroup>
+
+	<Target Name="SetGitVersionAndTargetName"
+			BeforeTargets="PrepareForBuild;AssignTargetPaths;GetTargetPath;GetAssemblyVersion;GenerateAssemblyInfo;CoreCompile">
+		<Exec Command="git rev-parse --short HEAD"
+			  ConsoleToMSBuild="true"
+			  IgnoreExitCode="true"
+			  StandardOutputImportance="Low">
+			<Output TaskParameter="ConsoleOutput" PropertyName="_GitShortHash" />
+		</Exec>
+		<PropertyGroup Condition="'$(_GitShortHash)' != ''">
+			<_GitShortHash>$(_GitShortHash.Trim())</_GitShortHash>
+		</PropertyGroup>
+
+		<Exec Command="git rev-parse HEAD"
+			  ConsoleToMSBuild="true"
+			  IgnoreExitCode="true"
+			  StandardOutputImportance="Low">
+			<Output TaskParameter="ConsoleOutput" PropertyName="_FullGitHash" />
+		</Exec>
+		<PropertyGroup Condition="'$(_FullGitHash)' != ''">
+			<_FullGitHash>$(_FullGitHash.Trim())</_FullGitHash>
+		</PropertyGroup>
+
+		<Exec Command="git status --porcelain"
+			  ConsoleToMSBuild="true"
+			  IgnoreExitCode="true"
+			  StandardOutputImportance="Low">
+			<Output TaskParameter="ConsoleOutput" PropertyName="_GitDirtyStatus" />
+		</Exec>
+		<PropertyGroup Condition="'$(_GitDirtyStatus)' != ''">
+			<_GitDirtyStatus>$(_GitDirtyStatus.Trim())</_GitDirtyStatus>
+		</PropertyGroup>
+
+		<PropertyGroup Condition="'$(_GitShortHash)' != '' or '$(_FullGitHash)' != ''">
+			<_GitDirtySuffix Condition="'$(_GitDirtyStatus)' != ''">*</_GitDirtySuffix>
+		</PropertyGroup>
+
+		<PropertyGroup Condition="'$(_GitShortHash)' != ''">
+			<_VersionPrefix Condition="$([System.String]::Copy('$(Version)').EndsWith('.0'))">$([System.String]::Copy('$(Version)').Substring(0, $([MSBuild]::Subtract($([System.String]::Copy('$(Version)').Length), 2))))</_VersionPrefix>
+			<_VersionPrefix Condition="'$(_VersionPrefix)' == ''">$(Version)</_VersionPrefix>
+			<_DebugSuffix Condition="'$(Configuration)' == 'Debug'">2026D.$(_VersionPrefix).$(_GitShortHash)</_DebugSuffix>
+
+			<TargetName>$(MSBuildProjectName)$(_DebugSuffix)</TargetName>
+			<TargetFileName>$(TargetName).dll</TargetFileName>
+			<TargetPath>$(TargetDir)$(TargetFileName)</TargetPath>
+			<InformationalVersion>$(Version)+$(_GitShortHash)$(_GitDirtySuffix)</InformationalVersion>
+		</PropertyGroup>
+
+		<!-- Rename the intermediate assembly item so csc and CopyFilesToOutputDirectory use the new name -->
+		<ItemGroup Condition="'$(_GitShortHash)' != '' and '@(IntermediateAssembly)' != ''">
+			<_OldIntermediateAssembly Include="@(IntermediateAssembly)" />
+			<IntermediateAssembly Remove="@(IntermediateAssembly)" />
+			<IntermediateAssembly Include="$([System.IO.Path]::Combine($([System.IO.Path]::GetDirectoryName('%(_OldIntermediateAssembly.Identity)')), '$(TargetFileName)'))" />
+		</ItemGroup>
+		
+		<PropertyGroup Condition="'$(_FullGitHash)' != ''">
+			<SourceRevisionId>$(_FullGitHash)$(_GitDirtySuffix)</SourceRevisionId>
+		</PropertyGroup>
+		<!--<Message Importance="High" Text="_GitShortHash='$(_GitShortHash)' _FullGitHash='$(_FullGitHash)' _GitDirtySuffix='$(_GitDirtySuffix)'" />-->
+		<!--<Message Importance="High" Text="_VersionPrefix='$(_VersionPrefix)' TargetName='$(TargetName)' InformationalVersion='$(InformationalVersion)' SourceRevisionId='$(SourceRevisionId)'" />-->
+		<!--<Message Importance="High" Text="TargetName='$(TargetName)' TargetPath='$(TargetPath)'" />-->
+	</Target>
+
+	<PropertyGroup>
+		<AnalysisLevel>latest-default</AnalysisLevel>
+		<EnableNETAnalyzers>true</EnableNETAnalyzers>
+		<RunAnalyzersDuringBuild>true</RunAnalyzersDuringBuild>
+		<EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Using Include="System" />
+		<Using Include="System.IO" />
+		<Using Include="System.Collections" />
+		<Using Include="System.Collections.Generic" />
+		<Using Include="System.Threading" />
+		<Using Include="System.Threading.Tasks" />
+		<Using Include="System.Linq" />
+	</ItemGroup>
+
+	<PropertyGroup>
+		<OutputPath>build\$(Configuration)</OutputPath>
+		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+	</PropertyGroup>
+	<PropertyGroup>
+		<InstallAndLaunchPath>$(SolutionDir)\\..\\EmbyPluginUtils\\InstallAndLaunch.bat</InstallAndLaunchPath>
+	</PropertyGroup>
+
+	<Target Name="PostBuild" AfterTargets="PostBuildEvent" DependsOnTargets="DetermineDebugInfo">
+		<Exec Command="call $(InstallAndLaunchPath) -Build -DebugInfoCache $(DebugInfoCacheFile)" />
+	</Target>
+
+	<Target Name="LintAndTypeCheckJs" BeforeTargets="AfterBuild">
+		<Exec Command="tsc --noEmit --pretty false" WorkingDirectory="$(ProjectDir)" />
+		<Exec Command="set &quot;NODE_PATH=%APPDATA%\npm\node_modules&quot; &amp;&amp; eslint -f &quot;%APPDATA%\npm\node_modules\eslint-formatter-visualstudio\index.js&quot; --no-error-on-unmatched-pattern Pages Configuration" WorkingDirectory="$(ProjectDir)" />
+	</Target>
+
+	<PropertyGroup>
+		<TargetLaunchDependsOn>$(TargetLaunchDependsOn);DetermineDebugInfo</TargetLaunchDependsOn>
+	</PropertyGroup>
+
+	<Target Name="DetermineDebugInfo" AfterTargets="SetGitVersionAndTargetName;DetermineEmbyRoot">
+		<PropertyGroup Condition="'$(ActiveDebugProfile)' == 'Default'">
+			<EmbyServerRoot>$(APPDATA)\Emby-Server</EmbyServerRoot>
+		</PropertyGroup>
+
+		<PropertyGroup Condition="'$(ActiveDebugProfile)' == 'Small'">
+			<EmbyServerRoot>D:\Emby\minimal</EmbyServerRoot>
+		</PropertyGroup>
+
+		<PropertyGroup Condition="'$(ActiveDebugProfile)' == 'Full'">
+			<EmbyServerRoot>D:\Emby\mediaplayer</EmbyServerRoot>
+		</PropertyGroup>
+
+		<PropertyGroup Condition="'$(ActiveDebugProfile)' == ''">
+			<EmbyServerRoot>###Set Debug Profile###</EmbyServerRoot>
+		</PropertyGroup>
+
+		<!--<TargetFileName>$(TargetName).dll</TargetFileName>
+		<TargetPath>$(TargetDir)$(TargetFileName)</TargetPath>-->
+
+		<PropertyGroup>
+			<_JsonEmbyServerRoot>$(EmbyServerRoot.Replace('\', '\\'))</_JsonEmbyServerRoot>
+			<_JsonTargetPath>$(TargetPath.Replace('\', '\\'))</_JsonTargetPath>
+			<_BuildCacheJson>{ "EmbyServerRoot": "$(_JsonEmbyServerRoot)", "TargetPath": "$(_JsonTargetPath)" }</_BuildCacheJson>
+			<DebugInfoCacheFile>$(MSBuildProjectDirectory)/.vs/$(ProjectName)/$(Configuration)/debuginfo.cache</DebugInfoCacheFile>
+		</PropertyGroup>
+
+		<!--<Message Importance="High" Text="TargetPath='$(TargetPath)'" />-->
+		<!--<Message Importance="High" Text="TargetDir='$(TargetDir)'" />-->
+		<!--<Message Importance="High" Text="TargetFileName='$(TargetFileName)'" />-->
+
+		<MakeDir Directories="$(MSBuildProjectDirectory)\.vs\$(ProjectName)\$(Configuration)" />
+		<WriteLinesToFile 
+			      File="$(DebugInfoCacheFile)"
+                  Lines="$(_BuildCacheJson)"
+                  Overwrite="true"
+                  WriteOnlyWhenDifferent="true" />
+    </Target>
+
+	<ItemGroup>
+		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+			<_Parameter1>TMDB_API_KEY_V3</_Parameter1>
+			<_Parameter2>$(TmdbApiKeyV3)</_Parameter2>
+		</AssemblyAttribute>
+		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+			<_Parameter1>TMDB_API_KEY_V4</_Parameter1>
+			<_Parameter2>$(TmdbApiKeyV4)</_Parameter2>
+		</AssemblyAttribute>
+		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+			<_Parameter1>OLD_SERVER_LOCATION</_Parameter1>
+			<_Parameter2>$(OldServerLocation)</_Parameter2>
+		</AssemblyAttribute>
+		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+			<_Parameter1>NEW_SERVER_LOCATION</_Parameter1>
+			<_Parameter2>$(NewServerLocation)</_Parameter2>
+		</AssemblyAttribute>
+		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+			<_Parameter1>LIMIT_DB_USERS_TO</_Parameter1>
+			<_Parameter2>$(LimitDBUsersTo)</_Parameter2>
+		</AssemblyAttribute>
+	</ItemGroup>
+
+	<ItemGroup>
+		<EmbeddedResource Include="Pages\**\*.html" />
+		<EmbeddedResource Include="Pages\**\*.js" />
+
+		<EmbeddedResource Include="Resources\**\*.png" />
+		<EmbeddedResource Include="Resources\**\*.css" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Compile Remove="build\**" />
+		<EmbeddedResource Remove="build\**" />
+		<None Remove="build\**" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<EmbeddedResource Include="$(SolutionDir)\3rdParty\tabulator\dist\css\tabulator_simple.min.css">
+			<LogicalName>tabulator.tabulator.css</LogicalName>
+			<Link>3rdParty\tabulator\tabulator.css</Link>
+		</EmbeddedResource>
+		<EmbeddedResource Include="$(SolutionDir)\3rdParty\tabulator\dist\js\tabulator.min.js">
+			<LogicalName>tabulator.tabulator.js</LogicalName>
+			<Link>3rdParty\tabulator\tabulator.js</Link>
+		</EmbeddedResource>
+	</ItemGroup>
+
+	<ItemGroup>
+		<Compile Include="$(SolutionDir)\3rdParty\TimeZoneInfo\TimeZoneNames\src\TimeZoneNames\**\*.cs">
+			<Link>3rdParty\TimeZoneInfo\TimeZoneNames\%(RecursiveDir)%(Filename)%(Extension)</Link>
+		</Compile>
+		<EmbeddedResource Include="$(SolutionDir)\3rdParty\TimeZoneInfo\TimeZoneNames\src\TimeZoneNames\data.json.gz">
+			<LogicalName>TimeZoneNames.data.json.gz</LogicalName>
+			<Link>3rdParty\TimeZoneInfo\TimeZoneNames\%(RecursiveDir)%(Filename)%(Extension)</Link>
+		</EmbeddedResource>
+	</ItemGroup>
+
+	<ItemGroup>
+		<Compile Include="$(SolutionDir)\3rdParty\TimeZoneInfo\TimeZoneConverter\src\TimeZoneConverter\**\*.cs">
+			<Link>3rdParty\TimeZoneInfo\TimeZoneConverter\%(RecursiveDir)%(Filename)%(Extension)</Link>
+		</Compile>
+		<EmbeddedResource Include="$(SolutionDir)\3rdParty\TimeZoneInfo\TimeZoneConverter\src\TimeZoneConverter\Data\TimeZoneData.zip">
+			<LogicalName>TimeZoneConverter.Data.TimeZoneData.zip</LogicalName>
+			<Link>3rdParty\TimeZoneInfo\TimeZoneNames\%(RecursiveDir)%(Filename)%(Extension)</Link>
+		</EmbeddedResource>
+	</ItemGroup>
+
+	<PropertyGroup>
+		<!-- CS0122: Inaccessible protection level -->
+		<!-- CS0433: Type exists in both assemblies/files -->
+		<NoWarn>$(NoWarn);CS0122;CS0433</NoWarn>
+		<UserSecretsId>edfbe7cb-a45d-45ce-8ed9-eaa22811292a</UserSecretsId>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|netstandard2.0|AnyCPU'">
+		<DebugType>embedded</DebugType>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|netstandard2.0|AnyCPU'">
+		<DebugType>embedded</DebugType>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="AsyncFixer" Version="2.1.0">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+		<PackageReference Include="Microsoft.VisualStudio.Threading.Analyzers" Version="17.13.2">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+		<PackageReference Include="Meziantou.Analyzer" Version="2.0.186">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+		<PackageReference Include="Emby.ApiClient" Version="4.8.10" />
+		<PackageReference Include="MediaBrowser.Server.Core" Version="4.9.1.90" />
+		<PackageReference Include="SQLitePCL.pretty.core" Version="1.2.2" />
+		<PackageReference Include="System.Memory" Version="4.6.3" />
+		<!-- <PackageReference Include="System.Text.Json" Version="8.0.5" /> -->
+		<PackageReference Include="Microsoft.Bcl.HashCode" Version="6.0.0" />
+	</ItemGroup>
+	<ItemGroup>
+		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+			<_Parameter1>BuildDate</_Parameter1>
+			<_Parameter2>$([System.DateTime]::UtcNow.ToString("yyyy-MM-dd HH:mm:ssK"))</_Parameter2>
+		</AssemblyAttribute>
+	</ItemGroup>
+</Project>
