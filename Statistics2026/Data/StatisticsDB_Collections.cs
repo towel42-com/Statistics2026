@@ -64,7 +64,6 @@ namespace Statistics2026.Data
                 string collectionName = row.GetString( col++ );
                 string collectionSortName = row.GetString( col++ );
                 string collectionImageUrl = row.GetString( col++ );
-                ;
                 string collectionId = row.GetString( col++ );
 
                 retVal.AddLine( (itemSortName, itemId, itemImageUrl, false), (collectionSortName, collectionId, collectionImageUrl, false) );
