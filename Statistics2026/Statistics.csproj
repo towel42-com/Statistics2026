@@ -4,7 +4,7 @@
 		<Version>5.1.2.0</Version>
 		<AssemblyVersion>$(Version)</AssemblyVersion>
 		<FileVersion>$(Version)</FileVersion>
-		<LangVersion>latest</LangVersion>
+		<LangVersion>14.0</LangVersion>
 		<Nullable>enable</Nullable>
 		<NoWarn>$(NoWarn);SYSLIB1030;CS0436;CS0618</NoWarn>
 		<WarningsAsErrors>$(WarningsAsErrors);CS4014</WarningsAsErrors>
@@ -17,32 +17,22 @@
 		<IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 	</PropertyGroup>
 
-	<Target Name="SetGitVersionAndTargetName"
-			BeforeTargets="PrepareForBuild;AssignTargetPaths;GetTargetPath;GetAssemblyVersion;GenerateAssemblyInfo;CoreCompile">
-		<Exec Command="git rev-parse --short HEAD"
-			  ConsoleToMSBuild="true"
-			  IgnoreExitCode="true"
-			  StandardOutputImportance="Low">
+	<Target Name="SetGitVersionAndTargetName" BeforeTargets="PrepareForBuild;AssignTargetPaths;GetTargetPath;GetAssemblyVersion;GenerateAssemblyInfo;CoreCompile">
+		<Exec Command="git rev-parse --short HEAD" ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="Low">
 			<Output TaskParameter="ConsoleOutput" PropertyName="_GitShortHash" />
 		</Exec>
 		<PropertyGroup Condition="'$(_GitShortHash)' != ''">
 			<_GitShortHash>$(_GitShortHash.Trim())</_GitShortHash>
 		</PropertyGroup>
 
-		<Exec Command="git rev-parse HEAD"
-			  ConsoleToMSBuild="true"
-			  IgnoreExitCode="true"
-			  StandardOutputImportance="Low">
+		<Exec Command="git rev-parse HEAD" ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="Low">
 			<Output TaskParameter="ConsoleOutput" PropertyName="_FullGitHash" />
 		</Exec>
 		<PropertyGroup Condition="'$(_FullGitHash)' != ''">
 			<_FullGitHash>$(_FullGitHash.Trim())</_FullGitHash>
 		</PropertyGroup>
 
-		<Exec Command="git status --porcelain"
-			  ConsoleToMSBuild="true"
-			  IgnoreExitCode="true"
-			  StandardOutputImportance="Low">
+		<Exec Command="git status --porcelain" ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="Low">
 			<Output TaskParameter="ConsoleOutput" PropertyName="_GitDirtyStatus" />
 		</Exec>
 		<PropertyGroup Condition="'$(_GitDirtyStatus)' != ''">
@@ -149,11 +139,7 @@
 		<!--<Message Importance="High" Text="TargetFileName='$(TargetFileName)'" />-->
 
 		<MakeDir Directories="$(MSBuildProjectDirectory)\.vs\$(ProjectName)\$(Configuration)" />
-		<WriteLinesToFile 
-			      File="$(DebugInfoCacheFile)"
-                  Lines="$(_BuildCacheJson)"
-                  Overwrite="true"
-                  WriteOnlyWhenDifferent="true" />
+		<WriteLinesToFile File="$(DebugInfoCacheFile)" Lines="$(_BuildCacheJson)" Overwrite="true" WriteOnlyWhenDifferent="true" />
     </Target>
 
 	<ItemGroup>
@@ -189,8 +175,11 @@
 
 	<ItemGroup>
 		<Compile Remove="build\**" />
+		<Compile Remove="node_modules\**" />
 		<EmbeddedResource Remove="build\**" />
+		<EmbeddedResource Remove="node_modules\**" />
 		<None Remove="build\**" />
+		<None Remove="node_modules\**" />
 	</ItemGroup>
 
 	<ItemGroup>
