@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
 		<TargetFrameworks>netstandard2.0</TargetFrameworks>
-		<Version>1.1.38.0</Version>
+		<Version>5.1.1.0</Version>
 		<AssemblyVersion>$(Version)</AssemblyVersion>
 		<FileVersion>$(Version)</FileVersion>
 		<LangVersion>latest</LangVersion>
@@ -56,9 +56,9 @@
 		<PropertyGroup Condition="'$(_GitShortHash)' != ''">
 			<_VersionPrefix Condition="$([System.String]::Copy('$(Version)').EndsWith('.0'))">$([System.String]::Copy('$(Version)').Substring(0, $([MSBuild]::Subtract($([System.String]::Copy('$(Version)').Length), 2))))</_VersionPrefix>
 			<_VersionPrefix Condition="'$(_VersionPrefix)' == ''">$(Version)</_VersionPrefix>
-			<_DebugSuffix Condition="'$(Configuration)' == 'Debug'">D</_DebugSuffix>
+			<_DebugSuffix Condition="'$(Configuration)' == 'Debug'">D.$(_VersionPrefix).$(_GitShortHash)</_DebugSuffix>
 
-			<TargetName>$(MSBuildProjectName)$(_DebugSuffix).$(_VersionPrefix).$(_GitShortHash)</TargetName>
+			<TargetName>$(MSBuildProjectName)$(_DebugSuffix)</TargetName>
 			<TargetFileName>$(TargetName).dll</TargetFileName>
 			<TargetPath>$(TargetDir)$(TargetFileName)</TargetPath>
 			<InformationalVersion>$(Version)+$(_GitShortHash)$(_GitDirtySuffix)</InformationalVersion>
