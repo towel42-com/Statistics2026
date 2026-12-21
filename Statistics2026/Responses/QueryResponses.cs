@@ -78,15 +78,16 @@ namespace Statistics2026.Responses
         public PercentValue Episodes { get; set; } = new PercentValue();
         public PercentValue Specials { get; set; } = new PercentValue();
 
+        private double _score = 0.0;
         public double Score
         {
-            get;
+            get => _score;
             set
             {
-                field = value;
-                ScoreStr = field.ToString( "F1" );
+                _score = value;
+                ScoreStr = _score.ToString( "F1" );
             }
-        } = 0.0;
+        }
         public string ScoreStr { get; set; } = string.Empty;
         public string SeriesStatus { get; set; } = string.Empty;
     }

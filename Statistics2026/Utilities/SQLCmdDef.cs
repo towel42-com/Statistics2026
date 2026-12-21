@@ -14,18 +14,21 @@ namespace Statistics2026.Utilities
 {
     public class SQLCmdDef
     {
-        public string Statement { get;
+        private string _statement = string.Empty;
+        public string Statement 
+        {
+            get => _statement;
             set
 #if REFORMAT_SQL
             {
-                field = SQLLiteFormatter.Format( value );
+                _statement = SQLLiteFormatter.Format( value );
             }
 #else
             {
-                field = value;
+                _statement = value;
             }
 #endif
-        } = string.Empty;
+        }
         public List<(string name, object? value)>? Parameters = null;
         public bool FailureAllowed { get; set; } = false;
 

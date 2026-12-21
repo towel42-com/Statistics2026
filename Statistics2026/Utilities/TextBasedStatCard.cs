@@ -10,6 +10,7 @@ namespace Statistics2026.Utilities
 {
     public class TextBasedStatCard : StatCard
     {
+        private EListType _listtype = EListType.eTextOnly;
         public EListType ListType
         {
             get
@@ -18,11 +19,11 @@ namespace Statistics2026.Utilities
                 {
                     return EListType.eTextOnly;
                 }
-                return field;
+                return _listtype;
             }
 
-            set;
-        } = EListType.eTextOnly;
+            set { _listtype = value; }
+        } 
         public bool IgnoreLength { get; set; } = false;
         private List<TextValueLine> ValueLines { get; set; }
         public override bool IsEmpty() { return ValueLines == null || ValueLines.Count == 0; }

@@ -4,7 +4,7 @@
 		<Version>5.1.2.0</Version>
 		<AssemblyVersion>$(Version)</AssemblyVersion>
 		<FileVersion>$(Version)</FileVersion>
-		<LangVersion>14.0</LangVersion>
+		<LangVersion>13.0</LangVersion>
 		<Nullable>enable</Nullable>
 		<NoWarn>$(NoWarn);SYSLIB1030;CS0436;CS0618</NoWarn>
 		<WarningsAsErrors>$(WarningsAsErrors);CS4014</WarningsAsErrors>

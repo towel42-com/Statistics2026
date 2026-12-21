@@ -7,19 +7,23 @@ namespace Statistics2026.Utilities
     public class TableBasedStatCardRow
     {
         public string Name { get; private set; } = string.Empty;
-        public List<object>? Values { get;
+
+        private List<object>? _values = null;
+        public List<object>? Values 
+        { 
+            get => _values;
             set
             {
-                field = value;
-                for( int ii = 0; ii < field?.Count; ++ii )
+                _values = value;
+                for( int ii = 0; ii < _values?.Count; ++ii )
                 {
-                    if( field[ ii ] == null )
+                    if( _values[ ii ] == null )
                     {
-                        field[ ii ] = string.Empty;
+                        _values[ ii ] = string.Empty;
                     }
                 }
             }
-        } = null;
+        }
         public bool isClickable { get; set; } = false;
 
         public TableBasedStatCardRow( string name, List<object>? values, bool isClickable )

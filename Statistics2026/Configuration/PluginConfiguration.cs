@@ -1,7 +1,6 @@
 ﻿using MediaBrowser.Controller.Entities;
 using MediaBrowser.Model.Plugins;
 using ServiceStack;
-using ServiceStack.Text;
 using Statistics2026.Utilities;
 using System.Reflection;
 
@@ -137,7 +136,7 @@ namespace Statistics2026.Configuration
             {
                 foreach( string location in searchLocations )
                 {
-                    if( location.IsNullOrWhiteSpace() )
+                    if( string.IsNullOrWhiteSpace( location ) )
                         continue;
 
                     hash = ( hash * 23 ) + location.GetHashCode();
@@ -151,7 +150,7 @@ namespace Statistics2026.Configuration
             {
                 foreach( string location in CollectionFiltersForMissingMovies )
                 {
-                    if( location.IsNullOrWhiteSpace() )
+                    if( string.IsNullOrWhiteSpace( location ) )
                         continue;
                     hash = ( hash * 23 ) + location.GetHashCode();
                 }
@@ -263,7 +262,7 @@ namespace Statistics2026.Configuration
             {
                 foreach( string location in searchLocations )
                 {
-                    if( location.IsNullOrWhiteSpace() )
+                    if( string.IsNullOrWhiteSpace( location ) )
                         continue;
                     hash = ( hash * 23 ) + location.GetHashCode();
                 }

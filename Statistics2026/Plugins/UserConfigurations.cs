@@ -43,7 +43,7 @@ namespace Statistics2026
                     throw new UnauthorizedAccessException( "User likely is not authenticated." );
                 }
 
-                if( ( user.Id == Guid.Empty ) || user.Id.ToString( "N" ).IsNullOrWhiteSpace() )
+                if( ( user.Id == Guid.Empty ) || string.IsNullOrWhiteSpace( user.Id.ToString( "N" ) ) )
                 {
                     throw new UnauthorizedAccessException( "User Id is invalid." );
                 }
@@ -66,7 +66,7 @@ namespace Statistics2026
                 CheckIsValid();
 
                 string userConfigDir = Path.Combine( _embyInterfaces.ConfigManager().ApplicationPaths.PluginConfigurationsPath, "Statistics2026" );
-                if( userConfigDir.IsNullOrWhiteSpace() )
+                if( string.IsNullOrWhiteSpace( userConfigDir ) )
                 {
                     throw new InvalidOperationException( "User configuration directory path is invalid." );
                 }

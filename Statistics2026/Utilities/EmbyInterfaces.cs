@@ -48,15 +48,17 @@ namespace Statistics2026.Utilities
         }
 
         public ILogger? _logger = null;
+
+        private IApplicationHost? __apphost = null;
         public IApplicationHost? _appHost
         {
             set
             {
-                field = value;
+                __apphost = value;
                 if( Plugin.Instance != null && value != null )
                     Plugin.Instance.ServerId = value.SystemId;
             }
-            get;
+            get => __apphost;
         }
         public required IAuthenticationRepository? _authenticationRepository = null!;
         public required IFileSystem? _fileSystem = null;

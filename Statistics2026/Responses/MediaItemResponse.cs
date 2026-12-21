@@ -32,24 +32,25 @@ namespace Statistics2026.Responses
         public string Extra2 { get; set; } = string.Empty;
         public string ItemId { get; set; } = string.Empty;
 
+        private string _itemurl = string.Empty;
         public string ItemUrl
         {
-            get;
+            get => _itemurl;
             set
             {
-                field = value ?? string.Empty;
+                _itemurl = value ?? string.Empty;
                 if( value != null && value != string.Empty )
                     DisplayName.Text = value;
                 else
                     DisplayName.Text = DisplayName.SortBy;
             }
-        } = string.Empty;
+        }
 
         public static async Task<List<(string id, string name, string sortName, string displayText, string url)>?> GetParentInfoAsync( User? user, string parentJson, bool? isEpisode, Func<string, string, string, Task<bool>>? isFiltered = null )
         {
             List<(string id, string name, string sortName, string displayText, string url)> retVal = [];
 
-            if( parentJson.IsNullOrEmpty() || parentJson.IsWhiteSpace() )
+            if( string.IsNullOrWhiteSpace( parentJson ))
                 return retVal;
 
             JsonArray? parentArray = null;

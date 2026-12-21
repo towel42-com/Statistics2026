@@ -155,22 +155,23 @@ namespace Statistics2026
             return DBState is not null and not EDBState.eEmpty;
         }
 
+        private EDBState? _dbstate = null;
         private EDBState? DBState
         {
             get
             {
                 lock( _pluginPadlock )
                 {
-                    return field;
+                    return _dbstate;
                 }
             }
             set
             {
                 lock( _pluginPadlock )
                 {
-                    field = value;
+                    _dbstate = value;
                 }
             }
-        } = null;
+        }
     }
 }
