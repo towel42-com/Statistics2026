@@ -4,7 +4,7 @@ define(function () {
             {
                 id: 'summary',
                 name: 'Summary',
-                href: getTabPageUrl('Statistics2026_Pages_UserPages_UserSummary'),
+                page: 'Statistics2026_Pages_UserPages_UserSummary',
                 subTabs: [
                     { page: 'Statistics2026_Pages_UserPages_UserSummary', name: 'Summary' }
                 ]
@@ -12,7 +12,7 @@ define(function () {
             {
                 id: 'movies',
                 name: 'Movies',
-                href: getTabPageUrl('Statistics2026_Pages_UserPages_MovieSummary'),
+                page: 'Statistics2026_Pages_UserPages_MovieSummary',
                 subTabs: [
                     { page: 'Statistics2026_Pages_UserPages_MovieSummary', name: 'Movie Summary' },
                     { page: 'Statistics2026_Pages_UserPages_CollectionsTable', name: 'Collections' },
@@ -22,7 +22,7 @@ define(function () {
             {
                 id: 'tv',
                 name: 'TV Shows',
-                href: getTabPageUrl('Statistics2026_Pages_UserPages_TVSummary'),
+                page: 'Statistics2026_Pages_UserPages_TVSummary',
                 subTabs: [
                     { page: 'Statistics2026_Pages_UserPages_TVSummary', name: 'TV Summary' },
                     { page: 'Statistics2026_Pages_UserPages_SeriesTable', name: 'Series' },
@@ -33,7 +33,7 @@ define(function () {
             {
                 id: 'settings',
                 name: 'Settings',
-                href: getTabPageUrl('Statistics2026_Pages_UserPages_UserSettings'),
+                page: 'Statistics2026_Pages_UserPages_UserSettings',
                 subTabs: [
                     { page: 'Statistics2026_Pages_UserPages_UserSettings', name: 'Settings' }
                 ]
@@ -41,28 +41,8 @@ define(function () {
         ];
     }
 
-    function getRelativeTabPageUrl(pageName) {
-        const userId = ApiClient.getCurrentUserId();
-        const url = `configurationpage?name=${pageName}&userId=${userId}`;
-        return url;
-    }    
-
-    function getTabPageUrl(pageName) {
-        let url = ApiClient.getUrl(getRelativeTabPageUrl(pageName));
-        url = url.replace('/emby', '');
-        return url;
-    }
-
-    function getConfigPageUrl(pageName) {
-        const relUrl = getRelativeTabPageUrl(pageName);
-        return ApiClient.getUrl(`web/${relUrl}`);
-    }
-
     return {
-        getRelativeTabPageUrl,
         getTabHierarchy,
-        getTabPageUrl,
-        getConfigPageUrl
     };
 
 })

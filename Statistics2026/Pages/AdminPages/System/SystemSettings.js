@@ -1,8 +1,8 @@
 ﻿define([
     'mainTabsManager',
     'toast',
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js')
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_AdminPages_AdminHelpers.js' }),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_Helpers.js' })
 ],
     function (mainTabsManager, toast, AdminHelpers, Helpers) {
         'use strict';
@@ -34,7 +34,7 @@
         return function (view, params) {
             // init code here
             view.addEventListener('viewshow', async function (e) {
-                Helpers.initTabSystem(view, AdminHelpers.getTabHierarchy, Dashboard.getConfigurationPageUrl);
+                await Helpers.initTabSystem(view, AdminHelpers.getTabHierarchy);
 
                 loadPage(view, params);
 

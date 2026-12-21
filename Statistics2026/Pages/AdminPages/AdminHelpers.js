@@ -7,6 +7,7 @@ define(function () {
                 id: 'overview',
                 name: 'Overview',
                 href: Dashboard.getConfigurationPageUrl('Statistics2026_Pages_AdminPages_System_SystemSummary'),
+                page: 'Statistics2026_Pages_AdminPages_System_SystemSummary',
                 subTabs: [
                     { page: 'Statistics2026_Pages_AdminPages_System_SystemSummary', name: 'Summary' },
                     { page: 'Statistics2026_Pages_AdminPages_System_SystemStatus', name: 'System Status' },
@@ -17,6 +18,7 @@ define(function () {
                 id: 'movies',
                 name: 'Movies',
                 href: Dashboard.getConfigurationPageUrl('Statistics2026_Pages_AdminPages_Movies_MovieSummary'),
+                page: 'Statistics2026_Pages_AdminPages_Movies_MovieSummary',
                 subTabs: [
                     { page: 'Statistics2026_Pages_AdminPages_Movies_MovieSummary', name: 'Movie Summary' },
                     { page: 'Statistics2026_Pages_AdminPages_Movies_CollectionsTable', name: 'Collections' },
@@ -28,6 +30,7 @@ define(function () {
                 id: 'tv',
                 name: 'TV Shows',
                 href: Dashboard.getConfigurationPageUrl('Statistics2026_Pages_AdminPages_TV_SeriesSummary'),
+                page: 'Statistics2026_Pages_AdminPages_TV_SeriesSummary',
                 subTabs: [
                     { page: 'Statistics2026_Pages_AdminPages_TV_SeriesSummary', name: 'Series Summary' },
                     { page: 'Statistics2026_Pages_AdminPages_TV_EpisodeSummary', name: 'Episode Summary' },
@@ -40,6 +43,7 @@ define(function () {
                 id: 'users',
                 name: 'User Info',
                 href: Dashboard.getConfigurationPageUrl('Statistics2026_Pages_AdminPages_User_UserSummary'),
+                page: 'Statistics2026_Pages_AdminPages_User_UserSummary',
                 subTabs: [
                     { page: 'Statistics2026_Pages_AdminPages_User_UserSummary', name: 'Summary' },
                     { page: 'Statistics2026_Pages_AdminPages_User_MovieSummary', name: 'Movie Summary' },

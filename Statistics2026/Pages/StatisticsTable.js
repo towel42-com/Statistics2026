@@ -1,6 +1,6 @@
 define([
-    ApiClient.getUrl('web/configurationpage?name=Statistics2026_tabulator_tabulator.js'),
-    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_Helpers.js')
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_tabulator_tabulator.js' }),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_Helpers.js' })
 ], function (Tabulator, Helpers) {
     'use strict';
 

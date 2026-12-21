@@ -1,8 +1,8 @@
 define([
     'mainTabsManager',
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_TVProgress.js')
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_AdminPages_AdminHelpers.js' }),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_Helpers.js' }),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_TVProgress.js' })
 ],
     function (mainTabsManager, AdminHelpers, Helpers, TVProgress) {
         `use strict`;
@@ -12,7 +12,7 @@ define([
             let tvProgress = null;
 
             view.addEventListener('viewshow', async function (e) {
-                Helpers.initTabSystem(view, AdminHelpers.getTabHierarchy, Dashboard.getConfigurationPageUrl);
+                await Helpers.initTabSystem(view, AdminHelpers.getTabHierarchy);
 
                 let configValid = await Helpers.CheckForValidConfig();
                 if (!configValid) {

@@ -17,6 +17,8 @@ define([
          */
         const pluginId = '23ADB024-F759-438F-B9A7-D5912A75596C';
 
+        let PluginVersion = null;
+
         /**
          * Sends a GET request to retrieve JSON data from the specified URL.
          *
@@ -1019,29 +1021,54 @@ define([
         }
 
         /**
-         * Maps a tab hierarchy definition into `{ href, name }` items for `mainTabsManager`.
+          * Maps a page name to a configuration page href.
          *
-         * @param {Array<Record<string, any>>} hierarchy - Top-level tab group definitions.
-         * @returns {Array<{href: string, name: string}>} Normalized top-level tab descriptors.
+         * @param {string} pageName - The name of the configuration page.
+         * @returns {Promise<string>} Normalized href with userId and version parameters.
          */
-        function getTabsForHierarchy(hierarchy) {
-            return hierarchy.map(function (group) {
-                return {
-                    href: group.href,
-                    name: group.name
-                };
-            });
+        async function getConfigurationPage(pageName) {
+           let href = `configurationpage?name=${pageName}`;
+
+            if (pageName.includes('UserPages')) {
+                const userId = ApiClient.getCurrentUserId();
+                href += `&userId=${userId}`;
+            }
+
+            if (!PluginVersion) {
+                const config = await ApiClient.getPluginConfiguration(pluginId);
+                PluginVersion = config.Version;
+            }
+
+            href += `&v=${PluginVersion}`;
+            return href;
         }
 
+
+        /**
+            * Maps a tab hierarchy definition into `{ href, name }` items for `mainTabsManager`.
+            *
+            * @param {Array<Record<string, any>>} hierarchy - Top-level tab group definitions.
+            * @returns {Promise<Array<{href: string, name: string}>>} Normalized top-level tab descriptors.
+            */
+        async function getTabsForHierarchy(hierarchy) {
+            return Promise.all(
+                hierarchy.map(async function (group) {
+                    const href = await getConfigurationPage(group.page);
+                    return {
+                        href: href,
+                        name: group.name
+                    };
+                })
+            );
+        }
         /**
          * Initializes top-level tabs and dynamic sub-tabs for a Statistics2026 view and keeps alignment synced.
          *
          * @param {HTMLElement & { _subTabResizeObserver?: ResizeObserver, _subTabResizeHandler?: () => void }} view - View element containing `.content-primary`.
-         * @param {() => Array<Record<string, any>>} hierarchyFn - Factory returning an array of tab group objects (`{ name, href, subTabs }`).
-         * @param {(pageName: string) => string} getTabUrlFn - Function `(pageName) => string` returning the route URL for a sub-tab page.
-         * @returns {void}
+         * @param {() => Array<Record<string, any>>} hierarchyFn - Factory returning an array of tab group objects (`{ name, page, subTabs }`).
+         * @returns {Promise}
          */
-        function initTabSystem(view, hierarchyFn, getTabUrlFn) {
+        async function initTabSystem(view, hierarchyFn) {
             const hierarchy = hierarchyFn();
             let activeGroupIndex = 0;
             let activeGroup = hierarchy[0];
@@ -1059,11 +1086,9 @@ define([
                 }
             }
 
-            function getTabs() {
-                return getTabsForHierarchy(hierarchy);
-            }
 
-            mainTabsManager.setTabs(view, activeGroupIndex, getTabs);
+            const tabs = await getTabsForHierarchy(hierarchy);
+            mainTabsManager.setTabs(view, activeGroupIndex, function () { return tabs; });
 
             const contentPrimary = /** @type {HTMLElement | null} */ (view.querySelector('.content-primary'));
             if (!contentPrimary) {
@@ -1140,10 +1165,11 @@ define([
                 foreground.textContent = subTab.name;
                 btn.appendChild(foreground);
 
-                btn.addEventListener('click', function () {
+                btn.addEventListener('click', async function () {
                     if (!isCurrent) {
                         console.log(`Page requested: ${ii} - '${subTab.page}' - '${subTab.name}'`);
-                        appRouter.show(getTabUrlFn(subTab.page));
+                        const href = await getConfigurationPage(subTab.page);
+                        appRouter.show(href);
                     }
                 });
 

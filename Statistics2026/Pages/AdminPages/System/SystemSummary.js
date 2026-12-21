@@ -1,7 +1,7 @@
 ﻿define([
     'mainTabsManager',
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js')
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_AdminPages_AdminHelpers.js' }),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_Helpers.js' })
 ],
     function (mainTabsManager, AdminHelpers, Helpers) {
         'use strict';
@@ -43,8 +43,8 @@
 
 
         return function (view, params) {
-            view.addEventListener('viewshow', function (e) {
-                Helpers.initTabSystem(view, AdminHelpers.getTabHierarchy, Dashboard.getConfigurationPageUrl);
+            view.addEventListener('viewshow', async function (e) {
+                await Helpers.initTabSystem(view, AdminHelpers.getTabHierarchy);
             });
 
             view.addEventListener('viewhide', function (e) {

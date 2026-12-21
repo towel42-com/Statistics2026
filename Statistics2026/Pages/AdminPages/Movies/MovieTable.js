@@ -1,10 +1,10 @@
 define([
     'mainTabsManager',
     'appRouter',
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_MediaStatusFilter.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_StatisticsTable.js'),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_AdminPages_AdminHelpers.js' }),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_Helpers.js' }),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_MediaStatusFilter.js' }),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_StatisticsTable.js' }),
     'emby-linkbutton'
 ],
     function (mainTabsManager, appRouter, AdminHelpers, Helpers, MediaStatusFilter, StatisticsTable) {
@@ -39,8 +39,8 @@ define([
                 return mediaStatusFilterWidget;
             }
 
-            view.addEventListener('viewshow', function (event) {
-                Helpers.initTabSystem(view, AdminHelpers.getTabHierarchy, Dashboard.getConfigurationPageUrl);
+            view.addEventListener('viewshow', async function (event) {
+                await Helpers.initTabSystem(view, AdminHelpers.getTabHierarchy);
 
                 const statusFilter = ensureMediaStatusFilter();
 

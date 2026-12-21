@@ -1,5 +1,5 @@
 define([
-    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_Helpers.js'),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_Helpers.js' }),
     'emby-radio'
 ], function (Helpers) {
     'use strict';

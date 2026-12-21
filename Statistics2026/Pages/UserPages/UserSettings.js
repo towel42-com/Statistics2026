@@ -3,10 +3,10 @@ define([
     'loading',
     'mainTabsManager',
     'toast',
-    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_UserPages_UserHelpers.js'),
-    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_Helpers.js'),
-    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_SeriesFilter.js'),
-    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_CollectionFilter.js'),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_UserPages_UserHelpers.js' }),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_Helpers.js' }),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_SeriesFilter.js' }),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_CollectionFilter.js' }),
     'emby-input',
     'emby-button',
     'emby-checkbox',
@@ -98,7 +98,7 @@ define([
             let collectionFilterWidget = null;
 
             view.addEventListener('viewshow', async function () {
-                Helpers.initTabSystem(view, UserPageHelpers.getTabHierarchy, UserPageHelpers.getRelativeTabPageUrl);
+                await Helpers.initTabSystem(view, UserPageHelpers.getTabHierarchy);
 
                 loadPage(view, params);
 

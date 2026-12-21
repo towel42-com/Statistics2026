@@ -1,9 +1,9 @@
 ﻿define([
     'mainTabsManager',
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_AdminPages_AdminHelpers.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_Helpers.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_CollectionFilter.js'),
-    Dashboard.getConfigurationResourceUrl('Statistics2026_Pages_SearchLocations.js')
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_AdminPages_AdminHelpers.js' }),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_Helpers.js' }),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_CollectionFilter.js' }),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_SearchLocations.js' })
 ],
     function (mainTabsManager, AdminHelpers, Helpers, CollectionFilter, SearchLocations) {
         'use strict';
@@ -45,7 +45,7 @@
 
             // init code here
             view.addEventListener('viewshow', async function (e) {
-                Helpers.initTabSystem(view, AdminHelpers.getTabHierarchy, Dashboard.getConfigurationPageUrl);
+                await Helpers.initTabSystem(view, AdminHelpers.getTabHierarchy);
 
                 loadPage(view, params);
 

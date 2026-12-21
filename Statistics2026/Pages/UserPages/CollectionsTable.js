@@ -2,9 +2,9 @@ define([
     'baseView',
     'loading',
     'mainTabsManager',
-    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_UserPages_UserHelpers.js'),
-    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_Helpers.js'),
-    ApiClient.getUrl('web/configurationpage?name=Statistics2026_Pages_StatisticsTable.js'),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_UserPages_UserHelpers.js' }),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_Helpers.js' }),
+    ApiClient.getUrl('web/configurationpage', { name: 'Statistics2026_Pages_StatisticsTable.js' }),
     'emby-input',
     'emby-button',
     'emby-checkbox',
@@ -23,7 +23,7 @@ define([
             let table = null;
 
             view.addEventListener('viewshow', async function (e) {
-                Helpers.initTabSystem(view, UserPageHelpers.getTabHierarchy, UserPageHelpers.getRelativeTabPageUrl);
+                await Helpers.initTabSystem(view, UserPageHelpers.getTabHierarchy);
 
                 let configValid = await Helpers.CheckForValidConfig();
                 if (!configValid) {
