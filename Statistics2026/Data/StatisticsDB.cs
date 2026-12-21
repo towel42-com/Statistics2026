@@ -679,7 +679,7 @@ namespace Statistics2026.Data
 
             if( msgs != null )
             {
-                _embyInterfaces?.Logger().LogMultiline( $"Validating Tables - ThreadID: {Environment.CurrentManagedThreadId}", LogSeverity.Info, msgs );
+                _embyInterfaces?.Logger().LogMultiline( $"Validating Tables - ThreadID: {Environment.CurrentManagedThreadId}", LogSeverity.Debug, msgs );
             }
 
             updateDBState( overAllResults.CreateOrAlterTableNeeded(), overAllResults.dataMissing );

@@ -321,7 +321,7 @@ namespace Statistics2026.Data
                         sqlCmds.AddRange( cmds );
                         if( !setProgress( 80.0 * ( (double)( ii + 1 ) / _tableList.Count ) ) )
                         {
-                            _embyInterfaces.Logger().Info( $"{tableCmd} System Table - {ii + 1} of {_tableList.Count} - {tableDef.Name}" );
+                            _embyInterfaces.Logger().Debug( $"{tableCmd} System Table - {ii + 1} of {_tableList.Count} - {tableDef.Name}" );
                         }
                         cancellationToken?.ThrowIfCancellationRequested();
                     }
@@ -530,7 +530,7 @@ namespace Statistics2026.Data
 
                             if( !setProgress( 80.0 * ( (double)( curr + 1 ) / _tableList.Count ) ) )
                             {
-                                _embyInterfaces.Logger().Info( $"{tableCmd} User Table - {curr + 1} of {users.Count} - {tableName}" );
+                                _embyInterfaces.Logger().Debug( $"{tableCmd} User Table - {curr + 1} of {users.Count} - {tableName}" );
                             }
 
                             cancellationToken?.ThrowIfCancellationRequested();
