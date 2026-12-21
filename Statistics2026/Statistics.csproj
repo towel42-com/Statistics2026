@@ -98,7 +98,7 @@
 		<Exec Command="call $(InstallAndLaunchPath) -Build -DebugInfoCache $(DebugInfoCacheFile)" />
 	</Target>
 
-	<Target Name="LintAndTypeCheckJs" BeforeTargets="AfterBuild">
+	<Target Name="LintAndTypeCheckJS" BeforeTargets="AfterBuild">
 		<Exec Command="tsc --noEmit --pretty false" WorkingDirectory="$(ProjectDir)" />
 		<Exec Command="set &quot;NODE_PATH=%APPDATA%\npm\node_modules&quot; &amp;&amp; eslint -f &quot;%APPDATA%\npm\node_modules\eslint-formatter-visualstudio\index.js&quot; --no-error-on-unmatched-pattern Pages Configuration" WorkingDirectory="$(ProjectDir)" />
 	</Target>
@@ -124,9 +124,9 @@
 			<EmbyServerRoot>###Set Debug Profile###</EmbyServerRoot>
 		</PropertyGroup>
 
-		<!--<TargetFileName>$(TargetName).dll</TargetFileName>
-		<TargetPath>$(TargetDir)$(TargetFileName)</TargetPath>-->
-
+		<Error Condition="'$(EmbyServerRoot)' == ''" Text="EmbyServerRoot is not set." />
+		<Error Condition="'$(EmbyServerRoot)' != '' And !$([System.IO.Directory]::Exists('$(EmbyServerRoot)'))" Text="EmbyServerRoot points to '$(EmbyServerRoot)', which does not exist or is not a directory." />
+		
 		<PropertyGroup>
 			<_JsonEmbyServerRoot>$(EmbyServerRoot.Replace('\', '\\'))</_JsonEmbyServerRoot>
 			<_JsonTargetPath>$(TargetPath.Replace('\', '\\'))</_JsonTargetPath>
@@ -139,6 +139,7 @@
 		<!--<Message Importance="High" Text="TargetFileName='$(TargetFileName)'" />-->
 
 		<MakeDir Directories="$(MSBuildProjectDirectory)\.vs\$(ProjectName)\$(Configuration)" />
+		<Message Importance="High" Text="Generating Debug Info Cache File: '$(DebugInfoCacheFile)'" />
 		<WriteLinesToFile File="$(DebugInfoCacheFile)" Lines="$(_BuildCacheJson)" Overwrite="true" WriteOnlyWhenDifferent="true" />
     </Target>
 
