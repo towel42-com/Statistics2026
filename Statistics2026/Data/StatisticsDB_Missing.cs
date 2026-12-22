@@ -172,52 +172,34 @@ namespace Statistics2026.Data
             {
                 numItems = 0;
                 HashSet<string> filteredParents = [];
-                string sql = getMediaTableResponseMissingCmd( episodes ? EWhichMediaList.eEpisodesMissing : EWhichMediaList.eMoviesMissing, true );
+                EWhichMediaList whichMedia = episodes ? EWhichMediaList.eEpisodesMissing : EWhichMediaList.eMoviesMissing;
+                string sql = getMediaTableResponseMissingCmd( whichMedia, true );
 
-                await RunSQLOnRowAsync( sql, async ( row ) =>
+                (List<string> whereClauses, List<(string name, object? value)> clauseParams) =
+                    episodes
+                    ? await GetEpisodeFilterClausesAsync( null, whichMedia ).ConfigureAwait( false )
+                    : await GetMovieCollectionFilterClausesAsync( null, whichMedia ).ConfigureAwait( false );
+
+                string outerSQL = $"SELECT * FROM (\n{sql}\n) AS paged_subquery{HelperFuncs.JoinWhereClauses( whereClauses )}";
+
+                await ExecuteCommandAsync( new SQLCmdDef( outerSQL, clauseParams ), async ( statement ) =>
                 {
-                    HashSet<string> currParentIds = [];
-                    bool filtered = false;
+                    IResultSet row = statement.Current;
 
-                    string name = row.GetString( (int)EMediaTableResponseColumns.eTitle );
-                    string parentInfoJSON = row.GetString( (int)EMediaTableResponseColumns.eParentInfoJSON );
-                    string title = row.GetString( (int)EMediaTableResponseColumns.eTitle );
-
-                    List<(string id, string name, string sortName, string displayText, string url)>? parentInfos = await MediaItemResponse.GetParentInfoAsync( user, parentInfoJSON, episodes ).ConfigureAwait( false );
-
-                    filtered = ( parentInfos == null ) || ( parentInfos.Count == 0 );
-
-                    if( !filtered )
+                    if( episodes )
                     {
-                        DateTimeOffset premiereDate = HelperFuncs.ReadDateTime( row.GetString( (int)EMediaTableResponseColumns.ePremiereDate ) ) ?? DateTimeOffset.MinValue;
-                        if( ( premiereDate != DateTimeOffset.MinValue ) && ( premiereDate.LocalDateTime.Date > DateTimeOffset.Now.Date ) )
-                            filtered = true;
+                        string parentId = row.GetString( (int)EMediaTableResponseColumns.eParentId );
+                        filteredParents.Add( parentId );
                     }
-
-                    int seasonNum = -1;
-
-                    if( !filtered )
+                    else
                     {
-                        if( episodes )
-                        {
-                            seasonNum = row.GetInt( (int)EMediaTableResponseColumns.eSeasonNum );
-                            string parentId = row.GetString( (int)EMediaTableResponseColumns.eParentId );
-                            filtered = filtered || ( await IsFilteredSeriesAsync( parentId, seasonNum ).ConfigureAwait( false ) );
-                            currParentIds = filtered ? [] : [ parentId ];
-                        }
-                        else
-                        {
-                            currParentIds = parentInfos?.Select( pi => pi.id ).ToHashSet() ?? [];
-                        }
-                    }
-
-                    Logger().Debug( $"{( episodes ? "Series" : "Movie" )} : {name}{( episodes ? $" Season: {seasonNum}" : "" )} - {( filtered ? "" : "NOT " )}Filtered" );
-
-                    if( !filtered )
-                    {
-                        numItems++;
+                        string parentInfoJSON = row.GetString( (int)EMediaTableResponseColumns.eParentInfoJSON );
+                        List<(string id, string name, string sortName, string displayText, string url)>? parentInfos = await MediaItemResponse.GetParentInfoAsync( user, parentInfoJSON, episodes ).ConfigureAwait( false );
+                        HashSet<string> currParentIds = parentInfos?.Select( pi => pi.id ).ToHashSet() ?? [];
                         filteredParents.UnionWith( currParentIds );
                     }
+
+                    numItems++;
                     return true;
                 } ).ConfigureAwait( false );
                 numParents = filteredParents.Count;
@@ -230,12 +212,12 @@ namespace Statistics2026.Data
                 var cmd = new SQLCmdDef( sql );
 
                 await ExecuteCommandAsync( cmd, statement =>
-                {
-                    IResultSet row = statement.Current;
-                    numItems = row.GetInt( 0 );
-                    numParents = row.GetInt( 1 );
-                    return Task.FromResult( true );
-                } ).ConfigureAwait( false );
+                        {
+                            IResultSet row = statement.Current;
+                            numItems = row.GetInt( 0 );
+                            numParents = row.GetInt( 1 );
+                            return Task.FromResult( true );
+                        } ).ConfigureAwait( false );
             }
             return (numItems, numParents);
         }
@@ -244,7 +226,8 @@ namespace Statistics2026.Data
         {
             CheckIsValid( ECheckLevel.eReport );
 
-            (int numItems, int numParents) info = await MediaMissingInfoAsync( null, episodes, Plugin.Instance!.Configuration.tvSettings.showFilteredMissingSummaries ).ConfigureAwait( false );
+            bool showFiltered = episodes ? Plugin.Instance!.Configuration.tvSettings.showFilteredMissingSummaries : Plugin.Instance!.Configuration.movieSettings.showFilteredMissingSummaries;
+            (int numItems, int numParents) info = await MediaMissingInfoAsync( null, episodes, showFiltered ).ConfigureAwait( false );
 
             string title = episodes ? Constants.MissingEpisodes : Constants.MissingMovies;
             string infoFormat = episodes ? "{0} Episodes from {1} Series" : "{0} Movies from {1} Collections";
@@ -297,7 +280,7 @@ namespace Statistics2026.Data
             whereClauses.Add( "SeriesFilterList.UserId=@UserId" );
 
             User? userForFilters = user;
-            if(  user == null )
+            if( user == null )
                 userForFilters = null;
             else
             {

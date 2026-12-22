@@ -18,12 +18,16 @@
         }
 
         function loadPage(view, params) {
+            ApiClient.getPluginConfiguration(Helpers.pluginId).then(
+                function (config) {
+                    view.querySelector('#showSearchTheMovieDB').checked = config.movieSettings.showSearchTheMovieDB;
+                    view.querySelector('#numDaysForMovieStreaming').value = config.movieSettings.numDaysForMovieStreaming;
+                    view.querySelector('#showFilteredMissingSummaries').checked = config.movieSettings.showFilteredMissingSummaries;
+                }
+            );
+
             Helpers.getUserPluginConfig().then(
                 function (config) {
-                    view.querySelector('#numDaysForMovieStreaming').value = config.movieSettings.numDaysForMovieStreaming;
-                    view.querySelector('#showSearchTheMovieDB').checked = config.movieSettings.showSearchTheMovieDB;
-
-                    view.querySelector('#showFilteredMissingSummaries').checked = config.movieSettings.showFilteredMissingSummaries;
                     view.querySelector('#alwaysShowJustWatch').checked = config.movieSettings.alwaysShowJustWatch;
                     view.querySelector('#maxNumStreamingProviders').value = config.movieSettings.maxNumStreamingProviders;
 
@@ -80,23 +84,27 @@
 
             view.querySelector('#numDaysForMovieStreaming').addEventListener('input',
                 function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
-                        config.movieSettings.numDaysForMovieStreaming = view.querySelector('#numDaysForMovieStreaming').value;
-                        Helpers.updateUserPluginConfiguration(config);
-                    });
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(
+                        function (config) {
+                            config.movieSettings.numDaysForMovieStreaming = view.querySelector('#numDaysForMovieStreaming').value;
+                            ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        }
+                    );
                 }
             );
-
             view.querySelector('#numDaysForMovieStreamingHelp').addEventListener('click',
                 function () {
                     Helpers.showInfo('Number of Days after the Premiere', 'Since digital availability is usually some time after the known release date, how many days to wait before showing a movie as missing? This number also has an effect on reporting if a movie is missing from a collection. If the movie is available for streaming, this number is ignored for showing search or not.');
                 });
+
             view.querySelector('#showSearchTheMovieDB').addEventListener('click',
                 function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
-                        config.movieSettings.showSearchTheMovieDB = view.querySelector('#showSearchTheMovieDB').checked;
-                        Helpers.updateUserPluginConfiguration(config);
-                    });
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(
+                        function (config) {
+                            config.movieSettings.showSearchTheMovieDB = view.querySelector('#showSearchTheMovieDB').checked;
+                            ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        }
+                    );
                 }
             );
             view.querySelector('#showSearchTheMovieDBHelp').addEventListener('click',
@@ -106,10 +114,12 @@
 
             view.querySelector('#showFilteredMissingSummaries').addEventListener('click',
                 function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
-                        config.movieSettings.showFilteredMissingSummaries = view.querySelector('#showFilteredMissingSummaries').checked;
-                        Helpers.updateUserPluginConfiguration(config);
-                    });
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(
+                        function (config) {
+                            config.movieSettings.showFilteredMissingSummaries = view.querySelector('#showFilteredMissingSummaries').checked;
+                            ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        }
+                    );
                 }
             );
             view.querySelector('#showFilteredMissingSummariesHelp').addEventListener('click',

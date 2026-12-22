@@ -81,12 +81,15 @@
                         function (config) {
                             config.systemSettings.disableOODChecks = view.querySelector('#disableOODChecks').checked;
                             ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
-                        });
-                });
+                        }
+                    );
+                }
+            );
             view.querySelector('#disableOODChecksHelp').addEventListener('click',
                 function () {
                     Helpers.showInfo('Disable Out of Date Checking', 'Normally on startup as well as when media or users are changed, a scan is done. If you are doing lots of additions, you can turn this off.');
-                });
+                }
+            );
 
             view.querySelector('#showDebugInfo').addEventListener('click',
                 function () {
@@ -94,13 +97,16 @@
                         function (config) {
                             config.systemSettings.showDebugInfo = view.querySelector('#showDebugInfo').checked;
                             ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
-                        });
+                        }
+                    );
                     view.querySelector('#showDiagnosticInfo').disabled = !view.querySelector('#showDebugInfo').checked;
-                });
+                }
+            );
             view.querySelector('#showDebugInfoHelp').addEventListener('click',
                 function () {
                     Helpers.showInfo('Show Debug Info', 'More information is reported on the pages.');
-                });
+                }
+            );
 
             view.querySelector('#showDiagnosticInfo').addEventListener('click',
                 function () {
@@ -108,12 +114,15 @@
                         function (config) {
                             config.systemSettings.showDiagnosticInfo = view.querySelector('#showDiagnosticInfo').checked;
                             ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
-                        });
-                });
+                        }
+                    );
+                }
+            );
             view.querySelector('#showDiagnosticInfoHelp').addEventListener('click',
                 function () {
                     Helpers.showInfo('Show Diagnostic Info', 'Verbose Diagnostic information is reported when debug info is enabled.. Only available when debug logging is enabled');
-                });
+                }
+            );
 
             view.querySelector('#resetPlayCount').addEventListener('click',
                 function () {
@@ -127,15 +136,18 @@
                             view.querySelector('#resetPlayCount').disabled = false;
                             view.querySelector('#resetDBState').disabled = false;
                             loadPage(view, params);
-                        });
+                        }
+                    );
                     Dashboard.hideLoadingMsg();
                     toast('Play count reset');
-                });
+                }
+            );
 
             view.querySelector('#resetPlayCountHelp').addEventListener('click',
                 function () {
                     Helpers.showInfo('Reset Play Count', 'When computing the user watch data, reset the playcount to the default value (typically 1), and show Administrators as watched for every video. This settings resets to false after the Reset has occured.');
-                });
+                }
+            );
 
             view.querySelector('#showLastRunInfo').addEventListener('click',
                 function () {
@@ -143,12 +155,15 @@
                         async function (config) {
                             config.systemSettings.showLastRunInfo = view.querySelector('#showLastRunInfo').checked;
                             ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
-                        });
-                });
+                        }
+                    );
+                }
+            );
             view.querySelector('#showLastRunInfoHelp').addEventListener('click',
                 function () {
                     Helpers.showInfo('Show Last Run Info', "Each page will show a summary of each analysis' last run");
-                });
+                }
+            );
 
             view.querySelector('#resetDBState').addEventListener('click',
                 function () {
@@ -162,14 +177,17 @@
                             view.querySelector('#resetPlayCount').disabled = false;
                             view.querySelector('#resetDBState').disabled = false;
                             loadPage(view, params);
-                        });
+                        }
+                    );
                     Dashboard.hideLoadingMsg();
                     toast('Database State reset');
-                })
+                }
+            )
             view.querySelector('#resetDBStateHelp').addEventListener('click',
                 function () {
                     Helpers.showInfo('Reset Database State', 'Next time any analysis or reporting is done, recompute the database state. This settings resets to false after the Reset has occured');
-                });
+                }
+            );
 
             view.querySelector('#playCountDivider').addEventListener('input',
                 function () {
@@ -180,7 +198,8 @@
 
                             config.systemSettings.playCountDivider = value;
                             ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
-                        });
+                        }
+                    );
                 }
             );
             view.querySelector('#playCountDividerHelp').addEventListener('click',
@@ -195,7 +214,8 @@
                          play time to (Play Count / Divider)*Runtime.  Play counts less than the divider are<br>
                          evaluated as 1.</div>
                          `, true);
-                });
+                }
+            );
 
 
             view.querySelector('#numMostActive').addEventListener('input',
@@ -207,13 +227,15 @@
 
                             config.systemSettings.numMostActiveUsers = value;
                             ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
-                        });
+                        }
+                    );
                 }
             );
             view.querySelector('#numMostActiveHelp').addEventListener('click',
                 function () {
                     Helpers.showInfo('Number of Most Active Users', 'The default is 5, but you can limit how many most active users that are reported');
-                });
+                }
+            );
 
             view.querySelector('#showUnknownDVProfiles').addEventListener('click',
                 function () {
@@ -221,13 +243,16 @@
                         function (config) {
                             config.systemSettings.showUnknownDVProfiles = view.querySelector('#showUnknownDVProfiles').checked;
                             ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
-                        });
-                });
+                        }
+                    );
+                }
+            );
 
             view.querySelector('#showUnknownDVProfilesHelp').addEventListener('click',
                 function () {
                     Helpers.showInfo('Show Unknown Dolby Vision Profile Count', 'Normally unknown Dolby Vision Profiles are hidden, checking this option will display the count of unknown Dolby Vision profiles.');
-                });
+                }
+            );
 
             view.querySelector('#showAllResolutions').addEventListener('click',
                 function () {
@@ -235,12 +260,15 @@
                         function (config) {
                             config.systemSettings.showAllResolutions = view.querySelector('#showAllResolutions').checked;
                             ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
-                        });
-                });
+                        }
+                    );
+                }
+            );
             view.querySelector('#showAllResolutionsHelp').addEventListener('click',
                 function () {
                     Helpers.showInfo('Show All Resolutions', 'Normally only resolutions in use are show, checking this option will display all resolutions.');
-                });
+                }
+            );
         };
     }
 );

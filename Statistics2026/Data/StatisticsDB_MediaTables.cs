@@ -579,6 +579,103 @@ namespace Statistics2026.Data
             return EmbyHelperFuncs.GetCurrentUser( _CurrRequest, _embyInterfaces );
         }
 
+        public async Task<(List<string> clauses, List<(string name, object? value)> clauseParams)> GetEpisodeFilterClausesAsync( User? userForFilters, EWhichMediaList _ )
+        {
+            List<string> filterWhereSubClauses = new List<string>() { "sfl.SeriesId = ParentId" };
+            filterWhereSubClauses.Add( $"sfl.UserId = @UserId" );
+
+            List<(string name, object? value)> clauseParams = [];
+            clauseParams.Add( ("@UserId", userForFilters?.Id.ToString() ?? "<DEFAULT>") );
+            filterWhereSubClauses.Add(
+                "         ( sfl.TrackSeries = 0 ) " +
+                "      OR (SeasonNum = 0 AND sfl.TrackSpecials = 0)" +
+                "      OR (sfl.MinSeason > 0 AND SeasonNum < sfl.MinSeason)" +
+                "      OR (sfl.MaxSeason > 0 AND SeasonNum > sfl.MaxSeason)" );
+
+            string filterWhereClause = $"NOT EXISTS (SELECT 1 FROM SeriesFilterList sfl{HelperFuncs.JoinWhereClauses( filterWhereSubClauses )})";
+
+            List<string> whereClauses = [];
+            whereClauses.Add( filterWhereClause );
+
+            return (whereClauses, clauseParams);
+        }
+
+        public async Task<(List<string> clauses, List<(string name, object? value)> clauseParams)> GetMovieCollectionFilterClausesAsync( User? userForFilters, EWhichMediaList whichMedia )
+        {
+            List<string> whereClauses = [];
+            List<(string name, object? value)> clauseParams = [];
+
+            List<Regex> compiledRegexes = await GetCompiledCollectionFilterRegularExpressionsAsync( userForFilters ).ConfigureAwait( false );
+            if( compiledRegexes.Count > 0 )
+            {
+                List<string> excludedCollectionIds = [];
+                await ExecuteCommandAsync( new SQLCmdDef( "SELECT ItemId, Name, SortName FROM Collections" ), statement =>
+                {
+                    IResultSet row = statement.Current;
+                    string colId = row.GetString( 0 );
+                    string colName = row.GetString( 1 );
+                    string colSortName = row.GetString( 2 );
+
+                    if( IsFilteredCollection( colName, colSortName, string.Empty, compiledRegexes ) )
+                    {
+                        excludedCollectionIds.Add( colId );
+                    }
+                    return Task.FromResult( true );
+                } ).ConfigureAwait( false );
+
+                List<string> excludedMissingTitles = [];
+                await ExecuteCommandAsync( new SQLCmdDef( "SELECT DISTINCT Title FROM Missing WHERE NOT IsEpisode" ), statement =>
+                {
+                    IResultSet row = statement.Current;
+                    string title = row.GetString( 0 );
+
+                    if( IsFilteredCollection( string.Empty, string.Empty, title, compiledRegexes ) )
+                    {
+                        excludedMissingTitles.Add( title );
+                    }
+                    return Task.FromResult( true );
+                } ).ConfigureAwait( false );
+
+                List<string> exclusionParts = [];
+
+                if( excludedCollectionIds.Count > 0 )
+                {
+                    List<string> colParams = [];
+                    for( int ii = 0; ii < excludedCollectionIds.Count; ii++ )
+                    {
+                        string paramName = $"@ExCol{ii}";
+                        colParams.Add( paramName );
+                        clauseParams.Add( (paramName, excludedCollectionIds[ ii ]) );
+                    }
+                    exclusionParts.Add( $"ParentId IN ({string.Join( ", ", colParams )})" );
+                }
+
+                if( excludedMissingTitles.Count > 0 )
+                {
+                    List<string> titleParams = [];
+                    for( int ii = 0; ii < excludedMissingTitles.Count; ii++ )
+                    {
+                        string paramName = $"@ExTitle{ii}";
+                        titleParams.Add( paramName );
+                        clauseParams.Add( (paramName, excludedMissingTitles[ ii ]) );
+                    }
+                    exclusionParts.Add( $"Title IN ({string.Join( ", ", titleParams )})" );
+                }
+
+                if( exclusionParts.Count > 0 )
+                {
+                    if( ( whichMedia & EWhichMediaList.eOnServer ) != 0 )
+                    {
+                        whereClauses.Add( $"((IsMissing==0) OR (NOT ({string.Join( " OR ", exclusionParts )})))" );
+                    }
+                    else
+                        whereClauses.Add( $"IsMissing=1 AND NOT ({string.Join( " OR ", exclusionParts )})" );
+                }
+            }
+
+            return (whereClauses, clauseParams);
+        }
+
         public async Task<QueryResult<MediaItemResponse>> GetMediaTableResponseAsync( EWhichMediaList whichMedia, bool systemDefaultTable, TabulatorTableOptions tableOptions )
         {
             if( _embyInterfaces == null )
@@ -619,93 +716,21 @@ namespace Statistics2026.Data
             else
             {
                 UserConfig? config = await Plugin.Instance!.ConfigForUserAsync( user ).ConfigureAwait( false );
-                if( config != null && config.reportSettings.useServerSeriesFilterDefaults )
+                if( config != null && config.reportSettings.useServerSeriesFilterDefaults ) 
                     userForFilters = null;
             }
 
             if( ( whichMedia & EWhichMediaList.eEpisodes ) != 0 )
             {
-                List<string> filterWhereSubClauses = new List<string>() { "sfl.SeriesId = ParentId" };
-                filterWhereSubClauses.Add( $"sfl.UserId = @UserId" );
-                filterParams.Add( ("@UserId", userForFilters?.Id.ToString() ?? "<DEFAULT>") );
-                filterWhereSubClauses.Add(
-                    "         ( sfl.TrackSeries = 0 ) " +
-                    "      OR (SeasonNum = 0 AND sfl.TrackSpecials = 0)" +
-                    "      OR (sfl.MinSeason > 0 AND SeasonNum < sfl.MinSeason)" +
-                    "      OR (sfl.MaxSeason > 0 AND SeasonNum > sfl.MaxSeason)" );
-
-                string filterWhereClause = $"NOT EXISTS (SELECT 1 FROM SeriesFilterList sfl{HelperFuncs.JoinWhereClauses( filterWhereSubClauses )})";
-                whereClauses.Add( filterWhereClause );
+                (List<string> currClauses, List<(string name, object? value)> currParams) = await GetEpisodeFilterClausesAsync( userForFilters, whichMedia ).ConfigureAwait( false );
+                whereClauses.AddRange( currClauses );
+                filterParams.AddRange( currParams );
             }
             else if( ( whichMedia & EWhichMediaList.eMovies ) != 0 && ( whichMedia & EWhichMediaList.eMissing ) != 0 )
             {
-                List<Regex> compiledRegexes = await GetCompiledCollectionFilterRegularExpressionsAsync( userForFilters ).ConfigureAwait( false );
-                if( compiledRegexes.Count > 0 )
-                {
-                    List<string> excludedCollectionIds = [];
-                    await ExecuteCommandAsync( new SQLCmdDef( "SELECT ItemId, Name, SortName FROM Collections" ), statement =>
-                    {
-                        IResultSet row = statement.Current;
-                        string colId = row.GetString( 0 );
-                        string colName = row.GetString( 1 );
-                        string colSortName = row.GetString( 2 );
-
-                        if( IsFilteredCollection( colName, colSortName, string.Empty, compiledRegexes ) )
-                        {
-                            excludedCollectionIds.Add( colId );
-                        }
-                        return Task.FromResult( true );
-                    } ).ConfigureAwait( false );
-
-                    List<string> excludedMissingTitles = [];
-                    await ExecuteCommandAsync( new SQLCmdDef( "SELECT DISTINCT Title FROM Missing WHERE NOT IsEpisode" ), statement =>
-                    {
-                        IResultSet row = statement.Current;
-                        string title = row.GetString( 0 );
-
-                        if( IsFilteredCollection( string.Empty, string.Empty, title, compiledRegexes ) )
-                        {
-                            excludedMissingTitles.Add( title );
-                        }
-                        return Task.FromResult( true );
-                    } ).ConfigureAwait( false );
-
-                    List<string> exclusionParts = [];
-
-                    if( excludedCollectionIds.Count > 0 )
-                    {
-                        List<string> colParams = [];
-                        for( int ii = 0; ii < excludedCollectionIds.Count; ii++ )
-                        {
-                            string paramName = $"@ExCol{ii}";
-                            colParams.Add( paramName );
-                            filterParams.Add( (paramName, excludedCollectionIds[ ii ]) );
-                        }
-                        exclusionParts.Add( $"ParentId IN ({string.Join( ", ", colParams )})" );
-                    }
-
-                    if( excludedMissingTitles.Count > 0 )
-                    {
-                        List<string> titleParams = [];
-                        for( int ii = 0; ii < excludedMissingTitles.Count; ii++ )
-                        {
-                            string paramName = $"@ExTitle{ii}";
-                            titleParams.Add( paramName );
-                            filterParams.Add( (paramName, excludedMissingTitles[ ii ]) );
-                        }
-                        exclusionParts.Add( $"Title IN ({string.Join( ", ", titleParams )})" );
-                    }
-
-                    if( exclusionParts.Count > 0 )
-                    {
-                        if ( ( whichMedia & EWhichMediaList.eOnServer ) != 0 )
-                        {
-                            whereClauses.Add( $"((IsMissing==0) OR (NOT ({string.Join( " OR ", exclusionParts )})))" );
-                        }
-                        else
-                            whereClauses.Add( $"IsMissing=1 AND NOT ({string.Join( " OR ", exclusionParts )})" );
-                    }
-                }
+                (List<string> currClauses, List<(string name, object? value)> currParams) = await GetMovieCollectionFilterClausesAsync( userForFilters, whichMedia ).ConfigureAwait( false );
+                whereClauses.AddRange( currClauses );
+                filterParams.AddRange( currParams );
             }
 
             string whereClause = HelperFuncs.JoinWhereClauses( whereClauses );

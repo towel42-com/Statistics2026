@@ -87,12 +87,16 @@
         }
 
         function loadPage(view, params) {
-            Helpers.getUserPluginConfig().then(
+            ApiClient.getPluginConfiguration(Helpers.pluginId).then(
                 function (config) {
                     view.querySelector('#numDaysFutureForMissing').value = config.tvSettings.numDaysFutureForMissing;
                     view.querySelector('#showSearchTheTVDB').checked = config.tvSettings.showSearchTheTVDB;
-
                     view.querySelector('#showFilteredMissingSummaries').checked = config.tvSettings.showFilteredMissingSummaries;
+                }
+            );
+
+            Helpers.getUserPluginConfig().then(
+                function (config) {
                     view.querySelector('#reportOnMissingSpecials').checked = config.tvSettings.reportOnMissingSpecials;
 
                     view.querySelector('#alwaysShowJustWatch').checked = config.tvSettings.alwaysShowJustWatch;
@@ -172,10 +176,12 @@
 
             view.querySelector('#numDaysFutureForMissing').addEventListener('input',
                 function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
-                        config.tvSettings.numDaysFutureForMissing = view.querySelector('#numDaysFutureForMissing').value;
-                        Helpers.updateUserPluginConfiguration(config);
-                    });
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(
+                        function (config) {
+                            config.tvSettings.numDaysFutureForMissing = view.querySelector('#numDaysFutureForMissing').value;
+                            ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        }
+                    );
                 }
             );
             view.querySelector('#numDaysFutureForMissingHelp').addEventListener('click',
@@ -185,10 +191,12 @@
 
             view.querySelector('#showSearchTheTVDB').addEventListener('click',
                 function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
-                        config.tvSettings.showSearchTheTVDB = view.querySelector('#showSearchTheTVDB').checked;
-                        Helpers.updateUserPluginConfiguration(config);
-                    });
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(
+                        function (config) {
+                            config.tvSettings.showSearchTheTVDB = view.querySelector('#showSearchTheTVDB').checked;
+                            ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        }
+                    );
                 }
             );
             view.querySelector('#showSearchTheTVDBHelp').addEventListener('click',
@@ -198,10 +206,12 @@
 
             view.querySelector('#showFilteredMissingSummaries').addEventListener('click',
                 function () {
-                    Helpers.getUserPluginConfig().then(function (config) {
-                        config.tvSettings.showFilteredMissingSummaries = view.querySelector('#showFilteredMissingSummaries').checked;
-                        Helpers.updateUserPluginConfiguration(config);
-                    });
+                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(
+                        function (config) {
+                            config.tvSettings.showFilteredMissingSummaries = view.querySelector('#showFilteredMissingSummaries').checked;
+                            ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
+                        }
+                    );
                 }
             );
             view.querySelector('#showFilteredMissingSummariesHelp').addEventListener('click',
