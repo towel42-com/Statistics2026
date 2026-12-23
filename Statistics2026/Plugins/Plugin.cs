@@ -108,8 +108,6 @@ namespace Statistics2026
 
             HashSet<string> knownPagePrefixes = new HashSet<string>()
             {
-                $"Statistics.Resources",
-                $"Statistics.Pages",
                 $"{prefix}.Resources",
                 $"{prefix}.Pages",
                 $"tabulator"
@@ -186,7 +184,7 @@ namespace Statistics2026
 
             if( !_beenValidated )
             {
-                EmbyHelperFuncs.validatePluginResourcePages( generatedPages, isPathAllowed, this, GetType().Namespace, "Statistics", _embyInterfaces );
+                EmbyHelperFuncs.validatePluginResourcePages( generatedPages, isPathAllowed, this, GetType().Namespace, _embyInterfaces );
                 _beenValidated = true;
             }
 
@@ -209,7 +207,7 @@ namespace Statistics2026
                     continue;
                 }
 
-                string pageName = EmbyHelperFuncs.GetExpectedNameForResourcePath( path, ns, "Statistics" );
+                string pageName = EmbyHelperFuncs.GetExpectedNameForResourcePath( path, ns );
                 string resourcePath = path;
                 builder.AppendLine( $"Adding Embedded File/Page: {path} - {pageName} - {resourcePath}" );
                 PluginPageInfo currPage = new PluginPageInfo()
@@ -292,7 +290,7 @@ namespace Statistics2026
         public Stream GetThumbImage()
         {
             Type type = GetType();
-            return type.Assembly.GetManifestResourceStream( "Statistics.Resources.thumb.png" );
+            return type.Assembly.GetManifestResourceStream( type.Namespace + ".Resources.thumb.png" );
         }
 
         public ImageFormat ThumbImageFormat => ImageFormat.Png;
