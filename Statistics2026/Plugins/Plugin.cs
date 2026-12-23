@@ -232,13 +232,13 @@ namespace Statistics2026
                 }
 
                 currPage.EnableInMainMenu = false;
+                currPage.IsMainConfigPage = false;
                 if( mainMenuPages.Contains( pageName ) )
                 {
                     currPage.EnableInMainMenu = true;
+                    currPage.IsMainConfigPage = true;
                     addAttribute( "Menu Page" );
                 }
-
-                currPage.IsMainConfigPage = currPage.EnableInMainMenu;
 
                 if( userPages.TryGetValue( pageName, out (string menuSection, string displayName) pageInfo ) )
                 {
@@ -251,6 +251,7 @@ namespace Statistics2026
                 if( userMenuPages.Contains( pageName ) )
                 {
                     currPage.EnableInUserMenu = true;
+                    currPage.IsMainConfigPage = true;
                     addAttribute( "User Menu Page" );
                 }
                 if ( hasAttribute )
