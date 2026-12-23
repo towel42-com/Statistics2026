@@ -231,11 +231,14 @@ namespace Statistics2026
                     builder.Append( attributeName );
                 }
 
+                currPage.EnableInMainMenu = false;
                 if( mainMenuPages.Contains( pageName ) )
                 {
                     currPage.EnableInMainMenu = true;
                     addAttribute( "Menu Page" );
                 }
+
+                currPage.IsMainConfigPage = currPage.EnableInMainMenu;
 
                 if( userPages.TryGetValue( pageName, out (string menuSection, string displayName) pageInfo ) )
                 {
