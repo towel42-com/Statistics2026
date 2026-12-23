@@ -1,3 +1,4 @@
+/** @type {import('eslint').Linter.Config[]} */
 const stylistic = require('@stylistic/eslint-plugin');
 
 module.exports = [
@@ -7,7 +8,8 @@ module.exports = [
       '@stylistic': stylistic
     },
     rules: {
-      '@stylistic/quotes': ['error', 'single', { avoidEscape: true, allowTemplateLiterals: 'always' }]
+      '@stylistic/quotes': ['error', 'single', { avoidEscape: true, allowTemplateLiterals: 'always' }],
+      'no-template-curly-in-string': 'error'
     }
   }
 ];
