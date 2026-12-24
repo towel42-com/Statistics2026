@@ -184,7 +184,6 @@ namespace Statistics2026.Data
             resultText = HelperFuncs.addToHtml( depth++, "<br>\n<div>" );
             resultText += HelperFuncs.addToHtml( depth, $"<h3>Last Analysis:</h3>" );
 
-
             resultText += HelperFuncs.addToHtml( depth++, "<ul class=\"dynamic-list\">" );
             resultText += string.Join( "\n", results );
             resultText += HelperFuncs.addToHtml( --depth, "</ul>" );

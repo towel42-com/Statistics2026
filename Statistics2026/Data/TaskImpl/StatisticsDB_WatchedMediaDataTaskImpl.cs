@@ -231,7 +231,6 @@ namespace Statistics2026.Data
             return (sqlCmds, allVideosForUser);
         }
 
-
 #if DEBUG_PLUGIN
         private readonly Dictionary<string, (bool hit, int playCount)> _baseCount = new()
                         {

@@ -54,7 +54,6 @@ namespace Statistics2026.Data
             return ExecuteCommandAsync( new SQLCmdDef( sql, parameters ) );
         }
 
-
         public async Task<StatCard> TotalFinishedSeriesAsync( User? user )
         {
             CheckIsValid( ECheckLevel.eReport );

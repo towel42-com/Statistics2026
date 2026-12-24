@@ -593,7 +593,6 @@ namespace Statistics2026.Utilities
             return retVal;
         }
 
-
         public static string MakeTableHtml( string title, List<string> values )
         {
             List<(string key, string value)> rows = [];
@@ -655,7 +654,6 @@ namespace Statistics2026.Utilities
             {
                 throw new ResourceNotFoundException( "Invalid image size." );
             }
-
 
             posterPath = posterPath.TrimStart( '/' ).TrimEnd( '/' );
             posterSize = posterSize.TrimStart( '/' ).TrimEnd( '/' );

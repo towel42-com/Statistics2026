@@ -75,7 +75,6 @@ namespace Statistics2026.Utilities
             logger?.LogMultiline( "Memory Usage Report", severity, builder );
         }
 
-
         private static void ForceFullCleanup()
         {
             GC.Collect( 2, GCCollectionMode.Forced, blocking: true );

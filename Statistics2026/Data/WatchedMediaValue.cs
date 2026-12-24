@@ -73,7 +73,6 @@ namespace Statistics2026.Utilities
         private int NumUsers { get; set; } = 0;
         public string ImageUrl { get; private set; } = string.Empty;
 
-
         public void SetupImage( ILibraryManager libManager )
         {
             ImageUrl = GetItemImageUrl.ItemImageUrlFromItemId( ItemId, libManager );

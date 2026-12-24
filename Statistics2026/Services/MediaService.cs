@@ -137,7 +137,6 @@ namespace Statistics2026.Services
     {
     }
 
-
     [Route( "/Statistics2026/total_movie_studio_count", "GET", Summary = "Get the total Movie Studio Count" )]
     [Authenticated( Roles = "admin" )]
     public class GetTotalMovieStudioCount : IReturn<object>
@@ -358,8 +357,6 @@ namespace Statistics2026.Services
             } );
         }
 
-
-        //GetEpisodeActorsList
         public Task<object> Get( GetMovieActorsList request )
         {
             return HelperFuncs.HandleRequestAsync( request.GetType().Name, _embyInterfaces, _CurrRequest, async ( timer, db ) =>
@@ -385,7 +382,6 @@ namespace Statistics2026.Services
                 return vgReponse;
             } );
         }
-
 
         public Task<object> Get( GetEpisodeActorsList request )
         {

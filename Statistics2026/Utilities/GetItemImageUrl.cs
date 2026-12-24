@@ -81,7 +81,6 @@ namespace Statistics2026.Utilities
             return ItemHtmlFromItemId( item.Id.ToString(), imageUrl, text, showImage, height, target );
         }
 
-
         public static string ItemHtmlFromItemId( string itemId, string? itemUrl, string text, bool showImage, string height = "105px", string target = "" )
         {
             if( ( Plugin.Instance == null ) || ( Plugin.Instance.ServerId == null ) )

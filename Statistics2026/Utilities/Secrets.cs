@@ -157,7 +157,6 @@ namespace Statistics2026.Secrets
             return attribute?.Value ?? string.Empty;
         }
 
-
         static HashSet<string>? sLimitUsersTo = null;
         static public HashSet<string> getLimitUsersToList()
         {
@@ -180,7 +179,6 @@ namespace Statistics2026.Secrets
 
             return attribute?.Value ?? string.Empty;
         }
-
 
         static string? sApiKeyV3 = null;
         static public string getApiKeyV3()

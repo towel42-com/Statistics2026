@@ -59,7 +59,6 @@ namespace Statistics2026.Data
             return values.Join( "|" );
         }
 
-
         [MemberNotNull( nameof( _embyInterfaces ) )]
         public bool CheckIsValid( ECheckLevel checkLevel )
         {

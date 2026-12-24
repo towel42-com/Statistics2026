@@ -303,7 +303,6 @@ namespace Statistics2026.Utilities
             return results.ToArray();
         }
 
-
         public static List<Series> GetAllSeries( User? user, ILibraryManager libManager, bool includeEmptySeries )
         {
             List<Series> series = GetLibraryItems<Series>( user, libManager );
@@ -496,7 +495,6 @@ namespace Statistics2026.Utilities
             }
             return null;
         }
-
 
         public static async Task UpdateLastAddedAsync( EmbyInterfaces? embyInterfaces, List<string> reason, Statistics2026DB db )
         {
@@ -839,7 +837,6 @@ namespace Statistics2026.Utilities
             if( !forceShowKnownResources && ( pageMissingInResources.Count == 0 ) && ( resourceMissingInPages.Count == 0 ) && ( misnamedPages.Count == 0 ) )
                 return;
 
-
             StringBuilder builder = new();
             if( misnamedPages.Count != 0 )
             {
@@ -869,7 +866,6 @@ namespace Statistics2026.Utilities
                     builder.AppendLine( $"    {name}" );
                 }
             }
-
 
             if( resourceMissingInPages.Count != 0 )
             {
@@ -1028,7 +1024,6 @@ namespace Statistics2026.Utilities
                 expectedValues.episodeNumEnd = expectedValuesPair.Value.episodes[ expectedValuesPair.Value.episodes.Count() - 1 ];
             }
 
-
             StringBuilder builder = new StringBuilder();
             builder.AppendLine( $"Display Name: {name}" );
             builder.AppendLine( $"Path: {fileName}" );
@@ -1125,7 +1120,6 @@ namespace Statistics2026.Utilities
                     episode.IndexNumber = expectedValues.episodeNum;
                     episode.IndexNumberEnd = expectedValues.episodeNumEnd;
                 }
-
 
                 // 4. Fetch online text/images using the newly computed filename numbers
                 episode.Name = null;

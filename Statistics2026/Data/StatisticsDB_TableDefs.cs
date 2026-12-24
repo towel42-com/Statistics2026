@@ -549,7 +549,6 @@ namespace Statistics2026.Data
             }
         }
 
-
         [MemberNotNull( nameof( _userMediaTemplate ), nameof( _db ), nameof( _embyInterfaces ) )]
         public void CheckIsValid()
         {

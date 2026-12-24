@@ -391,7 +391,6 @@ namespace Statistics2026.Data
             return retVal;
         }
 
-
         private async Task<Dictionary<string, (int total, Dictionary<string, int> parentToChildMapping)>> GroupedMediaKeyCountValuesAsync( string mediaColumnName, bool isJSONArray, User? user, bool movies, bool playedOnly )
         {
             CheckIsValid( ECheckLevel.eReport );
@@ -596,7 +595,6 @@ namespace Statistics2026.Data
                 $"   (FLOOR(Rating/.5)+1)*.5 as RangeEnd,\n" +
                 $"   COUNT(*) as Count\n" +
                 $"FROM Media\n";
-
 
             List<string> whereClauses = [];
             if( movies )

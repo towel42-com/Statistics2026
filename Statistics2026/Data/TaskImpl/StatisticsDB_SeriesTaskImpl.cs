@@ -183,7 +183,6 @@ namespace Statistics2026.Data
             }
         }
 
-
         private async Task<(int episodes, int specials)> GetCountForSeriesAsync( Series series )
         {
             CheckIsValid( ECheckLevel.eUpdate );

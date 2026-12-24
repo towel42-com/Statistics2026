@@ -151,7 +151,6 @@ namespace System.Diagnostics.CodeAnalysis
     internal sealed class SetsRequiredMembersAttribute : Attribute { }
 }
 
-
 namespace System.Runtime.CompilerServices
 {
 #if !NET8_0_OR_GREATER

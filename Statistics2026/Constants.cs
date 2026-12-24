@@ -53,7 +53,6 @@ namespace Statistics2026
         internal const string TVSeriesActors = "TV Actors";
         internal const string TVSeriesActorsHelp = "TV actors (by series) in the Emby library.";
 
-
         internal const string MovieRatings = "Movie Ratings";
         internal const string MovieRatingsHelp = "Movie Ratings in the Emby library.";
 
@@ -140,7 +139,6 @@ namespace Statistics2026
         internal const string HelpLeastWatchedMovies = "Least watched movies based on the number of watches of the movie per user.";
 
         internal const string MoviesInMultipleCollections = "Movies in Multiple Collections";
-
 
         internal const string MissingVideoStream = "Missing Video Stream";
         internal const string MissingSubtitleStream = "Missing Subtitle Stream";

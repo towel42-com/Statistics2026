@@ -25,7 +25,6 @@ namespace Statistics2026.Utilities
             return new RunTime( new TimeSpan( ms * TimeSpan.TicksPerMillisecond ) );
         }
 
-
         public RunTime( object ticks )
         {
             _timeSpan = new TimeSpan( Convert.ToInt64( ticks ) );

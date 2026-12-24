@@ -536,7 +536,6 @@ namespace Statistics2026.Utilities
             Free = new List<TmdbStreamingProvider>();
         }
 
-
         public async Task<(Dictionary<int, string> providerIds, List<SQLCmdDef> sqlCmds)> GetProvidersAndSqlForProvidersAsync( EmbyInterfaces embyInterfaces, string countryCode )
         {
             UpdateProviderTypes();
@@ -596,7 +595,6 @@ namespace Statistics2026.Utilities
             retVal.Sort( ( lhs, rhs ) => lhs.DisplayPriority.CompareTo( rhs.DisplayPriority ) );
             return retVal;
         }
-
 
         private void UpdateProviderType( List<TmdbStreamingProvider> providersList, string typeName )
         {
@@ -751,7 +749,6 @@ namespace Statistics2026.Utilities
                 && ( movie.ReleaseDate <= lastValidDate ) ).ToList();
         }
     }
-
 
     [DataContract]
     public class TmdbCountryProviders

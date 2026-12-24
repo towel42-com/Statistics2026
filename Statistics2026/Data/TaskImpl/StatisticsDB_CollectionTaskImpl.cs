@@ -137,7 +137,6 @@ namespace Statistics2026.Data
                 " DO NOTHING "
                 ;
 
-
             sqlCmds.Add( new SQLCmdDef( sql,
             [
                 ("@CollectionId", collection.Id.ToString()),

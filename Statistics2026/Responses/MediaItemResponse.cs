@@ -142,7 +142,6 @@ namespace Statistics2026.Responses
             return retVal;
         }
 
-
         private struct SearchData
         {
             public SearchData() { }
@@ -208,7 +207,6 @@ namespace Statistics2026.Responses
                     }
                 }
 
-
                 string season = ( searchData.Season != 0 ) ? $"S{searchData.Season:D2}" : string.Empty;
                 string episode = ( searchData.Episode != 0 ) ? $"E{searchData.Episode:D2}" : string.Empty;
                 if( searchData.Year != 0 && searchData.Year < 100 )
@@ -239,7 +237,6 @@ namespace Statistics2026.Responses
                                                     { "{episode}", ( episode ,episode )},
                                                     { "{year}", ( year, year ) }
                                                 };
-
 
                 bool foundKey = false;
                 foreach( string currKey in validKeys.Keys )
@@ -285,7 +282,6 @@ namespace Statistics2026.Responses
                 return retVal;
             }
         }
-
 
         private static SortByText getSearchData( string searchLink, SearchData searchData )
         {

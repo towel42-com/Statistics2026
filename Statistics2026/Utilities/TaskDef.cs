@@ -2,7 +2,6 @@
 using Statistics2026.EventMonitorEntryPoints;
 using Statistics2026.ScheduledTasks;
 
-
 namespace Statistics2026.Utilities
 {
     public enum ETaskGroups

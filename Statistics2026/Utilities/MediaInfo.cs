@@ -334,7 +334,6 @@ namespace Statistics2026.Utilities
                 return string.Empty;
         }
 
-
         public static bool isTVSpecial( RemoteSearchResult result )
         {
             return ( result.SortParentIndexNumber ?? result.ParentIndexNumber ) == 0;
@@ -391,7 +390,6 @@ namespace Statistics2026.Utilities
         {
             if( video is not Episode episode )
                 return 0;
-
 
             int retVal = 1;
             if( episode.IndexNumber != null && episode.IndexNumberEnd != null )
@@ -505,7 +503,6 @@ namespace Statistics2026.Utilities
 
             return (codec, !mediaStream.IsTextSubtitleStream);
         }
-
 
         // Matches "- S03E16 -", "- S03E16-E18 -", "- S03E16E17 -", "- S03E16,E18,E20 -", or "- S04E23"
         private static readonly Regex SeasonEpisodeRegex = new Regex(

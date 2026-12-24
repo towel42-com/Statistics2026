@@ -158,7 +158,6 @@ namespace Statistics2026.Data
                 return [];
             }
 
-
             return retVal;
         }
     }

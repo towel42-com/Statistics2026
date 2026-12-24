@@ -49,7 +49,6 @@ namespace Statistics2026
                 }
             }
 
-
             public string userId( User user )
             {
                 CheckIsValid( user );

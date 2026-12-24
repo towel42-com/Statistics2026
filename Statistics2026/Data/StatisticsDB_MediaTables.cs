@@ -709,7 +709,6 @@ namespace Statistics2026.Data
                 MediaListFilterColumnMap,
                 out List<(string name, object? value)> filterParams );
 
-
             User? userForFilters = user;
             if( systemDefaultTable || user == null )
                 userForFilters = null;

@@ -17,7 +17,6 @@ using ServiceStack;
 using System;
 using System.Diagnostics.CodeAnalysis;
 
-
 namespace Statistics2026.Utilities
 {
     public interface IHasEmbyInterface

@@ -104,7 +104,6 @@ namespace Statistics2026.Data
             }
         }
 
-
         public SQLCmdDef? AddPerson( Person person )
         {
             CheckIsValid( ECheckLevel.eUpdate );

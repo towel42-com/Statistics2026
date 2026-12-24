@@ -662,7 +662,6 @@ namespace Statistics2026.Data
 
             _embyInterfaces.Logger().LogMultiline( "ValidateTablesAsync - ThreadID: " + Environment.CurrentManagedThreadId, LogSeverity.Debug, HelperFuncs.getStackTrace() );
 
-
             TableValidationResults overAllResults = new();
 
             StringBuilder? msgs = null;
