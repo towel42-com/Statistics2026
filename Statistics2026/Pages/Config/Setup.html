@@ -1,0 +1,268 @@
+<div data-role="page"
+     class="page type-interior pluginConfigurationPage"
+     data-require="emby-button"
+     data-controller="__plugin/Statistics2026_Pages_Setup.js">
+    <style>
+        .statsPage {
+            --stats-text: hsla(var(--theme-text-color-hue, 0), var(--theme-text-color-saturation, 0%), var(--theme-text-color-lightness, 100%), var(--theme-text-color-alpha, .87));
+            --stats-muted: hsla(var(--theme-text-color-hue, 0), var(--theme-text-color-saturation, 0%), var(--theme-text-color-lightness, 100%), var(--theme-secondary-text-color-alpha, .6));
+            --stats-accent: hsl(var(--theme-primary-color-hue, 116), var(--theme-primary-color-saturation, 41.7%), var(--theme-primary-color-lightness, 50.2%));
+            --stats-accent-text: var(--stats-accent-text-color, #52b54b);
+            --stats-card: hsla(var(--card-background-hue, 0), var(--card-background-saturation, 0%), var(--card-background-lightness, 24%), var(--card-background-alpha, .7));
+            --stats-line: var(--line-background, rgba(128, 128, 128, .25));
+            --stats-soft: color-mix(in srgb, var(--stats-text) 5%, transparent);
+            --stats-warn: #e09a2b;
+            color: var(--stats-text);
+        }
+
+            .statsPage .statsWrap {
+                display: flex;
+                flex-direction: column;
+                gap: 1.6em;
+            }
+
+            .statsPage .statsHead {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: flex-end;
+                justify-content: space-between;
+                gap: 1em;
+            }
+
+                .statsPage .statsHead h2 {
+                    margin: 0 0 .3em;
+                }
+
+            .statsPage .statsMuted {
+                color: var(--stats-muted);
+            }
+
+            .statsPage .statsSmall {
+                font-size: .85em;
+            }
+
+            .statsPage code {
+                font-size: .9em;
+            }
+
+            .statsPage .statsBox {
+                background: var(--stats-card);
+                border: 1px solid var(--stats-line);
+                border-radius: .9em;
+                overflow: hidden;
+            }
+
+            .statsPage .statsPanel {
+                padding: 1.2em;
+                display: flex;
+                flex-direction: column;
+                gap: 1.2em;
+            }
+
+            .statsPage .statsPanelHead {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: flex-start;
+                justify-content: space-between;
+                gap: 1em;
+            }
+
+                .statsPage .statsPanelHead h3 {
+                    margin: 0 0 .3em;
+                    font-size: 1.35em;
+                    font-weight: 600;
+                }
+
+            .statsPage .statsLabel {
+                font-size: .75em;
+                font-weight: 600;
+                letter-spacing: .08em;
+                text-transform: uppercase;
+                color: var(--stats-accent-text);
+            }
+
+            /* switch rows */
+            .statsPage .statsLines {
+                display: flex;
+                flex-direction: column;
+            }
+
+            .statsPage .statsLine {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 1em;
+                padding: .7em 0;
+                border-top: 1px solid var(--stats-line);
+                cursor: pointer;
+            }
+
+                .statsPage .statsLine:first-child {
+                    border-top: 0;
+                    padding-top: 0;
+                }
+
+                .statsPage .statsLine.statsDim {
+                    opacity: .5;
+                    cursor: default;
+                }
+
+                    .statsPage .statsLine.statsDim .statsSwitch {
+                        cursor: default;
+                        pointer-events: none;
+                    }
+
+            .statsPage .statsSwitch {
+                position: relative;
+                display: inline-flex;
+                align-items: center;
+                gap: .6em;
+                cursor: pointer;
+                flex: none;
+            }
+
+                .statsPage .statsSwitch input {
+                    position: absolute;
+                    opacity: 0;
+                    width: 1px;
+                    height: 1px;
+                }
+
+            .statsPage .statsTrack {
+                width: 3.2em;
+                height: 1.85em;
+                border-radius: 999px;
+                background: var(--stats-line);
+                position: relative;
+                transition: background .15s;
+                flex: none;
+            }
+
+                .statsPage .statsTrack::after {
+                    content: "";
+                    position: absolute;
+                    top: .2em;
+                    left: .2em;
+                    width: 1.45em;
+                    height: 1.45em;
+                    border-radius: 50%;
+                    background: #fff;
+                    box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
+                    transition: left .15s;
+                }
+
+            .statsPage .statsSwitch input:checked + .statsTrack {
+                background: var(--stats-accent);
+            }
+
+                .statsPage .statsSwitch input:checked + .statsTrack::after {
+                    left: 1.55em;
+                }
+
+            .statsPage .statsSwitch input:focus-visible + .statsTrack {
+                outline: 2px solid var(--stats-accent);
+                outline-offset: 2px;
+            }
+
+            .statsPage .statsDot {
+                width: .55em;
+                height: .55em;
+                border-radius: 50%;
+                background: var(--stats-accent);
+                flex: none;
+                display: inline-block;
+            }
+
+                .statsPage .statsDot.statsWarnDot {
+                    background: var(--stats-warn);
+                }
+
+            .statsPage .statsSave {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: center;
+                gap: .6em 1em;
+            }
+
+                .statsPage .statsSave button {
+                    margin: 0;
+                    flex: 0 1 16em;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    text-align: center;
+                }
+
+            .statsPage .statsDirty {
+                display: inline-flex;
+                align-items: center;
+                gap: .45em;
+                color: var(--stats-warn);
+                font-weight: 600;
+                font-size: .85em;
+            }
+
+                .statsPage .statsDirty[hidden] {
+                    display: none;
+                }
+    </style>
+    <div data-role="content">
+        <div class="content-primary statsPage">
+            <form class="statisticsConfigForm">
+                <div class="statsWrap">
+                    <div class="statsHead">
+                        <div>
+                            <h2 class="sectionTitle">Statistics</h2>
+                            <div class="statsMuted" style="max-width: 34em; line-height: 1.5;">
+                                Analyze and generate the Emby server's media, and playback information.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="statsBox">
+                        <div class="statsPanel" data-panel="settings">
+                            <div class="statsPanelHead">
+                                <div>
+                                    <h3>Settings</h3>
+                                </div>
+                            </div>
+
+                            <div class="statsLines">
+                                <label class="statsLine">
+                                    <span><span>Track User Watch Data?</span><br><span class="statsMuted statsSmall">Track what movies or shows the users watch, and for how long.</span></span>
+                                    <span class="statsSwitch"><input type="checkbox" id="trackUserWatchData"><span class="statsTrack"></span></span>
+                                </label>
+                                <label class="statsLine">
+                                    <span><span>Track Actor Information?</span><br><span class="statsMuted statsSmall">Track Movie and TV Show Actors.</span></span>
+                                    <span class="statsSwitch"><input type="checkbox" id="trackActors"><span class="statsTrack"></span></span>
+                                </label>
+                                <label class="statsLine">
+                                    <span><span>Missing Episodes</span><br><span class="statsMuted statsSmall">For each series on the server, track missing episodes?</span></span>
+                                    <span class="statsSwitch"><input type="checkbox" id="trackMissingEpisodes"><span class="statsTrack"></span></span>
+                                </label>
+                                <label class="statsLine">
+                                    <span><span>Track Collections?</span><br><span class="statsMuted statsSmall">Track information for collections?</span></span>
+                                    <span class="statsSwitch"><input type="checkbox" id="trackCollections"><span class="statsTrack"></span></span>
+                                </label>
+                                <label class="statsLine missingMoviesLine">
+                                    <span><span>Track Missing Movies?</span><br><span class="statsMuted statsSmall">For each collection, track missing movies?</span></span>
+                                    <span class="statsSwitch"><input type="checkbox" id="trackMissingMovies"><span class="statsTrack"></span></span>
+                                </label>
+                                <label class="statsLine">
+                                    <span><span>Provide information on Streaming?</span><br><span class="statsMuted statsSmall">For each Movie or TV Show, report the streaming providers?</span></span>
+                                    <span class="statsSwitch"><input type="checkbox" id="provideStreamingInfo"><span class="statsTrack"></span></span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="statsSave">
+                        <button is="emby-button" type="submit" class="raised button-submit"><span>Save</span></button>
+                        <span class="statsDirty" hidden><span class="statsDot statsWarnDot"></span>Unsaved changes</span>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
