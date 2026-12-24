@@ -784,48 +784,12 @@ namespace Statistics2026.Utilities
                 .FirstOrDefault( genre => string.Equals( genre.Name, genreName, StringComparison.OrdinalIgnoreCase ) );
         }
 
-        public static string GetComputedDisplayName( string path )
-        {
-            string ext = Path.GetExtension( path );
-            if( ext != ".html" )
-                return string.Empty;
-
-            string retVal = Path.ChangeExtension( path, "" );
-            if( retVal.EndsWith( "." ) )
-                retVal = retVal.Substring( 0, retVal.Length - 1 );
-
-            int pos = retVal.LastIndexOf( '.' );
-            if( pos != -1 )
-            {
-                retVal = retVal.Substring( pos + 1 );
-            }
-            return retVal.SplitCamelCase();
-        }
-
-        public static string GetExpectedNameForResourcePath( string path, string ns )
-        {
-            while( path.StartsWith( ns + "_" ) )
-            {
-                path = path.Substring( ns.Length + 1 );
-            }
-
-            string ext = Path.GetExtension( path );
-            if( ext == ".html" )
-                ext = "";
-            string baseName = Path.GetFileNameWithoutExtension( path );
-
-            string retVal = baseName.Replace( ".", "_" ) + ext;
-            if( !retVal.StartsWith( ns + "_" ) )
-                retVal = $"{ns}_{retVal}";
-            return retVal;
-        }
-
         public static void validatePluginResourcePages( IEnumerable<PluginPageInfo> pages, Func<string, bool> isAllowedPath, object plugin, string ns, EmbyInterfaces embyInterfaces, bool forceShowKnownResources = false )
         {
             List<(string currName, string correctName)> misnamedPages = [];
             foreach( PluginPageInfo page in pages )
             {
-                string nameForPath = GetExpectedNameForResourcePath( page.EmbeddedResourcePath, ns );
+                string nameForPath = PageCreator.GetExpectedNameForResourcePath( page.EmbeddedResourcePath, ns );
 
                 if( !page.Name.StartsWith( ns ) )
                 {
