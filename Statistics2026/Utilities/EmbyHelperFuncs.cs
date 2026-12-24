@@ -593,9 +593,9 @@ namespace Statistics2026.Utilities
             if( embyInterfaces == null || Plugin.Instance == null )
                 return (false, false, reasons);
 
-            if( Plugin.Instance.Configuration.systemSettings.disableOODChecks == true )
+            if( Plugin.Instance.Configuration.configSettings.checkForOOD == false )
             {
-                embyInterfaces.Logger().Info( "Skipping Out of Date Analysis due to options settings." );
+                embyInterfaces.Logger().Info( "Checking for media analysis being out of date is not enabled." );
                 return (false, false, reasons);
             }
 
