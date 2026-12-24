@@ -599,7 +599,7 @@ namespace Statistics2026.Utilities
                 return (false, false, reasons);
             }
 
-            ILogger? logger = embyInterfaces.LogManager().GetLogger( "Statistics2026 - OOD Analysis" ) ?? null;
+            ILogger? logger = embyInterfaces.LogManager().GetLogger( $"{Constants.InternalPluginName} - OOD Analysis" ) ?? null;
             embyInterfaces._logger = logger;
 
             logger?.Info( $"Starting OOD Analysis - Reasons: {string.Join( ", ", reasons )}" );
@@ -782,6 +782,24 @@ namespace Statistics2026.Utilities
             return results
                 .OfType<Genre>()
                 .FirstOrDefault( genre => string.Equals( genre.Name, genreName, StringComparison.OrdinalIgnoreCase ) );
+        }
+
+        public static string GetComputedDisplayName( string path )
+        {
+            string ext = Path.GetExtension( path );
+            if( ext != ".html" )
+                return string.Empty;
+
+            string retVal = Path.ChangeExtension( path, "" );
+            if( retVal.EndsWith( "." ) )
+                retVal = retVal.Substring( 0, retVal.Length - 1 );
+
+            int pos = retVal.LastIndexOf( '.' );
+            if( pos != -1 )
+            {
+                retVal = retVal.Substring( pos + 1 );
+            }
+            return retVal.SplitCamelCase();
         }
 
         public static string GetExpectedNameForResourcePath( string path, string ns )
