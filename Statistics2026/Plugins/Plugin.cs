@@ -21,7 +21,6 @@ using MediaBrowser.Model.Serialization;
 using MediaBrowser.Model.Tasks;
 using Statistics2026.Configuration;
 using Statistics2026.Data;
-using Statistics2026.Features;
 using Statistics2026.ScheduledTasks;
 using Statistics2026.Utilities;
 using System.Text;
@@ -41,10 +40,10 @@ namespace Statistics2026
                 {
                     new NotificationTypeInfo
                     {
-                        Id = "Statistics20206.EpisodeNowAvailable",
+                        Id = $"{Constants.InternalPluginName}.EpisodeNowAvailable",
                         Name = "Episode Now Available",
-                        CategoryId = "Statistics20206.Statistics2026",
-                        CategoryName = "Statistics 2026",
+                        CategoryId = $"{Constants.InternalPluginName}.{Constants.InternalPluginName}",
+                        CategoryName = Constants.DescriptivePluginName,
                     }
                 };
             }
@@ -76,7 +75,7 @@ namespace Statistics2026
 
             _embyInterfaces = new EmbyInterfaces()
             {
-                _logger = logManager.GetLogger( "Statistics2026 - Plugin" ),
+                _logger = logManager.GetLogger( $"{Constants.InternalPluginName} - Plugin" ),
                 _appHost = appHost,
                 _authenticationRepository = authenticationRepository,
                 _fileSystem = fileSystem,
@@ -104,157 +103,42 @@ namespace Statistics2026
 
         public IEnumerable<PluginPageInfo> GetPages()
         {
-            string prefix = GetType().Namespace;
+            List<PluginPageInfo> generatedPages = GeneratePages();
 
-            HashSet<string> knownPagePrefixes = new HashSet<string>()
-            {
-                $"{prefix}.Resources",
-                $"{prefix}.Pages",
-                $"tabulator"
-            };
-
-            HashSet<string> mainMenuPages = new HashSet<string>() { $"{prefix}_Pages_AdminPages_System_SystemSummary" };
-
-            Dictionary<string, (string menuSection, string displayName)> userPages = new Dictionary<string, (string menuSection, string displayName)>()
-            {
-                { $"{prefix}_Pages_UserPages_UserSummary", ("User Statistics", "Statistics 2026") },
-                { $"{prefix}_Pages_UserPages_MovieSummary", ("User Statistics", "Movie Summary") },
-                { $"{prefix}_Pages_UserPages_CollectionsTable", ("User Statistics", "Collections") },
-                { $"{prefix}_Pages_UserPages_MovieTable", ("User Statistics", "Movies") },
-                { $"{prefix}_Pages_UserPages_TVSummary", ("User Statistics", "TV Summary") },
-                { $"{prefix}_Pages_UserPages_SeriesTable", ("User Statistics", "Series") },
-                { $"{prefix}_Pages_UserPages_EpisodeTable", ("User Statistics", "Episodes") },
-                { $"{prefix}_Pages_UserPages_TVSeriesProgress", ("User Statistics", "TV Progress") },
-                { $"{prefix}_Pages_UserPages_UserReportSettings", ("User Statistics", "Settings") }
-            };
-
-            HashSet<string> userMenuPages = new HashSet<string>()
-            {
-                $"{prefix}_Pages_UserPages_UserSummary"
-            };
-
-            HashSet<string> allowedFilesAndExtensions = new HashSet<string>()
-            {
-                ".css",
-                ".js",
-                ".html",
-            };
-
-            bool isPathAllowed( string path )
-            {
-                int maxNumSeparators = 1;
-                foreach( string currPrefix in knownPagePrefixes )
-                {
-                    int currNum = currPrefix.Count( c => c == '.' );
-                    maxNumSeparators = Math.Max( maxNumSeparators, currNum );
-                }
-
-                bool isKnownPath( string path, int maxNumSeparators )
-                {
-                    int separatorCount = 0;
-                    int pos = 0;
-                    while( separatorCount < maxNumSeparators )
-                    {
-                        pos = path.IndexOf( '.', pos + 1 );
-                        if( pos == -1 )
-                            break;
-                        string currPrefix = path.Substring( 0, pos );
-                        if( knownPagePrefixes.Contains( currPrefix ) )
-                            return true;
-                        separatorCount++;
-                    }
-                    return false;
-                }
-
-                string ext = Path.GetExtension( path );
-                if( !allowedFilesAndExtensions.Contains( path ) && !allowedFilesAndExtensions.Contains( ext ) )
-                {
-                    return false;
-                }
-
-                if( !isKnownPath( path, maxNumSeparators + 1 ) )
-                {
-                    return false;
-                }
-
-                return true;
-            }
-
-            List<PluginPageInfo> generatedPages = GeneratePages( isPathAllowed, mainMenuPages, userPages, userMenuPages );
-
-            if( !_beenValidated )
-            {
-                EmbyHelperFuncs.validatePluginResourcePages( generatedPages, isPathAllowed, this, GetType().Namespace, _embyInterfaces );
-                _beenValidated = true;
-            }
+            //if( !_beenValidated )
+            //{
+            //    //EmbyHelperFuncs.validatePluginResourcePages( generatedPages, isPathAllowed, this, GetType().Namespace, "Statistics", _embyInterfaces );
+            //    _beenValidated = true;
+            //}
 
             return generatedPages;
         }
 
-        public List<PluginPageInfo> GeneratePages( Func<string, bool> isAllowedPath, HashSet<string> mainMenuPages, Dictionary<string, (string menuSection, string displayName)> userPages, HashSet<string> userMenuPages )
+        public List<PluginPageInfo> GeneratePages()
         {
-            string ns = this.GetType().Namespace;
-            string[] resourcePaths = this.GetType().Assembly.GetManifestResourceNames();
+            List<string> resourcePaths = this.GetType().Assembly.GetManifestResourceNames().ToList();
 
             List<PluginPageInfo> retVal = [];
 
             StringBuilder builder = new();
-            foreach( string path in resourcePaths )
+            if( Plugin.Instance!.Configuration.configSettings.beenConfigured == false )
             {
-                if( !isAllowedPath( path ) )
-                {
-                    builder.AppendLine( $"Skipping embedded file: {path}" );
+                builder.AppendLine( "The plugin has not been configured, therefore ONLY the setup page will be loaded, and only as a main config page" );
+            }
+
+            foreach( string resourcePath in resourcePaths )
+            {
+                PageCreator pageCreator = new( Constants.InternalPluginName, resourcePath );
+                ( PluginPageInfo? currPage, bool isMainConfigPage ) = pageCreator.CreatePage();
+                builder.Append( pageCreator.StringBuilder );
+
+                if( currPage == null )
                     continue;
-                }
 
-                string pageName = EmbyHelperFuncs.GetExpectedNameForResourcePath( path, ns );
-                string resourcePath = path;
-                builder.AppendLine( $"Adding Embedded File/Page: {path} - {pageName} - {resourcePath}" );
-                PluginPageInfo currPage = new PluginPageInfo()
-                {
-                    Name = pageName,
-                    EmbeddedResourcePath = resourcePath,
-                    FeatureId = Feature.StaticId
-                };
-
-                bool hasAttribute = false;
-
-                void addAttribute( string attributeName )
-                {
-                    if( !hasAttribute )
-                        builder.Append( "    Attributes: " );
-                    else
-                        builder.Append( ", " );
-                    hasAttribute = true;
-                    builder.Append( attributeName );
-                }
-
-                currPage.EnableInMainMenu = false;
-                currPage.IsMainConfigPage = false;
-                if( mainMenuPages.Contains( pageName ) )
-                {
-                    currPage.EnableInMainMenu = true;
-                    currPage.IsMainConfigPage = true;
-                    addAttribute( "Menu Page" );
-                }
-
-                if( userPages.TryGetValue( pageName, out (string menuSection, string displayName) pageInfo ) )
-                {
-                    //currPage.MenuSection = pageInfo.menuSection;
-                    currPage.DisplayName = pageInfo.displayName;
-                    currPage.FeatureId = Feature.StaticId;
-                    addAttribute( "User Page" );
-                }
-
-                if( userMenuPages.Contains( pageName ) )
-                {
-                    currPage.EnableInUserMenu = true;
-                    currPage.IsMainConfigPage = true;
-                    addAttribute( "User Menu Page" );
-                }
-                if ( hasAttribute )
-                    builder.AppendLine();
-                retVal.Add( currPage );
+                if( isMainConfigPage )
+                    retVal.Insert( 0, currPage );
+                else
+                    retVal.Add( currPage! );
             }
             _embyInterfaces.Logger().LogMultiline( $"Adding Embedded Files/Pages:", LogSeverity.Debug, builder );
 
@@ -283,7 +167,7 @@ namespace Statistics2026
         } // set when a embyInterfaces is constructed
 
         public override string Name => StaticName;
-        public override string ConfigurationFileName => "Statistics2026.xml";
+        public override string ConfigurationFileName => $"{Constants.InternalPluginName}.xml";
 
         public override string Description => "Get the statistics for your media collection";
 
@@ -317,13 +201,14 @@ namespace Statistics2026
                 MovieSettings prevMovieSettings = oldConfig.movieSettings;
                 TVSettings prevTVSettings = oldConfig.tvSettings;
 
+                bool isConfiguredChanged = ( newConfig.configSettings != oldConfig.configSettings );
                 bool movieSettingsChanged = ( !newConfig.movieSettings.AnalysisEquals( prevMovieSettings ) );
                 bool tvSettingsChanged = ( !newConfig.tvSettings.AnalysisEquals( prevTVSettings ) );
                 bool resetPlayCount = oldConfig.systemSettings.resetPlayCount;
                 bool playCountDivider = ( oldConfig.systemSettings.playCountDivider != newConfig.systemSettings.playCountDivider );
                 bool resetDBState = oldConfig.systemSettings.resetDBState != newConfig.systemSettings.resetDBState;
 
-                bool needsRun = tvSettingsChanged || movieSettingsChanged || resetPlayCount || playCountDivider;
+                bool needsRun = isConfiguredChanged || tvSettingsChanged || movieSettingsChanged || resetPlayCount || playCountDivider;
 
                 if( !needsRun && resetDBState )
                 {
@@ -344,19 +229,26 @@ namespace Statistics2026
                     debouncer.RunLater( 500, async ( cancellationToken ) =>
                     {
                         List<Type> taskTypes = [];
-                        if( tvSettingsChanged )
+                        if( isConfiguredChanged )
                         {
-                            taskTypes.Add( typeof( AnalyzeMissingEpisodesTask ) );
+                            taskTypes.Add( typeof( RunAllTasksTask ) );
                         }
-
-                        if( movieSettingsChanged )
+                        else
                         {
-                            taskTypes.Add( typeof( AnalyzeMissingMoviesTask ) );
-                        }
+                            if( tvSettingsChanged )
+                            {
+                                taskTypes.Add( typeof( AnalyzeMissingEpisodesTask ) );
+                            }
 
-                        if( resetPlayCount || playCountDivider )
-                        {
-                            taskTypes.Add( typeof( AnalyzeWatchedMediaDataTask ) );
+                            if( movieSettingsChanged )
+                            {
+                                taskTypes.Add( typeof( AnalyzeMissingMoviesTask ) );
+                            }
+
+                            if( resetPlayCount || playCountDivider )
+                            {
+                                taskTypes.Add( typeof( AnalyzeWatchedMediaDataTask ) );
+                            }
                         }
 
                         if( TaskDef.IsStatistics2026TaskRunning( _embyInterfaces, false ) )

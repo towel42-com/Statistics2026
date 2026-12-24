@@ -1,5 +1,5 @@
 ﻿#if DEBUG
-#define DEBUG_NO_PLAYBACKMONITOR
+//#define DEBUG_NO_PLAYBACKMONITOR
 #endif
 using MediaBrowser.Common;
 using MediaBrowser.Common.Net;
@@ -128,6 +128,21 @@ namespace Statistics2026.EventMonitorEntryPoints
         public async Task PlaybackMonitoringTaskAsync()
         {
             CheckIsValid();
+            if( Plugin.Instance!.Configuration.configSettings.beenConfigured == false
+                || Plugin.Instance!.Configuration.configSettings.trackUserWatchData == false )
+            {
+                if( Plugin.Instance!.Configuration.configSettings.beenConfigured == false )
+                {
+                    _embyInterfaces.Logger().Debug( "Statistics 2026 has not been configured" );
+                }
+                else
+                {
+                    _embyInterfaces.Logger().Debug( "Tracking User Watch Data is not enabled" );
+                }
+                await Task.Delay( 3600 * 1000 ).ConfigureAwait( false );  // sleep for an hour
+                return;
+            }
+
             _embyInterfaces.Logger().Info( "PlaybackMonitoringTask : Started" );
             int currThreadSleep = 20;
             const int maxThreadSleep = 300;

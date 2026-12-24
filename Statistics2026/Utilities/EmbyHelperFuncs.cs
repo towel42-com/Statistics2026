@@ -593,13 +593,13 @@ namespace Statistics2026.Utilities
             if( embyInterfaces == null || Plugin.Instance == null )
                 return (false, false, reasons);
 
-            if( Plugin.Instance.Configuration.systemSettings.disableOODChecks == true )
+            if( Plugin.Instance.Configuration.configSettings.checkForOOD == false )
             {
-                embyInterfaces.Logger().Info( "Skipping Out of Date Analysis due to options settings." );
+                embyInterfaces.Logger().Info( "Checking for media analysis being out of date is not enabled." );
                 return (false, false, reasons);
             }
 
-            ILogger? logger = embyInterfaces.LogManager().GetLogger( "Statistics2026 - OOD Analysis" ) ?? null;
+            ILogger? logger = embyInterfaces.LogManager().GetLogger( $"{Constants.InternalPluginName} - OOD Analysis" ) ?? null;
             embyInterfaces._logger = logger;
 
             logger?.Info( $"Starting OOD Analysis - Reasons: {string.Join( ", ", reasons )}" );
@@ -784,30 +784,12 @@ namespace Statistics2026.Utilities
                 .FirstOrDefault( genre => string.Equals( genre.Name, genreName, StringComparison.OrdinalIgnoreCase ) );
         }
 
-        public static string GetExpectedNameForResourcePath( string path, string ns )
-        {
-            while( path.StartsWith( ns + "_" ) )
-            {
-                path = path.Substring( ns.Length + 1 );
-            }
-
-            string ext = Path.GetExtension( path );
-            if( ext == ".html" )
-                ext = "";
-            string baseName = Path.GetFileNameWithoutExtension( path );
-
-            string retVal = baseName.Replace( ".", "_" ) + ext;
-            if( !retVal.StartsWith( ns + "_" ) )
-                retVal = $"{ns}_{retVal}";
-            return retVal;
-        }
-
         public static void validatePluginResourcePages( IEnumerable<PluginPageInfo> pages, Func<string, bool> isAllowedPath, object plugin, string ns, EmbyInterfaces embyInterfaces, bool forceShowKnownResources = false )
         {
             List<(string currName, string correctName)> misnamedPages = [];
             foreach( PluginPageInfo page in pages )
             {
-                string nameForPath = GetExpectedNameForResourcePath( page.EmbeddedResourcePath, ns );
+                string nameForPath = PageCreator.GetExpectedNameForResourcePath( page.EmbeddedResourcePath, ns );
 
                 if( !page.Name.StartsWith( ns ) )
                 {

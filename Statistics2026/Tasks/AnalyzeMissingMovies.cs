@@ -72,7 +72,25 @@ namespace Statistics2026.ScheduledTasks
 
         async Task IScheduledTask.Execute( CancellationToken cancellationToken, IProgress<double> progress )
         {
-            MemoryUsage memoryReport = await MemoryUsage.RunAndReportMemoryAsync( 
+            if( Plugin.Instance!.Configuration.configSettings.beenConfigured == false )
+            {
+                _embyInterfaces.Logger().Debug( "Statistics 2026 has not been configured" );
+                return;
+            }
+
+            if( Plugin.Instance!.Configuration.configSettings.trackCollections == false )
+            {
+                _embyInterfaces.Logger().Debug( "Tracking Collections is not enabled" );
+                return;
+            }
+
+            if( Plugin.Instance!.Configuration.configSettings.trackMissingMovies == false )
+            {
+                _embyInterfaces.Logger().Debug( "Tracking Missing Movies is not enabled" );
+                return;
+            }
+
+            MemoryUsage memoryReport = await MemoryUsage.RunAndReportMemoryAsync(
                 async () =>
                 {
                     if( TaskDef.IsStatistics2026TaskRunning( _embyInterfaces, GetType(), true ) )

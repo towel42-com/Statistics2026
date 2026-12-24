@@ -6,6 +6,73 @@ using System.Reflection;
 
 namespace Statistics2026.Configuration
 {
+    public class ConfigSettings : IEquatable<ConfigSettings>
+    {
+        public bool beenConfigured { get; set; } = false;
+
+        public bool checkForOOD { get; set; } = true;
+        public bool trackUserWatchData { get; set; } = true;
+        public bool trackActors { get; set; } = true;
+        public bool trackMissingEpisodes { get; set; } = true;
+        public bool trackCollections { get; set; } = true;
+        public bool trackMissingMovies { get; set; } = true;
+        public bool provideStreamingInfo { get; set; } = true;
+
+        public static bool operator ==( ConfigSettings? left, ConfigSettings? right )
+        {
+            if( ReferenceEquals( left, right ) )
+                return true;
+            if( left is null || right is null )
+                return false;
+            return left.Equals( right );
+        }
+        public static bool operator !=( ConfigSettings? left, ConfigSettings? right ) => !( left == right );
+
+        public bool Equals( ConfigSettings? rhs )
+        {
+            if( rhs is null )
+                return false;
+
+            if( ReferenceEquals( this, rhs ) )
+                return true;
+
+            return 
+                trackUserWatchData == rhs.trackUserWatchData
+                && trackActors == rhs.trackActors
+                && trackMissingEpisodes == rhs.trackMissingEpisodes
+                && trackCollections == rhs.trackCollections
+                && trackMissingMovies == rhs.trackMissingMovies
+                && provideStreamingInfo == rhs.provideStreamingInfo
+                ;
+        }
+
+        public override bool Equals( object? obj ) => Equals( obj as ConfigSettings );
+
+        public override int GetHashCode()
+        {
+            int hash = 17;
+            hash = ( hash * 23 ) + beenConfigured.GetHashCode();
+            hash = ( hash * 23 ) + trackUserWatchData.GetHashCode();
+            hash = ( hash * 23 ) + trackActors.GetHashCode();
+            hash = ( hash * 23 ) + trackMissingEpisodes.GetHashCode();
+            hash = ( hash * 23 ) + trackCollections.GetHashCode();
+            hash = ( hash * 23 ) + trackMissingMovies.GetHashCode();
+            hash = ( hash * 23 ) + provideStreamingInfo.GetHashCode();
+            return hash;
+        }
+
+        public void CopyData( ConfigSettings dataSource )
+        {
+            beenConfigured = dataSource.beenConfigured;
+            trackUserWatchData = dataSource.trackUserWatchData;
+            trackActors = dataSource.trackActors;
+            trackMissingEpisodes = dataSource.trackMissingEpisodes;
+            trackCollections = dataSource.trackCollections;
+            trackMissingMovies = dataSource.trackMissingMovies;
+            provideStreamingInfo = dataSource.provideStreamingInfo;
+        }
+    }
+
     public class TableInfoEntry
     {
         public string TableId { get; set; } = string.Empty;
@@ -27,7 +94,6 @@ namespace Statistics2026.Configuration
 
     public class SystemSettings
     {
-        public bool disableOODChecks { get; set; } = false;
         public bool showDebugInfo { get; set; } = false;
         public bool showDiagnosticInfo { get; set; } = false;
         public bool showLastRunInfo { get; set; } = false;
@@ -43,7 +109,6 @@ namespace Statistics2026.Configuration
             resetPlayCount = dataSource.resetPlayCount;
             playCountDivider = dataSource.playCountDivider;
             resetDBState = dataSource.resetDBState;
-            disableOODChecks = dataSource.disableOODChecks;
             showDebugInfo = dataSource.showDebugInfo;
             showDiagnosticInfo = dataSource.showDiagnosticInfo;
             showLastRunInfo = dataSource.showLastRunInfo;
@@ -607,6 +672,7 @@ namespace Statistics2026.Configuration
         public string BuildDate { get; set; } = string.Empty;
         public string Version { get; set; } = string.Empty;
 
+        public ConfigSettings configSettings { get; set; } = new();
         public SystemSettings systemSettings { get; set; } = new();
         public MovieSettings movieSettings { get; set; } = new();
         public TVSettings tvSettings { get; set; } = new();
