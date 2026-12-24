@@ -7,7 +7,7 @@ using ServiceStack;
 using Statistics2026.Features;
 using System.Text;
 
-namespace Statistics2026.Utilities
+namespace Statistics2026
 {
     class PageCreator
     {
@@ -47,7 +47,7 @@ namespace Statistics2026.Utilities
                     $"{_prefix}_Pages_AdminPages_System_SystemSummary"
                 };
 
-            _mainConfigPageBase = $"{_prefix}.Pages.Setup";
+            _mainConfigPageBase = $"{_prefix}.Pages.Config.Setup";
             _mainConfigPageHtml = $"{_mainConfigPageBase}.html";
             _mainConfigPageJS = $"{_mainConfigPageBase}.js";
 
@@ -85,15 +85,15 @@ namespace Statistics2026.Utilities
             init();
         }
 
-        public PluginPageInfo? CreatePage()
+        public (PluginPageInfo? page, bool isMainConfigPage ) CreatePage()
         {
             if( !isPathAllowed( _resourcePath ) )
             {
-                StringBuilder.AppendLine( $"Skipping embedded file: {_resourcePath}" );
-                return null;
+                //StringBuilder.AppendLine( $"Skipping embedded file: {_resourcePath}" );
+                return (null, false);
             }
 
-            getNamesForPath();
+            determineNamesForPath();
             StringBuilder.AppendLine( $"Adding Embedded File/Page: {_resourcePath} - {_pageName} " );
             PluginPageInfo currPage = new PluginPageInfo()
             {
@@ -105,12 +105,12 @@ namespace Statistics2026.Utilities
                 MenuSection = null,
                 FeatureId = Feature.StaticId,
                 MenuIcon = string.Empty,
-                IsMainConfigPage = isMainConfigPage()
+                IsMainConfigPage = isMainConfigPage() || isMainMenuPage() || isUserMenuPage()
             };
 
             getPageDebugInfo( currPage );
 
-            return currPage;
+            return (currPage, isMainConfigPage());
         }
 
         void addAttribute( string attributeName, ref bool hasAttribute )
@@ -189,11 +189,15 @@ namespace Statistics2026.Utilities
             return retVal.SplitCamelCase();
         }
 
-        private void getNamesForPath()
+        private void determineNamesForPath()
         {
             _pageName = GetExpectedNameForResourcePath();
             _isUserPage = false;
-            if( !_userPages.TryGetValue( _pageName, out _displayName ) )
+            if( isMainConfigPage() || isMainMenuPage() || isUserMenuPage() )
+            {
+                _displayName = Constants.DescriptivePluginName;
+            }
+            else if( !_userPages.TryGetValue( _pageName, out _displayName ) )
             {
                 _displayName = GetComputedDisplayName();
             }
@@ -203,25 +207,26 @@ namespace Statistics2026.Utilities
             }
         }
 
-        bool isUserMenuPage()
+        private bool isUserMenuPage()
         {
             return _userMenuPages.Contains( _pageName );
         }
 
-        bool isMainMenuPage()
+        private bool isMainMenuPage()
         {
-            return Plugin.Instance!.Configuration.configSettings.beenConfigured && _mainMenuPages.Contains( _pageName );
+            if( Plugin.Instance!.Configuration.configSettings.beenConfigured )
+                return _mainMenuPages.Contains( _pageName );
+            else
+                return isMainConfigPage();
         }
 
-        bool isMainConfigPage()
+        private bool isMainConfigPage()
         {
             bool retVal = _resourcePath == _mainConfigPageHtml;
-            retVal = retVal || _resourcePath == _mainConfigPageJS;
-            retVal = retVal || isUserMenuPage();
             return retVal;
         }
 
-        bool isPathAllowed( string path )
+        private bool isPathAllowed( string path )
         {
             string ext = Path.GetExtension( path );
 

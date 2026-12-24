@@ -105,11 +105,11 @@ namespace Statistics2026
         {
             List<PluginPageInfo> generatedPages = GeneratePages();
 
-            if( !_beenValidated )
-            {
-                //EmbyHelperFuncs.validatePluginResourcePages( generatedPages, isPathAllowed, this, GetType().Namespace, "Statistics", _embyInterfaces );
-                _beenValidated = true;
-            }
+            //if( !_beenValidated )
+            //{
+            //    //EmbyHelperFuncs.validatePluginResourcePages( generatedPages, isPathAllowed, this, GetType().Namespace, "Statistics", _embyInterfaces );
+            //    _beenValidated = true;
+            //}
 
             return generatedPages;
         }
@@ -129,14 +129,18 @@ namespace Statistics2026
             foreach( string resourcePath in resourcePaths )
             {
                 PageCreator pageCreator = new( Constants.InternalPluginName, resourcePath );
-                PluginPageInfo? currPage = pageCreator.CreatePage();
+                ( PluginPageInfo? currPage, bool isMainConfigPage ) = pageCreator.CreatePage();
                 builder.Append( pageCreator.StringBuilder );
 
                 if( currPage == null )
                     continue;
-                retVal.Add( currPage! );
+
+                if( isMainConfigPage )
+                    retVal.Insert( 0, currPage );
+                else
+                    retVal.Add( currPage! );
             }
-            _embyInterfaces.Logger().LogMultiline( $"Adding Embedded Files/Pages:", LogSeverity.Info, builder );
+            _embyInterfaces.Logger().LogMultiline( $"Adding Embedded Files/Pages:", LogSeverity.Debug, builder );
 
             return retVal;
         }
