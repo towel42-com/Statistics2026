@@ -4,6 +4,9 @@ namespace Statistics2026
 {
     internal static class Constants
     {
+        internal const string DescriptivePluginName = "Statistics 2026";
+        internal const string InternalPluginName = "Statistics2026";
+
         internal const string Name = "Codec And User Analysis";
         internal const string MediaResolutions = "Media Resolutions";
         internal const string MediaCodecs = "Media Codecs";
