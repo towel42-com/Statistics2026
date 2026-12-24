@@ -10,6 +10,7 @@ namespace Statistics2026.Configuration
     {
         public bool beenConfigured { get; set; } = false;
 
+        public bool checkForOOD { get; set; } = true;
         public bool trackUserWatchData { get; set; } = true;
         public bool trackActors { get; set; } = true;
         public bool trackMissingEpisodes { get; set; } = true;
@@ -93,7 +94,6 @@ namespace Statistics2026.Configuration
 
     public class SystemSettings
     {
-        public bool disableOODChecks { get; set; } = false;
         public bool showDebugInfo { get; set; } = false;
         public bool showDiagnosticInfo { get; set; } = false;
         public bool showLastRunInfo { get; set; } = false;
@@ -109,7 +109,6 @@ namespace Statistics2026.Configuration
             resetPlayCount = dataSource.resetPlayCount;
             playCountDivider = dataSource.playCountDivider;
             resetDBState = dataSource.resetDBState;
-            disableOODChecks = dataSource.disableOODChecks;
             showDebugInfo = dataSource.showDebugInfo;
             showDiagnosticInfo = dataSource.showDiagnosticInfo;
             showLastRunInfo = dataSource.showLastRunInfo;

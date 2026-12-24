@@ -14,6 +14,7 @@ define([
 
         /** @type {ReadonlyArray<{ prop: string, selector: string }>} */
         var SETTINGS_FIELDS = [
+            { prop: 'checkForOOD', selector: '#checkForOOD' },
             { prop: 'trackUserWatchData', selector: '#trackUserWatchData' },
             { prop: 'trackActors', selector: '#trackActors' },
             { prop: 'trackMissingEpisodes', selector: '#trackMissingEpisodes' },
@@ -100,6 +101,21 @@ define([
                 }
             }
 
+            async function submitData() {
+                const url = ApiClient.getUrl('/Statistics2026/set_system_config');
+                console.log(`submit config data: ${url}`);
+
+                var payload = formState();
+
+                return await ApiClient.ajax({
+                    type: 'POST',
+                    url: url,
+                    data: payload,
+                    contentType: 'application/json'
+                });
+            }
+
+
             var form = /** @type {HTMLFormElement} */ (view.querySelector('form'));
             form.addEventListener('input', markDirty);
             form.addEventListener('change', markDirty);
@@ -112,24 +128,12 @@ define([
                 function (e) {
                     e.preventDefault();
                     loading.show();
-                    ApiClient.getPluginConfiguration(Helpers.pluginId).then(
-                        function (config) {
-                            config = config || {};
-                            config.configSettings = config.configSettings || {};
-
-                            var values = readFormSettings();
-                            SETTINGS_FIELDS.forEach(function (field) {
-                                config.configSettings[field.prop] = values[field.prop];
-                            });
-                            config.configSettings.beenConfigured = true;
-                            return ApiClient.updatePluginConfiguration(Helpers.pluginId, config);
-                        }
-                    ).then(
-                        function (result) {
+                    submitData().then(
+                        function() {
                             st.snapshot = formState();
                             markDirty();
                             loading.hide();
-                            Dashboard.processPluginConfigurationUpdateResult(result);
+                            toast( 'Configuration Save')
                         },
                         function () {
                             loading.hide();

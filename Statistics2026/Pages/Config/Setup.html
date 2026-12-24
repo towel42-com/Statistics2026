@@ -1,7 +1,7 @@
 <div data-role="page"
      class="page type-interior pluginConfigurationPage"
      data-require="emby-button"
-     data-controller="__plugin/Statistics2026_Pages_Setup.js">
+     data-controller="__plugin/Statistics2026_Pages_Config_Setup.js">
     <style>
         .statsPage {
             --stats-text: hsla(var(--theme-text-color-hue, 0), var(--theme-text-color-saturation, 0%), var(--theme-text-color-lightness, 100%), var(--theme-text-color-alpha, .87));
@@ -211,47 +211,96 @@
         <div class="content-primary statsPage">
             <form class="statisticsConfigForm">
                 <div class="statsWrap">
-                    <div class="statsHead">
-                        <div>
-                            <h2 class="sectionTitle">Statistics</h2>
-                            <div class="statsMuted" style="max-width: 34em; line-height: 1.5;">
-                                Analyze and generate the Emby server's media, and playback information.
-                            </div>
-                        </div>
-                    </div>
-
                     <div class="statsBox">
                         <div class="statsPanel" data-panel="settings">
                             <div class="statsPanelHead">
                                 <div>
-                                    <h3>Settings</h3>
+                                    <h3>Settings for Statistics 2026</h3>
                                 </div>
                             </div>
 
                             <div class="statsLines">
                                 <label class="statsLine">
-                                    <span><span>Track User Watch Data?</span><br><span class="statsMuted statsSmall">Track what movies or shows the users watch, and for how long.</span></span>
-                                    <span class="statsSwitch"><input type="checkbox" id="trackUserWatchData"><span class="statsTrack"></span></span>
+                                    <span>
+                                        <span>Check for Out of Date?</span>
+                                        <br>
+                                        <span class="statsMuted statsSmall">When new media or a user is added, automatically run the analysis engines.</span>
+                                    </span>
+                                    <span class="statsSwitch">
+                                        <input type="checkbox" id="checkForOOD">
+                                        <span class="statsTrack"></span>
+                                    </span>
                                 </label>
                                 <label class="statsLine">
-                                    <span><span>Track Actor Information?</span><br><span class="statsMuted statsSmall">Track Movie and TV Show Actors.</span></span>
-                                    <span class="statsSwitch"><input type="checkbox" id="trackActors"><span class="statsTrack"></span></span>
+                                    <span>
+                                        <span>Track User Watch Data?</span>
+                                        <br>
+                                        <span class="statsMuted statsSmall">Track what movies or shows the users watch, and for how long.</span>
+                                        <span class="statsMuted statsSmall">Can have a <b>high</b> performance hit on your server.</span>
+                                    </span>
+                                    <span class="statsSwitch">
+                                        <input type="checkbox" id="trackUserWatchData">
+                                        <span class="statsTrack"></span>
+                                    </span>
                                 </label>
                                 <label class="statsLine">
-                                    <span><span>Missing Episodes</span><br><span class="statsMuted statsSmall">For each series on the server, track missing episodes?</span></span>
-                                    <span class="statsSwitch"><input type="checkbox" id="trackMissingEpisodes"><span class="statsTrack"></span></span>
+                                    <span>
+                                        <span>Track Actor Information?</span>
+                                        <br>
+                                        <span class="statsMuted statsSmall">Track Movie and TV Show Actors.</span>
+                                        <span class="statsMuted statsSmall">Can have a <b>high</b> one time hit on the performance of your server.</span>
+                                    </span>
+                                    <span class="statsSwitch">
+                                        <input type="checkbox" id="trackActors">
+                                        <span class="statsTrack"></span>
+                                    </span>
                                 </label>
                                 <label class="statsLine">
-                                    <span><span>Track Collections?</span><br><span class="statsMuted statsSmall">Track information for collections?</span></span>
-                                    <span class="statsSwitch"><input type="checkbox" id="trackCollections"><span class="statsTrack"></span></span>
+                                    <span>
+                                        <span>Missing Episodes</span>
+                                        <br>
+                                        <span class="statsMuted statsSmall">For each series on the server, track missing episodes?</span>
+                                        <span class="statsMuted statsSmall">Can have a performance hit on your server.</span>
+                                    </span>
+                                    <span class="statsSwitch">
+                                        <input type="checkbox" id="trackMissingEpisodes">
+                                        <span class="statsTrack"></span>
+                                    </span>
+                                </label>
+                                <label class="statsLine">
+                                    <span>
+                                        <span>Track Collections?</span>
+                                        <br>
+                                        <span class="statsMuted statsSmall">Track information for collections?</span>
+                                    </span>
+                                    <span class="statsSwitch">
+                                        <input type="checkbox" id="trackCollections">
+                                        <span class="statsTrack"></span>
+                                    </span>
                                 </label>
                                 <label class="statsLine missingMoviesLine">
-                                    <span><span>Track Missing Movies?</span><br><span class="statsMuted statsSmall">For each collection, track missing movies?</span></span>
-                                    <span class="statsSwitch"><input type="checkbox" id="trackMissingMovies"><span class="statsTrack"></span></span>
+                                    <span>
+                                        <span>Track Missing Movies?</span>
+                                        <br>
+                                        <span class="statsMuted statsSmall">For each collection, track missing movies?</span>
+                                        <span class="statsMuted statsSmall">Can have a performance hit on your server.</span>
+                                    </span>
+                                    <span class="statsSwitch">
+                                        <input type="checkbox" id="trackMissingMovies">
+                                        <span class="statsTrack"></span>
+                                    </span>
                                 </label>
                                 <label class="statsLine">
-                                    <span><span>Provide information on Streaming?</span><br><span class="statsMuted statsSmall">For each Movie or TV Show, report the streaming providers?</span></span>
-                                    <span class="statsSwitch"><input type="checkbox" id="provideStreamingInfo"><span class="statsTrack"></span></span>
+                                    <span>
+                                        <span>Provide information on Streaming?</span>
+                                        <br>
+                                        <span class="statsMuted statsSmall">For each Movie or TV Show, report the streaming providers?</span>
+                                        <span class="statsMuted statsSmall">Can have a performance hit on your server.</span>
+                                    </span>
+                                    <span class="statsSwitch">
+                                        <input type="checkbox" id="provideStreamingInfo">
+                                        <span class="statsTrack"></span>
+                                    </span>
                                 </label>
                             </div>
                         </div>
