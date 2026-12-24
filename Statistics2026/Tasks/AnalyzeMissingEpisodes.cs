@@ -72,7 +72,19 @@ namespace Statistics2026.ScheduledTasks
 
         async Task IScheduledTask.Execute( CancellationToken cancellationToken, IProgress<double> progress )
         {
-            MemoryUsage memoryReport = await MemoryUsage.RunAndReportMemoryAsync( 
+            if( Plugin.Instance!.Configuration.configSettings.beenConfigured == false )
+            {
+                _embyInterfaces.Logger().Debug( "Statistics 2026 has not been configured" );
+                return;
+            }
+
+            if( Plugin.Instance!.Configuration.configSettings.trackMissingEpisodes == false )
+            {
+                _embyInterfaces.Logger().Debug( "Tracking Missing Episodes is not enabled" );
+                return;
+            }
+
+            MemoryUsage memoryReport = await MemoryUsage.RunAndReportMemoryAsync(
                 async () =>
                 {
                     if( TaskDef.IsStatistics2026TaskRunning( _embyInterfaces, GetType(), true ) )

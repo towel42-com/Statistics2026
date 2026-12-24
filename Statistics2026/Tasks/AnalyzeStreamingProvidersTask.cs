@@ -72,6 +72,18 @@ namespace Statistics2026.ScheduledTasks
 
         async Task IScheduledTask.Execute( CancellationToken cancellationToken, IProgress<double> progress )
         {
+            if( Plugin.Instance!.Configuration.configSettings.beenConfigured == false )
+            {
+                _embyInterfaces.Logger().Debug( "Statistics 2026 has not been configured" );
+                return;
+            }
+
+            if( Plugin.Instance!.Configuration.configSettings.provideStreamingInfo == false )
+            {
+                _embyInterfaces.Logger().Debug( "Providing Streaming info is not enabled" );
+                return;
+            }
+
             MemoryUsage memoryReport = await MemoryUsage.RunAndReportMemoryAsync(
                 async () =>
                 {
